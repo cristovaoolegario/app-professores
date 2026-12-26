@@ -67,7 +67,8 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 
 | Rota | Métodos |
 | --- | --- |
-| `/api/me` | GET, PATCH |
+| `/api/me` | GET, PATCH; DELETE apaga a conta: `{"email"}` da própria pessoa, para confirmar |
+| `/api/me/export` | GET: zip com planilhas do que a pessoa administra |
 | `/api/invites/{id}/accept` | POST |
 | `/api/workspaces` | POST: escola própria, de um professor cuja escola não usa o app |
 | `/api/workspaces/{ws}` | GET, PATCH; DELETE só numa escola própria sem turmas |
@@ -146,6 +147,8 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Os dias sem aula valem para o espaço todo; numa escola, marca-os a coordenação. Uma aula já registada nesse dia vale mais do que o feriado.
 - Uma aula do horário que não aconteceu fica guardada, sem chamada nem faltas, para não voltar a aparecer como "sem chamada".
 - Cada escola que não usa o app é um espaço só do professor, com regras, períodos e feriados próprios, e sem convites. As aulas particulares ficam noutro.
+- A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola.
+- Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair. As cópias de segurança, quando existirem, têm de ter prazo.
 - Só os feriados nacionais vêm prontos; Carnaval e Corpus Christi são facultativos e ficam por escolher.
 - Quem muda de turma deixa as notas e as faltas na antiga e começa a nova sem nenhuma; o que lá se fez antes de chegar não fica por lançar.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.

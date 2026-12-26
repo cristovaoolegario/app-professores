@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { dataSection } from "./dados.js";
 import { fill, h } from "./dom.js";
 import { addSchool, editRules, rulesText, spaceName } from "./escolas.js";
 import { installSection } from "./instalar.js";
@@ -39,5 +40,6 @@ export async function show(main, me, _setBadge, reload) {
       h("ul", { class: "people" }, spaces.map(row)),
       h("button", { class: "button", type: "button", onclick: () => addSchool(reload) }, "Adicionar escola")),
     installSection(),
+    dataSection(me),
     h("form", { method: "post", action: "/auth/logout" }, h("button", { class: "button" }, "Sair"))));
 }

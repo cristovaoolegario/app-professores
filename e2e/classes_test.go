@@ -296,7 +296,7 @@ func TestScreenEditClass(t *testing.T) {
 	// Quem tem faltas não se apaga: sai numa data.
 	p.click("button", "Editar Alice Moreira")
 	p.click("button", "Apagar aluno")
-	p.sees(p.Locator("dialog").GetByRole("alert"), "Este aluno já tem notas ou faltas. Preencha a data em que saiu.")
+	p.sees(p.Locator("dialog").GetByRole("alert"), "Este aluno já tem notas ou faltas. Se só saiu da turma, preencha a data.")
 	p.fill("Saiu da turma em", "2027-06-04")
 	p.click("button", "Salvar")
 	p.closed()

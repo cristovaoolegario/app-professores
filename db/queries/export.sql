@@ -1,0 +1,73 @@
+-- Cada linha sai já em texto, como vai para o ficheiro. As regras de leitura
+-- são as de sempre: só sai o que a pessoa pode ver no espaço atual.
+
+-- name: ExportStudents :many
+select array[k.name, k.school_year::text, coalesce(k.school_name, ''), e.roll_number::text, s.name,
+             to_char(e.joined_on, 'DD/MM/YYYY'), coalesce(to_char(e.left_on, 'DD/MM/YYYY'), ''),
+             case when k.archived_at is null then '' else 'Sim' end]::text[] as line
+  from enrollments e
+  join classes k on k.workspace_id = e.workspace_id and k.id = e.class_id
+  join students s on s.workspace_id = e.workspace_id and s.id = e.student_id
+ where e.workspace_id = cur_ws() order by k.school_year, k.name, k.id, e.roll_number;
+
+-- name: ExportLessons :many
+select array[k.name, k.school_year::text, c.subject, to_char(l.held_on, 'DD/MM/YYYY'), to_char(l.starts_at, 'HH24:MI'),
+             l.periods::text, coalesce(l.topic, ''), coalesce(l.content_taught, ''),
+             case when l.cancelled_at is not null then 'Não houve aula' when l.attendance_taken_at is null then 'Sem chamada' else 'Chamada feita' end,
+             coalesce(l.cancel_reason, '')]::text[] as line
+  from lessons l
+  join courses c on c.workspace_id = l.workspace_id and c.id = l.course_id
+  join classes k on k.workspace_id = l.workspace_id and k.id = l.class_id
+ where l.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, l.held_on, l.starts_at;
+
+-- name: ExportAbsences :many
+select array[k.name, k.school_year::text, c.subject, to_char(l.held_on, 'DD/MM/YYYY'), to_char(l.starts_at, 'HH24:MI'),
+             s.name, case t.mark when 'justified' then 'Justificada' else 'Falta' end, l.periods::text]::text[] as line
+  from attendance t
+  join lessons l on l.workspace_id = t.workspace_id and l.id = t.lesson_id
+  join courses c on c.workspace_id = l.workspace_id and c.id = l.course_id
+  join classes k on k.workspace_id = l.workspace_id and k.id = l.class_id
+  join students s on s.workspace_id = t.workspace_id and s.id = t.student_id
+ where t.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, l.held_on, l.starts_at, s.name;
+
+-- name: ExportScores :many
+-- Também as avaliações sem nenhuma nota, com o aluno vazio.
+select array[k.name, k.school_year::text, c.subject, t.number::text, a.title,
+             case a.kind when 'recovery' then 'Recuperação' else 'Avaliação' end,
+             coalesce(to_char(a.held_on, 'DD/MM/YYYY'), ''), a.weight::text,
+             replace(to_char(a.max_score / 100.0, 'FM99990.00'), '.', ','), coalesce(s.name, ''),
+             coalesce(replace(to_char(g.value / 100.0, 'FM99990.00'), '.', ','), '')]::text[] as line
+  from assessments a
+  join terms t on t.workspace_id = a.workspace_id and t.id = a.term_id
+  join courses c on c.workspace_id = a.workspace_id and c.id = a.course_id
+  join classes k on k.workspace_id = a.workspace_id and k.id = a.class_id
+  left join scores g on g.workspace_id = a.workspace_id and g.assessment_id = a.id
+  left join students s on s.workspace_id = g.workspace_id and s.id = g.student_id
+ where a.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, t.number, a.held_on, a.id, s.name;
+
+-- name: ExportTimetable :many
+select array[k.name, k.school_year::text, c.subject,
+             (array['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'])[s.weekday],
+             to_char(s.starts_at, 'HH24:MI'), to_char(s.ends_at, 'HH24:MI'),
+             to_char(s.valid_from, 'DD/MM/YYYY'), coalesce(to_char(s.valid_until, 'DD/MM/YYYY'), '')]::text[] as line
+  from timetable_slots s
+  join courses c on c.workspace_id = s.workspace_id and c.id = s.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where s.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, s.weekday, s.starts_at;
+
+-- name: ExportCalendar :many
+select line from (
+  select starts_on, array[number::text || 'º período de ' || school_year,
+                          to_char(starts_on, 'DD/MM/YYYY'), to_char(ends_on, 'DD/MM/YYYY')]::text[] as line
+    from terms where workspace_id = cur_ws()
+  union all
+  select starts_on, array['Sem aula: ' || name, to_char(starts_on, 'DD/MM/YYYY'), to_char(ends_on, 'DD/MM/YYYY')]::text[]
+    from days_off where workspace_id = cur_ws()) x
+ order by starts_on, line;
+
+-- name: ExportMembers :many
+select array[u.name, u.email,
+             case m.role when 'admin' then 'Administração' when 'coordinator' then 'Coordenação' else 'Professor' end,
+             case when m.ended_at is null then '' else 'Sim' end]::text[] as line
+  from memberships m join users u on u.id = m.user_id
+ where m.workspace_id = cur_ws() order by u.name, u.email;

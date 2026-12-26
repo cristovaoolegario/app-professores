@@ -22,6 +22,17 @@ func (q *Queries) AcceptInvite(ctx context.Context, inviteID pgtype.UUID) (pgtyp
 	return workspace_id, err
 }
 
+const deleteAccount = `-- name: DeleteAccount :one
+select delete_account($1::text)::boolean as deleted
+`
+
+func (q *Queries) DeleteAccount(ctx context.Context, email string) (bool, error) {
+	row := q.db.QueryRow(ctx, deleteAccount, email)
+	var deleted bool
+	err := row.Scan(&deleted)
+	return deleted, err
+}
+
 const login = `-- name: Login :one
 select l::uuid as user_id from auth_login($1::bytea, $2::bytea) l
 `

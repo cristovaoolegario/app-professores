@@ -61,6 +61,7 @@ export async function show(main, me, _setBadge, reload) {
     const name = input({ required: true, maxlength: "100" }, s.name);
     const number = input({ type: "number", min: "1", max: "999", required: true, inputmode: "numeric" }, s.roll_number);
     const left = input({ type: "date" }, s.left_on);
+    let sure = false;
     const el = formDialog("Editar aluno", {
       body: [field("Nome", name), field("Número da chamada", number),
         s.to_class ? h("p", { class: "muted" }, `${history(s)}. Para voltar, mude-o de turma a partir de ${s.to_class}.`)
@@ -79,10 +80,17 @@ export async function show(main, me, _setBadge, reload) {
           if (!targets.length) throw new Error(`Não há outra turma de ${group.school_year}. Crie-a primeiro, em Turmas.`);
         });
         if (!el.open) move(s, targets);
-      } }, "Mudar de turma"), workspace.role === "admin" && h("button", { class: "button danger", type: "button", onclick: () => run(async () => {
-        await api("DELETE", `${space}/students/${s.id}?unused=true`);
+      } }, "Mudar de turma"), workspace.role === "admin" && h("button", { class: "button danger", type: "button", onclick: (event) => run(async () => {
+        try {
+          await api("DELETE", `${space}/students/${s.id}${sure ? "" : "?unused=true"}`);
+        } catch (e) {
+          if (e.status !== 409) throw e;
+          sure = true; // só o segundo toque apaga as notas e as faltas
+          event.target.textContent = "Apagar com as notas e as faltas";
+          throw new Error("Este aluno já tem notas ou faltas. Se só saiu da turma, preencha a data. Apagar tira tudo dele, em todas as turmas, e não dá para desfazer.");
+        }
         await reload();
-      }, { 409: "Este aluno já tem notas ou faltas. Preencha a data em que saiu." }) }, "Apagar aluno")],
+      }) }, "Apagar aluno")],
     });
   };
 
