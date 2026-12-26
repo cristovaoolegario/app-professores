@@ -701,3 +701,15 @@ dialog .people { margin-bottom: 16px; }
 .page.team > * { max-width: 720px; }
 .team section > .button { margin-top: 14px; }
 .spaces .people .data-buttons { flex: none; }
+
+/* Aviso de privacidade */
+.notice-page { background: #fff; }
+.notice-page main { max-width: 680px; margin: 0 auto; padding: 20px 20px 48px; line-height: 1.55; overflow-wrap: anywhere; }
+.notice-page h1 { margin: 12px 0 16px; font-size: 30px; line-height: 1.2; }
+.notice-page h2 { margin: 32px 0 8px; font-size: 21px; }
+.notice-page h3 { margin: 16px 0 4px; font-size: 17px; }
+.notice-page p { margin: 0 0 12px; }
+.notice-page ul { margin: 0 0 12px; padding-left: 22px; list-style: disc; }
+.notice-page li { margin-bottom: 6px; }
+.notice-page mark { white-space: nowrap; padding: 0 6px; background: var(--yellow); color: var(--ink); font-weight: 600; }
+.notice-page .draft { padding: 14px 16px; border-radius: 10px; background: var(--yellow); }

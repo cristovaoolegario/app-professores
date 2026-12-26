@@ -30,6 +30,7 @@ export function dataSection(me) {
   const owned = me.workspaces.some((w) => w.kind === "school" && w.role === "admin");
   return h("section", { class: "data", "aria-label": "Os seus dados" }, h("h2", {}, "Os seus dados"),
     h("p", {}, `Baixe turmas, alunos, aulas, faltas e notas em planilhas: aulas particulares e escolas que criou${owned ? " ou administra" : ""}.`),
+    h("p", {}, h("a", { href: "/privacidade" }, "Aviso de privacidade"), ": o que fica guardado, quem vê e por quanto tempo."),
     h("p", { class: "muted" }, "O arquivo tem nomes e notas de alunos. Guarde-o num lugar seguro."),
     h("div", { class: "data-buttons" },
       h("a", { class: "button", href: "/api/me/export", download: "meus-dados.zip" }, "Baixar os dados"),

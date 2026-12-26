@@ -592,7 +592,7 @@ func (q *Queries) ListInvites(ctx context.Context) ([]ListInvitesRow, error) {
 }
 
 const listMembers = `-- name: ListMembers :many
-select u.id, u.name, u.email, m.role
+select u.id, u.name, (case when can_manage() or u.id = cur_user() then u.email else '' end)::text as email, m.role
   from memberships m join users u on u.id = m.user_id
  where m.workspace_id = cur_ws() and m.ended_at is null
  order by u.name
@@ -605,6 +605,7 @@ type ListMembersRow struct {
 	Role  MemberRole  `json:"role"`
 }
 
+// O e-mail dos colegas, só para quem gere a escola.
 func (q *Queries) ListMembers(ctx context.Context) ([]ListMembersRow, error) {
 	rows, err := q.db.Query(ctx, listMembers)
 	if err != nil {

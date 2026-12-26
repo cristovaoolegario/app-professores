@@ -49,6 +49,20 @@ func App(w http.ResponseWriter, _ *http.Request) {
 	render(w, http.StatusOK, "app.html", appPolicy, nil)
 }
 
+// PrivacyPage é o que o aviso de privacidade não pode ter no código, que é
+// público. Vazio aparece como "a preencher".
+type PrivacyPage struct {
+	Responsible string
+	Contact     string
+}
+
+// Privacy escreve o aviso de privacidade, aberto a quem não tem conta.
+func Privacy(p PrivacyPage) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		render(w, http.StatusOK, "privacidade.html", loginPolicy, p)
+	}
+}
+
 func render(w http.ResponseWriter, status int, name, policy string, data any) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
