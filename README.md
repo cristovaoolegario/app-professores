@@ -71,6 +71,10 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/invites` | POST |
 | `…/terms`, `…/classes`, `…/courses` | GET, POST |
 | `…/classes/{id}/students` | GET, POST (lista de nomes) |
+| `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual) |
+| `…/timetable` | GET: todos os horários |
+| `…/courses/{id}/timetable` | POST |
+| `…/timetable/{id}` | PUT, DELETE |
 | `…/courses/{id}/lessons`, `…/courses/{id}/assessments` | GET, POST |
 | `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas |
 | `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira) |
@@ -115,11 +119,15 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Google e link por e-mail abrem a mesma conta. A Google só liga ou cria contas de Gmail e Workspace; com outros e-mails, a pessoa usa o link.
 - O e-mail de convite não traz link de entrada: a pessoa entra com o próprio e-mail e aceita.
 - Só o admin convida. Quem não é membro de um espaço recebe 404, não 403.
+- Horário: a mesma matéria não pode ter duas aulas sobrepostas; matérias diferentes podem (turmas divididas em grupos).
+- Editar um horário corrige também as semanas passadas. Se ele mudou a partir de um dia, põe-se `valid_until` no antigo e cria-se outro.
+- Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
+- A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
 - A API recusa arrancar se ligar ao banco como dono das tabelas.
 
 ## Por fazer
 
-- API: horário semanal, conteúdo da aula, editar, arquivar e apagar, saída de membros e alunos
+- API: conteúdo da aula, editar, arquivar e apagar, saída de membros e alunos
 - Playwright, junto com as telas
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor

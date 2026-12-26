@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -161,18 +162,25 @@ func waitReady() error {
 }
 
 // client é um navegador: guarda cookies e não segue redirecionamentos.
+// Cada um liga de um IP local diferente, para não gastarem o mesmo limite por IP.
 type client struct {
 	t     *testing.T
 	http  *http.Client
 	email string
 }
 
+var clients atomic.Uint32
+
 func newClient(t *testing.T) *client {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &client{t: t, http: &http.Client{Jar: jar, Timeout: 20 * time.Second,
+	n := clients.Add(1)
+	dialer := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IPv4(127, 0, byte(1+n/250), byte(1+n%250))}}
+	transport := &http.Transport{DialContext: dialer.DialContext}
+	t.Cleanup(transport.CloseIdleConnections)
+	return &client{t: t, http: &http.Client{Jar: jar, Transport: transport, Timeout: 20 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
