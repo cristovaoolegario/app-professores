@@ -8,11 +8,11 @@ import { editTerms, manages, termWord } from "./periodos.js";
 // As notas andam em centésimos (750 = 7,5), como na API.
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2, useGrouping: false });
 const show = (value) => decimal.format(value / 100);
-const plain = (value) => String(value / 100).replace(".", ",");
+export const plain = (value) => String(value / 100).replace(".", ",");
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // read devolve centésimos, null se estiver vazio e undefined se não for uma nota até max.
-function read(text, max) {
+export function read(text, max) {
   const clean = text.trim();
   if (!clean) return null;
   if (!/^\d{1,4}([.,]\d{0,2})?$/.test(clean)) return undefined;

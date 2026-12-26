@@ -180,6 +180,17 @@ func (q *Queries) CreateInvite(ctx context.Context, arg CreateInviteParams) (Cre
 	return i, err
 }
 
+const createOwnSchool = `-- name: CreateOwnSchool :one
+select create_own_school($1::text)::uuid as id
+`
+
+func (q *Queries) CreateOwnSchool(ctx context.Context, name string) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, createOwnSchool, name)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createStudent = `-- name: CreateStudent :one
 insert into students (workspace_id, name) values (cur_ws(), $1) returning id
 `
@@ -264,6 +275,30 @@ func (q *Queries) DeleteInvite(ctx context.Context, id pgtype.UUID) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteOwnSchool = `-- name: DeleteOwnSchool :many
+select delete_own_school()::uuid as id
+`
+
+func (q *Queries) DeleteOwnSchool(ctx context.Context) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, deleteOwnSchool)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []pgtype.UUID{}
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteStudent = `-- name: DeleteStudent :execrows

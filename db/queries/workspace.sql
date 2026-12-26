@@ -187,3 +187,9 @@ update enrollments set left_on = @moved_on::date
 insert into enrollments (workspace_id, class_id, student_id, roll_number, joined_on, transferred_from)
 values (cur_ws(), @class_id, @student_id, @roll_number, @moved_on::date, @from_class)
 on conflict (workspace_id, class_id, student_id) do update set left_on = null;
+
+-- name: CreateOwnSchool :one
+select create_own_school(@name::text)::uuid as id;
+
+-- name: DeleteOwnSchool :many
+select delete_own_school()::uuid as id;

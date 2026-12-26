@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { addDays, endMinutes, hour, isoDate, noClass, nowMinutes, shortDay, weekday } from "./dates.js";
 import { editDaysOff, span } from "./diassemaula.js";
 import { classColors, fill, h, tile } from "./dom.js";
+import { spaceName } from "./escolas.js";
 import { schoolName } from "./materia.js";
 import { editTerms, manages, termWord } from "./periodos.js";
 import { createCourse } from "./turma.js";
@@ -149,7 +150,7 @@ export async function open(main, me, _setBadge, reload) {
     return rows.length > 0 && h("section", { class: "card" }, h("header", {}, h("h2", {}, `Outras turmas: ${s.ws.name}`)), h("ul", {}, rows));
   });
 
-  const label = (s, year) => `${s.ws.kind === "school" ? s.ws.name : "Turmas só minhas"}, ${year}`;
+  const label = (s, year) => `${spaceName(s.ws)}, ${year}`;
   const eachYear = (row) => managed.flatMap((s) => [...new Set(s.classes.map((k) => k.school_year))].map((year) => row(s, year)));
   const years = eachYear((s, year) => {
     const terms = s.terms.filter((t) => t.school_year === year);

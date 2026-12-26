@@ -186,6 +186,22 @@ select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', tr
 select refuses($$ update lessons set cancelled_at = now(), attendance_taken_at = now() $$, '23514');
 select rows_are($$ update lessons set cancelled_at = now() $$, 1);
 
+-- Escola própria: só de quem a cria, sem convites, e só se apaga vazia.
+select set_config('app.workspace_id', create_own_school('Escola da Ana')::text, true);
+select refuses($$ select create_own_school('escola DA ana') $$, '23505');
+select rows_are($$ select 1 from workspaces where id = cur_ws() and kind = 'own_school' $$, 1);
+select refuses($$ insert into invites (workspace_id, email, role) values (cur_ws(), 'x@exemplo.com', 'teacher') $$, '42501');
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from workspaces where id = cur_ws() $$, 0);
+select refuses($$ select delete_own_school() $$, '42501');
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
+insert into classes (workspace_id, school_year, name) values (cur_ws(), 2027, 'x');
+select rows_are($$ select delete_own_school() $$, 0);
+delete from classes where workspace_id = cur_ws();
+select rows_are($$ select delete_own_school() $$, 1);
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
+select rows_are($$ select delete_own_school() $$, 0);
+
 -- Ana sai da escola: perde o acesso aos dados de lá, o histórico fica.
 reset role;
 update memberships set ended_at = now()

@@ -183,8 +183,9 @@ func (ns NullRecoveryRule) Value() (driver.Value, error) {
 type WorkspaceKind string
 
 const (
-	WorkspaceKindSchool   WorkspaceKind = "school"
-	WorkspaceKindPersonal WorkspaceKind = "personal"
+	WorkspaceKindSchool    WorkspaceKind = "school"
+	WorkspaceKindPersonal  WorkspaceKind = "personal"
+	WorkspaceKindOwnSchool WorkspaceKind = "own_school"
 )
 
 func (e *WorkspaceKind) Scan(src any) error {

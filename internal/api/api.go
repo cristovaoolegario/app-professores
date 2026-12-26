@@ -64,7 +64,9 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /api/invites/{id}/accept", s.user(acceptInvite))
 
 	const ws = "/api/workspaces/{ws}"
+	mux.HandleFunc("POST /api/workspaces", s.user(createOwnSchool))
 	mux.HandleFunc("GET "+ws, s.workspace(getWorkspace))
+	mux.HandleFunc("DELETE "+ws, s.workspace(deleteOwnSchool))
 	mux.HandleFunc("PATCH "+ws, s.workspace(updateWorkspace))
 	mux.HandleFunc("GET "+ws+"/members", s.workspace(listMembers))
 	mux.HandleFunc("POST "+ws+"/invites", s.workspace(s.createInvite))

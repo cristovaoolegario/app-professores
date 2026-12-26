@@ -1,5 +1,6 @@
 import { api } from "./api.js";
-import { h } from "./dom.js";
+import { fill, h } from "./dom.js";
+import { addSchool, editRules, rulesText, spaceName } from "./escolas.js";
 import { installSection } from "./instalar.js";
 import { inviteNotices, roles } from "./invites.js";
 
@@ -19,8 +20,14 @@ export async function show(main, me, _setBadge, reload) {
       button.disabled = false;
     }
   };
-  const schools = me.workspaces.filter((w) => w.kind === "school");
-  main.replaceChildren(h("div", { class: "page" },
+  // As particulares no fim, depois das escolas. Só o admin muda as regras.
+  const spaces = [...me.workspaces].sort((a, b) => (a.kind === "personal") - (b.kind === "personal") || a.name.localeCompare(b.name, "pt-BR"));
+  const settings = await Promise.all(spaces.map((w) => api("GET", `/workspaces/${w.id}`)));
+  const row = (w, i) => h("li", {}, h("div", {},
+    h("span", { class: "what" }, h("strong", {}, spaceName(w)), h("small", {}, w.kind === "school" ? `${roles[w.role]}. ${rulesText(settings[i])}` : rulesText(settings[i]))),
+    w.role === "admin" && h("button", { class: "button", type: "button", "aria-label": `Mudar regras: ${spaceName(w)}`,
+      onclick: () => editRules({ workspace: w, settings: settings[i], onSaved: reload }) }, "Regras")));
+  fill(main, h("div", { class: "page" },
     h("h1", {}, "Ajustes"),
     inviteNotices(me.invites),
     h("form", { onsubmit: save },
@@ -28,8 +35,9 @@ export async function show(main, me, _setBadge, reload) {
       h("input", { id: "name", name: "name", value: me.name, required: true, maxlength: 100, autocomplete: "name" }),
       h("button", { class: "button primary" }, "Salvar"), status),
     h("p", {}, "Entrou como ", h("strong", {}, me.email), "."),
-    schools.length > 0 && h("section", {}, h("h2", {}, "Escolas"),
-      h("ul", {}, schools.map((w) => h("li", {}, `${w.name}: ${roles[w.role].toLowerCase()}`)))),
+    h("section", { class: "spaces", "aria-label": "Escolas e regras" }, h("h2", {}, "Escolas e regras"),
+      h("ul", { class: "people" }, spaces.map(row)),
+      h("button", { class: "button", type: "button", onclick: () => addSchool(reload) }, "Adicionar escola")),
     installSection(),
     h("form", { method: "post", action: "/auth/logout" }, h("button", { class: "button" }, "Sair"))));
 }

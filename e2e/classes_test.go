@@ -119,12 +119,12 @@ func TestScreenFirstClass(t *testing.T) {
 			p.sees(p.Locator(".groups-head"), "Ainda não tem turmas.")
 
 			p.click("button", "Adicionar turma ou aluno particular")
-			p.hidden(p.field("Onde")) // só há um sítio
+			p.choose("Onde", "Outra escola")
 			p.hidden(p.field("Turma"))
-			must(t, expectUI.Locator(p.field("Nome da turma ou do aluno")).ToBeFocused())
+			must(t, expectUI.Locator(p.field("Onde")).ToBeVisible())
 			p.value(p.field("Ano letivo"), "2027")
 			p.fill("Nome da turma ou do aluno", "7º A")
-			p.fill("Escola", "Colégio Exemplo")
+			p.fill("Nome da escola", "Colégio Exemplo")
 			p.fill("Matéria", "Matemática")
 			p.fill("Horas-aula no ano", "160")
 			p.fill("Alunos, um por linha", "1. Alice Moreira\n2\tBeatriz  Nunes\n\n03 - Caio Ferraz\n")
@@ -160,7 +160,13 @@ func TestScreenFirstClass(t *testing.T) {
 			must(t, expectUI.Locator(p.Locator("dialog fieldset")).ToHaveCount(3))
 			p.click("button", "Salvar")
 			p.sees(p.Locator("main"), "neste trimestre")
-			if got := call[[]obj](c, "GET", c.personal()+"/terms", nil, 200); len(got) != 3 || got[0]["school_year"] != 2027.0 {
+			var school string
+			for _, w := range c.me().Workspaces {
+				if w.Kind == "own_school" {
+					school = "/api/workspaces/" + w.ID
+				}
+			}
+			if got := call[[]obj](c, "GET", school+"/terms", nil, 200); len(got) != 3 || got[0]["school_year"] != 2027.0 {
 				t.Errorf("períodos: %v", got)
 			}
 		})
@@ -175,6 +181,7 @@ func TestScreenPrivateStudent(t *testing.T) {
 	p.at("2027-12-08 07:10")
 	p.open("/turmas")
 	p.click("button", "Adicionar turma ou aluno particular")
+	p.choose("Onde", "Aula particular")
 	p.value(p.field("Ano letivo"), "2028") // em dezembro prepara-se o ano seguinte
 	p.fill("Ano letivo", "2027")
 	p.fill("Nome da turma ou do aluno", "Lia")
@@ -347,7 +354,7 @@ func TestScreenClassesSchool(t *testing.T) {
 	p.open("/turmas")
 	p.click("button", "Adicionar turma ou aluno particular")
 	p.choose("Onde", "Colégio Exemplo")
-	p.hidden(p.field("Escola"))
+	p.hidden(p.field("Nome da escola"))
 	p.fill("Nome da turma ou do aluno", "7º A")
 	p.fill("Matéria", "Matemática")
 	p.choose("Quem dá a matéria", "Marina Alves")
