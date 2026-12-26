@@ -68,6 +68,11 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST "+ws+"/classes/{id}/students", s.workspace(addStudents))
 	mux.HandleFunc("GET "+ws+"/courses", s.workspace(listCourses))
 	mux.HandleFunc("POST "+ws+"/courses", s.workspace(createCourse))
+	mux.HandleFunc("GET "+ws+"/week", s.workspace(getWeek))
+	mux.HandleFunc("GET "+ws+"/timetable", s.workspace(listSlots))
+	mux.HandleFunc("POST "+ws+"/courses/{id}/timetable", s.workspace(createSlot))
+	mux.HandleFunc("PUT "+ws+"/timetable/{id}", s.workspace(putSlot))
+	mux.HandleFunc("DELETE "+ws+"/timetable/{id}", s.workspace(deleteSlot))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/lessons", s.workspace(listLessons))
 	mux.HandleFunc("POST "+ws+"/courses/{id}/lessons", s.workspace(createLesson))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/assessments", s.workspace(listAssessments))
@@ -228,7 +233,7 @@ func (s *Server) toAPIError(err error) apiError {
 		switch {
 		case pg.Code == "42501": // RLS ou falta de grant
 			return errForbidden
-		case pg.Code == "23505":
+		case pg.Code == "23505", pg.Code == "23P01": // único; horário sobreposto
 			return apiError{http.StatusConflict, "já existe"}
 		case strings.HasPrefix(pg.Code, "23"), strings.HasPrefix(pg.Code, "22"):
 			return apiError{http.StatusUnprocessableEntity, "dados inválidos"}

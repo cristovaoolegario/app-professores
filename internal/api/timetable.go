@@ -1,0 +1,133 @@
+package api
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"app-professores/internal/store"
+)
+
+type slotInput struct {
+	Weekday    int32       `json:"weekday"` // ISO: 1 = segunda
+	StartsAt   string      `json:"starts_at"`
+	EndsAt     string      `json:"ends_at"`
+	ValidFrom  pgtype.Date `json:"valid_from"`  // omitido: hoje ao criar, igual ao editar
+	ValidUntil pgtype.Date `json:"valid_until"` // omitido: sem fim
+}
+
+func listSlots(r *request) (any, error) { return r.q.ListSlots(r.Context()) }
+
+func createSlot(r *request) (any, error) {
+	course, err := r.course()
+	if err != nil {
+		return nil, err
+	}
+	var in slotInput
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	slot, err := r.q.CreateSlot(r.Context(), store.CreateSlotParams{
+		CourseID: course.ID, Weekday: in.Weekday, StartsAt: in.StartsAt, EndsAt: in.EndsAt,
+		ValidFrom: in.ValidFrom, ValidUntil: in.ValidUntil,
+	})
+	return created{slot}, err
+}
+
+// putSlot corrige um horário, também nas semanas passadas. Se ele mudou a
+// partir de um dia, o certo é pôr fim a este (valid_until) e criar outro.
+func putSlot(r *request) (any, error) {
+	id, err := r.id("id")
+	if err != nil {
+		return nil, err
+	}
+	var in slotInput
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	return r.q.UpdateSlot(r.Context(), store.UpdateSlotParams{
+		ID: id, Weekday: in.Weekday, StartsAt: in.StartsAt, EndsAt: in.EndsAt,
+		ValidFrom: in.ValidFrom, ValidUntil: in.ValidUntil,
+	})
+}
+
+func deleteSlot(r *request) (any, error) {
+	id, err := r.id("id")
+	if err != nil {
+		return nil, err
+	}
+	n, err := r.q.DeleteSlot(r.Context(), id)
+	if err == nil && n == 0 {
+		err = errNotFound
+	}
+	return nil, err
+}
+
+// weekItem é uma aula da semana. Sem lesson_id ainda não foi registada; sem
+// slot_id (e sem ends_at) foi dada fora do horário.
+type weekItem struct {
+	Day               pgtype.Date        `json:"day"`
+	StartsAt          string             `json:"starts_at"`
+	EndsAt            *string            `json:"ends_at"`
+	SlotID            pgtype.UUID        `json:"slot_id"`
+	LessonID          pgtype.UUID        `json:"lesson_id"`
+	CourseID          pgtype.UUID        `json:"course_id"`
+	Subject           string             `json:"subject"`
+	Color             string             `json:"color"`
+	TeacherID         pgtype.UUID        `json:"teacher_id"`
+	ClassID           pgtype.UUID        `json:"class_id"`
+	ClassName         string             `json:"class_name"`
+	SchoolName        *string            `json:"school_name"`
+	Topic             *string            `json:"topic"`
+	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+}
+
+// getWeek junta o horário e as aulas registadas, de segunda a domingo.
+func getWeek(r *request) (any, error) {
+	ctx := r.Context()
+	var date pgtype.Date
+	if s := r.URL.Query().Get("date"); s != "" {
+		if err := date.Scan(s); err != nil || date.InfinityModifier != pgtype.Finite {
+			return nil, invalid("date: use AAAA-MM-DD")
+		}
+	}
+	monday, err := r.q.WeekStart(ctx, date)
+	if err != nil {
+		return nil, err
+	}
+	slots, err := r.q.WeekSlots(ctx, monday)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]weekItem, 0, len(slots))
+	scheduled := []pgtype.UUID{} // nunca nil: any(null) excluía todas as aulas
+	for _, s := range slots {
+		if s.LessonID.Valid {
+			scheduled = append(scheduled, s.LessonID)
+		}
+		items = append(items, weekItem{
+			Day: s.Day, StartsAt: s.StartsAt, EndsAt: &s.EndsAt, SlotID: s.SlotID, LessonID: s.LessonID,
+			CourseID: s.CourseID, Subject: s.Subject, Color: s.Color, TeacherID: s.TeacherID,
+			ClassID: s.ClassID, ClassName: s.ClassName, SchoolName: s.SchoolName,
+			Topic: s.Topic, AttendanceTakenAt: s.AttendanceTakenAt,
+		})
+	}
+	extras, err := r.q.WeekExtraLessons(ctx, store.WeekExtraLessonsParams{Monday: monday, Scheduled: scheduled})
+	if err != nil {
+		return nil, err
+	}
+	for _, l := range extras {
+		items = append(items, weekItem{
+			Day: l.HeldOn, StartsAt: l.StartsAt, LessonID: l.LessonID,
+			CourseID: l.CourseID, Subject: l.Subject, Color: l.Color, TeacherID: l.TeacherID,
+			ClassID: l.ClassID, ClassName: l.ClassName, SchoolName: l.SchoolName,
+			Topic: l.Topic, AttendanceTakenAt: l.AttendanceTakenAt,
+		})
+	}
+	slices.SortFunc(items, func(a, b weekItem) int {
+		return cmp.Or(a.Day.Time.Compare(b.Day.Time), cmp.Compare(a.StartsAt, b.StartsAt),
+			cmp.Compare(a.ClassName, b.ClassName), cmp.Compare(a.Subject, b.Subject))
+	})
+	return map[string]any{"monday": monday, "items": items}, nil
+}

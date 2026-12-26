@@ -99,6 +99,16 @@ func TestLoginRefusals(t *testing.T) {
 	call[obj](late, "GET", "/api/me", nil, 401)
 }
 
+func TestLimitPerIP(t *testing.T) {
+	t.Parallel()
+	c := newClient(t)
+	for range 30 {
+		c.form("/auth/link", url.Values{"email": {"inválido"}}, 422)
+	}
+	c.form("/auth/link", url.Values{"email": {newEmail()}}, 429)
+	newClient(t).form("/auth/link", url.Values{"email": {newEmail()}}, 202) // outro IP não é afetado
+}
+
 func TestCrossSiteWritesAreRefused(t *testing.T) {
 	t.Parallel()
 	c := signIn(t, newEmail())
