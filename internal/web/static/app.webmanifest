@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Diário do professor",
+  "short_name": "Diário",
+  "description": "Chamada, notas e horário das suas turmas.",
+  "lang": "pt-BR",
+  "start_url": "/hoje",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#1b3fb5",
+  "background_color": "#ffffff",
+  "icons": [
+    { "src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Semana", "url": "/semana" },
+    { "name": "Turmas", "url": "/turmas" }
+  ]
+}

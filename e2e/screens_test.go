@@ -277,7 +277,7 @@ func TestScreenSettings(t *testing.T) {
 	p.click("link", "Ajustes")
 	must(t, p.GetByLabel("O seu nome").Fill("Marina Alves"))
 	p.click("button", "Salvar")
-	p.sees(p.GetByRole("status"), "Nome salvo.")
+	p.sees(p.Locator("form [role=status]"), "Nome salvo.")
 	p.sees(p.Locator("nav .person"), "Marina Alves")
 	p.click("link", "Hoje")
 	p.heading("Boa tarde, Marina")

@@ -23,7 +23,7 @@ var pages = template.Must(template.ParseFS(files, "*.html"))
 // O que cada página pode carregar: só ficheiros nossos, sem código nem estilos
 // dentro do HTML.
 const (
-	loginPolicy = "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+	loginPolicy = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 	appPolicy   = loginPolicy + "; script-src 'self'; connect-src 'self'"
 )
 
@@ -69,7 +69,8 @@ func Static() http.HandlerFunc {
 	if err != nil {
 		panic(err) // a pasta vai dentro do binário
 	}
-	types := map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2"}
+	types := map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2",
+		".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json"}
 	for _, e := range entries {
 		body, err := fs.ReadFile(files, "static/"+e.Name())
 		if err != nil {

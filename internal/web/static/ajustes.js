@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { installSection } from "./instalar.js";
 import { inviteNotices, roles } from "./invites.js";
 
 export async function show(main, me, _setBadge, reload) {
@@ -29,5 +30,6 @@ export async function show(main, me, _setBadge, reload) {
     h("p", {}, "Entrou como ", h("strong", {}, me.email), "."),
     schools.length > 0 && h("section", {}, h("h2", {}, "Escolas"),
       h("ul", {}, schools.map((w) => h("li", {}, `${w.name}: ${roles[w.role].toLowerCase()}`)))),
+    installSection(),
     h("form", { method: "post", action: "/auth/logout" }, h("button", { class: "button" }, "Sair"))));
 }

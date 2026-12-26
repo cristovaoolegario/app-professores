@@ -136,6 +136,8 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Editar um horário corrige também as semanas passadas. Se ele mudou a partir de um dia, põe-se `valid_until` no antigo e cria-se outro.
 - Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
+- O app instala-se pelo navegador (`app.webmanifest`), sem service worker: sem internet não abre. Precisa de HTTPS. Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
+- No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
 - As datas dos bimestres que a tela propõe são só um ponto de partida; o professor ou a coordenação confere com o calendário da escola.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
@@ -152,7 +154,6 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 ## Por fazer
 
 - API: passar um aluno de uma turma para outra, mudar o papel de um membro
-- Ícone e manifesto para instalar no celular
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
