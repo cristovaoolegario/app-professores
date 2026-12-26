@@ -624,6 +624,18 @@ func (q *Queries) SetScore(ctx context.Context, arg SetScoreParams) (SetScoreRow
 	return i, err
 }
 
+const unmarkAttendanceTaken = `-- name: UnmarkAttendanceTaken :one
+update lessons set attendance_taken_at = null
+ where workspace_id = cur_ws() and id = $1 returning id
+`
+
+func (q *Queries) UnmarkAttendanceTaken(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, unmarkAttendanceTaken, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const updateAssessment = `-- name: UpdateAssessment :one
 update assessments set
   term_id   = coalesce($1, term_id),

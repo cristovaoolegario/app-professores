@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { h, initials } from "./dom.js";
 import * as ajustes from "./ajustes.js";
+import * as chamada from "./chamada.js";
 import * as hoje from "./hoje.js";
 
 // Telas aprovadas no desenho que ainda não foram programadas.
@@ -17,7 +18,7 @@ const screens = [
   [/^\/ajustes$/, { title: "Ajustes", show: ajustes.show }],
   [/^\/semana$/, soon("Semana")],
   [/^\/turmas$/, soon("Turmas")],
-  [/\/chamada$/, soon("Chamada")],
+  [/\/chamada$/, { title: "Chamada", show: chamada.show }],
   [/\/notas$/, soon("Notas")],
 ];
 
@@ -39,6 +40,8 @@ function showPerson(me) {
 
 const [, screen] = screens.find(([path]) => path.test(location.pathname));
 document.title = `${screen.title} | Diário do professor`;
+// As telas de uma matéria ficam dentro de Turmas.
+if (location.pathname.startsWith("/espacos/")) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
 nav.querySelector(`a[href="${location.pathname}"]:not(.person)`)?.setAttribute("aria-current", "page");
 
 async function open() {
@@ -54,3 +57,6 @@ async function open() {
   }
 }
 open();
+
+// Ao voltar atrás, o navegador pode mostrar a página como estava.
+addEventListener("pageshow", (event) => event.persisted && location.reload());

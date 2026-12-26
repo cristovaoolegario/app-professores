@@ -109,6 +109,21 @@ func putAttendance(r *request) (any, error) {
 	return in, nil
 }
 
+// deleteAttendance desfaz a chamada: apaga as faltas e deixa-a por fazer. A aula fica.
+func deleteAttendance(r *request) (any, error) {
+	id, err := r.id("id")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := r.q.GetLesson(r.Context(), id); err != nil {
+		return nil, err
+	}
+	if _, err := r.q.UnmarkAttendanceTaken(r.Context(), id); err != nil {
+		return nil, ownOnly(err)
+	}
+	return nil, r.q.ClearAttendance(r.Context(), id)
+}
+
 func listAssessments(r *request) (any, error) {
 	course, err := r.course()
 	if err != nil {
