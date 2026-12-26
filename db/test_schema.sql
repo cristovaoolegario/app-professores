@@ -215,7 +215,12 @@ select rows_are($$ select 1 from scores $$, 0);
 select rows_are($$ update lessons set topic = 'x' $$, 0);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
 select rows_are($$ select 1 from classes $$, 1);
+-- Só apaga a conta quem escreve o próprio e-mail; o histórico da escola fica, sem nome.
+select rows_are($$ select 1 where delete_account('outra@exemplo.com') $$, 0);
+select rows_are($$ select 1 where delete_account((select email from users where id = cur_user())) $$, 1);
 reset role;
+select rows_are($$ select 1 from workspaces where id = '10000000-0000-0000-0000-000000000002' $$, 0);
+select rows_are($$ select 1 from users where id = '00000000-0000-0000-0000-0000000000a1' and name = 'Conta excluída' $$, 1);
 select rows_are($$ select 1 from scores $$, 1);
 
 \echo OK: esquema e isolamento

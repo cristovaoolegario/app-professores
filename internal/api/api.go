@@ -61,6 +61,8 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 
 	mux.HandleFunc("GET /api/me", s.user(getMe))
 	mux.HandleFunc("PATCH /api/me", s.user(renameMe))
+	mux.HandleFunc("GET /api/me/export", s.user(exportMe))
+	mux.HandleFunc("DELETE /api/me", s.user(deleteMe))
 	mux.HandleFunc("POST /api/invites/{id}/accept", s.user(acceptInvite))
 
 	const ws = "/api/workspaces/{ws}"
@@ -211,6 +213,12 @@ func (s *Server) handle(h handler, inWorkspace bool) http.HandlerFunc {
 		}
 		if body == nil {
 			w.WriteHeader(status)
+			return
+		}
+		if f, ok := body.(file); ok {
+			w.Header().Set("Content-Type", f.contentType)
+			w.Header().Set("Content-Disposition", `attachment; filename="`+f.name+`"`)
+			_, _ = w.Write(f.data) // só falha se o cliente desligar
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

@@ -144,7 +144,8 @@ textarea { display: block; padding: 10px 14px; resize: vertical; }
 .page > * { width: 100%; max-width: 560px; }
 .page form { display: flex; flex-direction: column; gap: 12px; }
 .page label { margin-bottom: -6px; }
-.install, .install div { display: flex; flex-direction: column; gap: 8px; }
+.install, .install div, .data { display: flex; flex-direction: column; gap: 8px; }
+.data-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .page .button { align-self: flex-start; width: auto; }
 .spaces > .button { margin-top: 14px; }
 
@@ -373,6 +374,7 @@ dialog .check { display: flex; align-items: center; gap: 12px; min-height: 44px;
 dialog .check input { flex: none; width: 22px; min-height: 22px; accent-color: var(--blue); }
 dialog textarea { background: var(--ground); }
 .button.danger { color: var(--red); }
+.button.primary.danger { background: var(--red); border-color: var(--red); color: #fff; }
 
 /* Turmas e alunos */
 .groups-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding: 14px 20px 16px; background: var(--blue); color: #fff; }

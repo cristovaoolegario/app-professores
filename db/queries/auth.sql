@@ -37,3 +37,6 @@ select i.id, w.name as workspace_name, i.role, i.expires_at
 -- name: LoginGoogle :one
 select l::uuid as user_id
   from auth_login_google(@subject::text, @email::text, @name::text, @session_hash::bytea) l;
+
+-- name: DeleteAccount :one
+select delete_account(@email::text)::boolean as deleted;
