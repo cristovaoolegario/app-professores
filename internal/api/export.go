@@ -93,8 +93,13 @@ func (r *request) exportWorkspace(out *zip.Writer, dir string) error {
 		{"horario", "Turma;Ano;Matéria;Dia da semana;Começa;Acaba;Vale desde;Até", r.q.ExportTimetable},
 		{"calendario", "O quê;Começa;Acaba", r.q.ExportCalendar},
 		{"equipe", "Nome;E-mail;Papel;Saiu", r.q.ExportMembers},
+		{"cobranca", "Turma;Matéria;Mês;Aulas;Total;Pago;Pago em", r.q.ExportBilling},
+		{"valores", "Turma;Matéria;Desde;Valor por aula", r.q.ExportPrices},
 	} {
 		if f.name == "equipe" && ws.Kind != store.WorkspaceKindSchool {
+			continue
+		}
+		if (f.name == "cobranca" || f.name == "valores") && ws.Kind != store.WorkspaceKindPersonal {
 			continue
 		}
 		rows, err := f.query(ctx)

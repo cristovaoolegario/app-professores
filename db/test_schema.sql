@@ -215,6 +215,20 @@ select rows_are($$ select 1 from scores $$, 0);
 select rows_are($$ update lessons set topic = 'x' $$, 0);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
 select rows_are($$ select 1 from classes $$, 1);
+-- Cobrança: só no espaço das particulares, e só de quem é dono dele.
+insert into lesson_prices (workspace_id, course_id, valid_from, cents) values (cur_ws(), '40000000-0000-0000-0000-000000000099', '2027-01-01', 8000);
+insert into payments (workspace_id, course_id, month, cents, paid_on) values (cur_ws(), '40000000-0000-0000-0000-000000000099', '2027-02-01', 8000, '2027-02-28');
+select refuses($$ update payments set month = '2027-02-02' $$, '23514');
+select rows_are($$ select 1 from billing where paid = 8000 $$, 1);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from billing $$, 0);
+select rows_are($$ select 1 from lesson_prices $$, 0);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000c0', true);
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000001', true);
+select refuses($$ insert into lesson_prices (workspace_id, course_id, valid_from, cents) select workspace_id, id, '2027-01-01', 1 from courses limit 1 $$, '42501');
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
+
 -- Só apaga a conta quem escreve o próprio e-mail; o histórico da escola fica, sem nome.
 select rows_are($$ select 1 where delete_account('outra@exemplo.com') $$, 0);
 select rows_are($$ select 1 where delete_account((select email from users where id = cur_user())) $$, 1);

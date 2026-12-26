@@ -3,6 +3,7 @@ import { h, initials } from "./dom.js";
 import * as ajustes from "./ajustes.js";
 import * as alunos from "./alunos.js";
 import * as chamada from "./chamada.js";
+import * as cobranca from "./cobranca.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
 import * as semana from "./semana.js";
@@ -13,6 +14,7 @@ const screens = [
   [/^\/ajustes$/, { title: "Ajustes", show: ajustes.show }],
   [/^\/semana$/, { title: "Semana", show: semana.show }],
   [/^\/turmas$/, { title: "Turmas", show: turmas.open }],
+  [/^\/cobranca$/, { title: "Cobrança", show: cobranca.show }],
   [/\/chamada$/, { title: "Chamada", show: chamada.show }],
   [/\/notas$/, { title: "Notas", show: notas.open }],
   [/\/alunos$/, { title: "Alunos", show: alunos.show }],
@@ -36,8 +38,8 @@ function showPerson(me) {
 
 const [, screen] = screens.find(([path]) => path.test(location.pathname));
 document.title = `${screen.title} | Diário do professor`;
-// As telas de uma matéria ficam dentro de Turmas.
-if (location.pathname.startsWith("/espacos/")) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
+// As telas de uma matéria e a cobrança ficam dentro de Turmas.
+if (/^\/(espacos\/|cobranca)/.test(location.pathname)) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
 nav.querySelector(`a[href="${location.pathname}"]:not(.person)`)?.setAttribute("aria-current", "page");
 
 async function open() {

@@ -456,6 +456,19 @@ dialog .two input, .periods input { padding: 0 8px; }
 .clashes h2 { color: var(--red); font-size: 18px; }
 .clashes li { margin-top: 6px; }
 .lesson-card .clash { color: var(--red); font-size: 15px; }
+.sums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
+.sums dt { color: var(--grey); font-size: 15px; }
+.sums dd { margin: 0; font-size: clamp(15px, 4.8vw, 22px); font-weight: 800; }
+.bill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.bill .what { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.bill .what strong { font-size: 18px; }
+.bill small { font-size: 15px; color: var(--grey); }
+.bill .sum { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.bill .sum strong { font-size: 20px; }
+.bill .data-buttons { flex: 1 0 100%; }
+.bill .button { width: auto; }
+.billing-link { margin-top: 14px; }
+dialog h3 { margin-top: 8px; font-size: 16px; }
 .week-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px; }
 .week-actions .alert { flex: 1 0 100%; }
 .week-actions .alert:empty { display: none; }
@@ -622,6 +635,10 @@ dialog .people { margin-bottom: 16px; }
   .week { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 18px 12px; }
   .week-grid, .clashes { grid-column: 1 / -1; }
   .clashes { margin: 0; }
+  .sums { justify-content: start; gap: 40px; padding: 0 12px; }
+  .bill { padding: 14px 12px; }
+  .bill .data-buttons { flex: 0 0 auto; }
+  .billing-link { grid-column: 1 / -1; justify-self: start; width: auto; margin: 0; }
   .week-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding: 0; background: none; color: inherit; }
   .week-head p { margin-top: 4px; font-size: 17px; color: var(--grey); }
   .week-head p strong { padding: 1px 6px; border-radius: 3px; background: var(--yellow); color: var(--ink); }
