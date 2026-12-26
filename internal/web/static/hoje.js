@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { addDays, greeting, hour, isoDate, longDay, minutes, nowMinutes, shortDay, weekday } from "./dates.js";
+import { addDays, greeting, hour, isoDate, longDay, minutes, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
 import { classColors, h, initials, tile } from "./dom.js";
 import { inviteNotices } from "./invites.js";
 
@@ -51,14 +51,6 @@ async function load(me, now) {
 
 const nextLesson = (data, now) => data.lessons.find((l) => end(l) > nowMinutes(now));
 
-function whenText(lesson, now) {
-  const left = start(lesson) - nowMinutes(now);
-  if (left <= 0) return "Agora";
-  if (left < 60) return `Em ${plural(left, "minuto", "minutos")}`;
-  const rest = left % 60;
-  return `Em ${Math.floor(left / 60)} h${rest ? ` ${rest} min` : ""}`;
-}
-
 const key = (l) => l && `${l.day} ${l.course_id} ${l.starts_at}`;
 
 const span = (l) => (l.ends_at ? `${hour(l.starts_at)} às ${hour(l.ends_at)}` : hour(l.starts_at));
@@ -75,7 +67,7 @@ function hero(data, lesson, now) {
   const taken = lesson.attendance_taken_at;
   return h("section", { class: "hero", "aria-label": "Próxima aula" },
     h("p", { class: lesson.class_name.length > 5 ? "class-name long" : "class-name" }, lesson.class_name),
-    h("p", { class: "when" }, whenText(lesson, now)),
+    h("p", { class: "when" }, whenText(lesson.starts_at, now)),
     h("div", { class: "details" },
       h("p", {}, `${span(lesson)}, ${lesson.school}`),
       h("p", { class: "title" }, lesson.topic ?? lesson.subject),
@@ -190,7 +182,7 @@ export async function show(main, me, setBadge) {
     if (key(lesson) !== key(shown) || (stale && !busy)) {
       render();
     } else if (shown) {
-      main.querySelector(".when").textContent = whenText(shown, now);
+      main.querySelector(".when").textContent = whenText(shown.starts_at, now);
     }
   };
   setInterval(refresh, 15_000);

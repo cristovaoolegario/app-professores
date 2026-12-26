@@ -1,6 +1,6 @@
 # App para professores e escolas (nome provisório)
 
-Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Turmas, alunos, chamada, notas e Ajustes. A Semana já tem endereço, mas ainda não tem tela.
+Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes.
 
 ## Estrutura
 
@@ -102,7 +102,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema e isolamento num Postgres 16 | qualquer teste |
-| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
+| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
@@ -152,7 +152,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 ## Por fazer
 
 - API: passar um aluno de uma turma para outra, mudar o papel de um membro
-- Telas: Semana; ícone e manifesto para instalar no celular
+- Ícone e manifesto para instalar no celular
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)

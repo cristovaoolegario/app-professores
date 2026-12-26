@@ -414,6 +414,40 @@ dialog .two input, .periods input { padding: 0 8px; }
 .periods legend { padding: 0 0 4px; font-weight: 700; }
 .periods label { font-weight: 400; }
 
+/* Semana */
+.week-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 8px; padding: 14px 20px 16px; background: var(--blue); color: #fff; }
+.week-head p { margin-top: 2px; font-size: 15px; color: var(--on-blue); }
+.arrows { display: flex; align-items: center; gap: 8px; }
+.arrow { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding-bottom: 4px; border: 1px solid var(--blue-line); border-radius: 10px; color: #fff; font-size: 28px; line-height: 1; text-decoration: none; }
+.days { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); gap: 6px; }
+.days button { min-height: 68px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 0; border: 1px solid var(--blue-line); border-radius: 12px; background: none; color: #fff; font: inherit; font-size: 14px; line-height: 1.15; cursor: pointer; }
+.days button[aria-pressed="true"] { background: #fff; color: var(--blue); }
+.days strong { font-size: 22px; font-weight: 800; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.missing { background: var(--yellow); }
+.days button[aria-pressed="true"] .dot.missing { background: #b58900; }
+.day-list { padding: 18px 20px 0; }
+.day-list header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.day-list header span { flex: none; font-size: 15px; color: var(--grey); }
+.day-list li { margin-top: 10px; }
+.lesson-card { min-height: 96px; display: flex; gap: 14px; padding: 12px 14px; border: 2px solid var(--tint, #c9d7ff); border-radius: 14px; background: var(--tint, #c9d7ff); color: var(--ink); line-height: 1.3; text-decoration: none; }
+.lesson-card .time { flex: none; width: 54px; display: flex; flex-direction: column; font-size: 15px; }
+.lesson-card .time strong { font-size: 18px; }
+.lesson-card .what { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.lesson-card .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; }
+.lesson-card .top strong { font-size: 22px; font-weight: 800; line-height: 1.1; }
+.lesson-card .note { padding: 2px 7px; border-radius: 4px; font-size: 14px; font-weight: 700; }
+.lesson-card .topic { font-weight: 600; }
+.lesson-card small { font-size: 15px; }
+.lesson-card.todo { border: 2px dashed #8a6d00; }
+.lesson-card.next { border-color: var(--blue); }
+.lesson-card:is(.todo, .next) .note { background: var(--yellow); }
+.week-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px; }
+.week-actions .alert { flex: 1 0 100%; }
+.week-actions .alert:empty { display: none; }
+.week-actions .button { flex: 1 1 auto; }
+dialog .people { margin-bottom: 16px; }
+
 @media (max-width: 899px) {
   .score.other { display: none; }
   .pc-only { display: none !important; }
@@ -570,6 +604,38 @@ dialog .two input, .periods input { padding: 0 8px; }
   .people li > * { padding: 6px 12px; }
   .card > .button { margin: 14px 12px 8px; }
   .define { align-self: flex-start; margin: 0; }
+
+  .week { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 18px 12px; }
+  .week-grid { grid-column: 1 / -1; }
+  .week-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding: 0; background: none; color: inherit; }
+  .week-head p { margin-top: 4px; font-size: 17px; color: var(--grey); }
+  .week-head p strong { padding: 1px 6px; border-radius: 3px; background: var(--yellow); color: var(--ink); }
+  .arrows { gap: 12px; }
+  .arrows strong { font-size: 18px; }
+  .arrow { border-color: var(--edge); background: #fff; color: var(--ink); }
+  .week-grid { padding: 18px 18px 20px; border-radius: 16px; background: var(--blue); color: #fff; overflow-x: auto; }
+  .week-grid > div { display: grid; grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr)); align-items: end; }
+  .hours { position: relative; font-size: 14px; color: var(--on-blue); }
+  .hours span { position: absolute; right: 10px; transform: translateY(-50%); }
+  .hours span:first-child { transform: translateY(-2px); }
+  .day > p { padding-bottom: 12px; line-height: 1.15; text-align: center; }
+  .day > p strong { display: block; font-size: 26px; font-weight: 800; }
+  .today-column > p { color: var(--yellow); }
+  .day ul { position: relative; border-left: 1px solid #4a68cc; background: repeating-linear-gradient(#3a59c4 0 1px, transparent 1px var(--hour)); }
+  .today-column ul { background-color: rgb(255 255 255 / 7%); }
+  .day li { position: absolute; padding: 0 4px; }
+  .slot { height: 100%; display: flex; flex-direction: column; padding: 3px 8px; border: 2px solid var(--tint, #c9d7ff); border-radius: 10px; background: var(--tint, #c9d7ff); color: var(--ink); font-size: 14px; line-height: 1.3; text-decoration: none; overflow: hidden; }
+  .slot > span { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .top { display: flex; align-items: center; gap: 6px; }
+  .slot .top strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 18px; font-weight: 800; }
+  .slot .top span:last-child:not(:nth-child(2)) { margin-left: auto; font-weight: 800; }
+  .slot .topic { margin-top: 4px; font-size: 15px; font-weight: 700; }
+  .slot.taken { opacity: 0.72; }
+  .slot.next { border-color: var(--yellow); }
+  .slot.todo { border: 2px dashed var(--yellow); background: var(--blue-dark); color: var(--yellow); }
+  .slot:focus-visible { outline-offset: -2px; }
+  .week-actions { grid-column: 2; grid-row: 1; padding: 0; }
+  .week-actions .button { flex: none; }
 }
 
 /* Entre os 900 e os 1200 px os botões não cabem ao lado do tema. */
