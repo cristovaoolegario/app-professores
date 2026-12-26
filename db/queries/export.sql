@@ -71,3 +71,19 @@ select array[u.name, u.email,
              case when m.ended_at is null then '' else 'Sim' end]::text[] as line
   from memberships m join users u on u.id = m.user_id
  where m.workspace_id = cur_ws() order by u.name, u.email;
+
+-- name: ExportBilling :many
+select array[k.name, c.subject, to_char(b.month, 'MM/YYYY'), coalesce(array_length(b.days, 1), 0)::text,
+             replace(to_char(b.total / 100.0, 'FM99999990.00'), '.', ','), replace(to_char(b.paid / 100.0, 'FM99999990.00'), '.', ','),
+             coalesce(to_char(b.paid_on, 'DD/MM/YYYY'), '')]::text[] as line
+  from billing b
+  join courses c on c.workspace_id = b.workspace_id and c.id = b.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where b.workspace_id = cur_ws() and k.school_name is null order by b.month, k.name, c.subject, c.id;
+
+-- name: ExportPrices :many
+select array[k.name, c.subject, to_char(p.valid_from, 'DD/MM/YYYY'), replace(to_char(p.cents / 100.0, 'FM99999990.00'), '.', ',')]::text[] as line
+  from lesson_prices p
+  join courses c on c.workspace_id = p.workspace_id and c.id = p.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where p.workspace_id = cur_ws() order by k.name, c.subject, c.id, p.valid_from;

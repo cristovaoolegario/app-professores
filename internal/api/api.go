@@ -46,7 +46,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /static/{file}", web.Static())
 	mux.HandleFunc("GET /{$}", http.RedirectHandler("/hoje", http.StatusSeeOther).ServeHTTP)
 	mux.HandleFunc("GET /entrar", s.loginPage)
-	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes",
+	for _, path := range []string{"/hoje", "/semana", "/turmas", "/cobranca", "/ajustes",
 		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas",
 		"/espacos/{ws}/materias/{id}/alunos"} {
 		mux.HandleFunc("GET "+path, s.screen)
@@ -80,6 +80,11 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST "+ws+"/classes/{id}/students", s.workspace(addStudents))
 	mux.HandleFunc("GET "+ws+"/courses", s.workspace(listCourses))
 	mux.HandleFunc("POST "+ws+"/courses", s.workspace(createCourse))
+	mux.HandleFunc("GET "+ws+"/billing", s.workspace(getBilling))
+	mux.HandleFunc("PUT "+ws+"/courses/{id}/prices/{from}", s.workspace(putPrice))
+	mux.HandleFunc("DELETE "+ws+"/courses/{id}/prices/{from}", s.workspace(deletePrice))
+	mux.HandleFunc("PUT "+ws+"/courses/{id}/payments/{month}", s.workspace(putPayment))
+	mux.HandleFunc("DELETE "+ws+"/courses/{id}/payments/{month}", s.workspace(deletePayment))
 	mux.HandleFunc("GET "+ws+"/days-off", s.workspace(listDaysOff))
 	mux.HandleFunc("POST "+ws+"/days-off", s.workspace(createDaysOff))
 	mux.HandleFunc("PUT "+ws+"/days-off/{id}", s.workspace(putDayOff))

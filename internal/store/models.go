@@ -244,6 +244,18 @@ type Attendance struct {
 	Mark        AttendanceMark `json:"mark"`
 }
 
+type Billing struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	CourseID    pgtype.UUID `json:"course_id"`
+	Month       pgtype.Date `json:"month"`
+	Days        any         `json:"days"`
+	Unpriced    int32       `json:"unpriced"`
+	Absences    int32       `json:"absences"`
+	Total       int32       `json:"total"`
+	Paid        int32       `json:"paid"`
+	PaidOn      pgtype.Date `json:"paid_on"`
+}
+
 type Class struct {
 	ID          pgtype.UUID        `json:"id"`
 	WorkspaceID pgtype.UUID        `json:"workspace_id"`
@@ -307,6 +319,13 @@ type Lesson struct {
 	CancelReason      *string            `json:"cancel_reason"`
 }
 
+type LessonPrice struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	CourseID    pgtype.UUID `json:"course_id"`
+	ValidFrom   pgtype.Date `json:"valid_from"`
+	Cents       int32       `json:"cents"`
+}
+
 type LoginToken struct {
 	TokenHash []byte             `json:"token_hash"`
 	Email     string             `json:"email"`
@@ -320,6 +339,14 @@ type Membership struct {
 	UserID      pgtype.UUID        `json:"user_id"`
 	Role        MemberRole         `json:"role"`
 	EndedAt     pgtype.Timestamptz `json:"ended_at"`
+}
+
+type Payment struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	CourseID    pgtype.UUID `json:"course_id"`
+	Month       pgtype.Date `json:"month"`
+	Cents       int32       `json:"cents"`
+	PaidOn      pgtype.Date `json:"paid_on"`
 }
 
 type Score struct {

@@ -97,7 +97,7 @@ async function archived(main, me, reload) {
   };
   const rows = spaces.flat().map((k) => h("li", {}, h("div", {},
     h("span", { class: "what" }, h("strong", {}, `${k.name}, ${k.school_year}`), h("small", {}, schoolName(k.school_name, k.ws)),
-      k.courses.map((c) => h("small", {}, h("a", { href: `/espacos/${k.ws.id}/materias/${c.id}/notas` }, `Notas de ${c.subject}`)))),
+      k.courses.map((c) => h("small", {}, h("a", { href: `/espacos/${k.ws.id}/materias/${c.id}/notas` }, `Notas de ${c.subject}`))), k.ws.kind === "personal" && !k.school_name && h("small", {}, h("a", { href: "/cobranca" }, "Cobrança"))),
     manages(k.ws) && h("button", { class: "button", type: "button", "aria-label": `Reabrir ${k.name}`, onclick: (e) => reopen(k, e) }, "Reabrir"))));
   fill(main, h("div", { class: "groups" },
     h("header", { class: "groups-head" }, h("div", {}, h("h1", {}, "Turmas arquivadas")), h("a", { class: "button", href: "/turmas" }, "Ver as atuais")),
@@ -179,6 +179,7 @@ export async function open(main, me, _setBadge, reload) {
       h("h2", { class: "phone-only" }, school), cards(mine.filter((c) => !isPrivate(c) && c.school === school))))),
     h("section", { class: "class-cards", "aria-label": "Aulas particulares" },
       lone.length > 0 && h("h2", {}, "Aulas particulares"), cards(lone),
+      lone.length > 0 && h("a", { class: "button billing-link", href: "/cobranca" }, "Cobrança das aulas particulares"),
       managed.length > 0 && addButton("add", "Adicionar turma ou aluno particular")),
     others,
     years.length > 0 && h("section", { class: "card" }, h("header", {}, h("h2", {}, "Bimestres")), h("ul", { class: "people" }, years)),

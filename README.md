@@ -88,6 +88,9 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual); `day_off` é o feriado, `cancelled_at` a aula que não aconteceu |
 | `…/days-off` | GET, POST (lista de feriados e períodos sem aula, tudo ou nada) |
 | `…/days-off/{id}` | PUT, DELETE |
+| `…/billing` | GET: meses com aulas dadas ou pagos, e os valores por aula (só nas aulas particulares) |
+| `…/courses/{id}/prices/{AAAA-MM-DD}` | PUT, DELETE: valor por aula a partir desse dia, em centavos |
+| `…/courses/{id}/payments/{AAAA-MM}` | PUT, DELETE: mês pago; o PUT leva o total visto, e dá 409 se já mudou |
 | `…/pending?date=AAAA-MM-DD` | GET: nas matérias de quem pergunta, avaliações com notas por lançar e alunos perto do limite de faltas |
 | `…/timetable` | GET: todos os horários |
 | `…/courses/{id}/timetable` | POST |
@@ -147,6 +150,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Aula extra (reposição, troca) é uma aula sem horário: o fim calcula-se pelas horas-aula, a 50 minutos cada. Muda-se ou apaga-se na chamada dela.
 - Os dias sem aula valem para o espaço todo; numa escola, marca-os a coordenação. Uma aula já registada nesse dia vale mais do que o feriado.
 - Uma aula do horário que não aconteceu fica guardada, sem chamada nem faltas, para não voltar a aparecer como "sem chamada".
+- Cobrança: contam as aulas com chamada feita, também com falta, a um valor por aula (não por hora-aula nem por aluno). Um pagamento guarda quanto se recebeu: se depois entrar outra aula nesse mês, vê-se o que falta. Não há pagamentos parciais.
 - Cada escola que não usa o app é um espaço só do professor, com regras, períodos e feriados próprios, e sem convites. As aulas particulares ficam noutro.
 - A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola.
 - Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair. As cópias de segurança, quando existirem, têm de ter prazo.

@@ -40,6 +40,36 @@ func (q *Queries) ExportAbsences(ctx context.Context) ([][]string, error) {
 	return items, nil
 }
 
+const exportBilling = `-- name: ExportBilling :many
+select array[k.name, c.subject, to_char(b.month, 'MM/YYYY'), coalesce(array_length(b.days, 1), 0)::text,
+             replace(to_char(b.total / 100.0, 'FM99999990.00'), '.', ','), replace(to_char(b.paid / 100.0, 'FM99999990.00'), '.', ','),
+             coalesce(to_char(b.paid_on, 'DD/MM/YYYY'), '')]::text[] as line
+  from billing b
+  join courses c on c.workspace_id = b.workspace_id and c.id = b.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where b.workspace_id = cur_ws() and k.school_name is null order by b.month, k.name, c.subject, c.id
+`
+
+func (q *Queries) ExportBilling(ctx context.Context) ([][]string, error) {
+	rows, err := q.db.Query(ctx, exportBilling)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]string{}
+	for rows.Next() {
+		var line []string
+		if err := rows.Scan(&line); err != nil {
+			return nil, err
+		}
+		items = append(items, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportCalendar = `-- name: ExportCalendar :many
 select line from (
   select starts_on, array[number::text || 'º período de ' || school_year,
@@ -112,6 +142,34 @@ select array[u.name, u.email,
 
 func (q *Queries) ExportMembers(ctx context.Context) ([][]string, error) {
 	rows, err := q.db.Query(ctx, exportMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]string{}
+	for rows.Next() {
+		var line []string
+		if err := rows.Scan(&line); err != nil {
+			return nil, err
+		}
+		items = append(items, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportPrices = `-- name: ExportPrices :many
+select array[k.name, c.subject, to_char(p.valid_from, 'DD/MM/YYYY'), replace(to_char(p.cents / 100.0, 'FM99999990.00'), '.', ',')]::text[] as line
+  from lesson_prices p
+  join courses c on c.workspace_id = p.workspace_id and c.id = p.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where p.workspace_id = cur_ws() order by k.name, c.subject, c.id, p.valid_from
+`
+
+func (q *Queries) ExportPrices(ctx context.Context) ([][]string, error) {
+	rows, err := q.db.Query(ctx, exportPrices)
 	if err != nil {
 		return nil, err
 	}
