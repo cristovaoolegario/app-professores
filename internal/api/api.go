@@ -113,6 +113,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 
 	mux.HandleFunc("GET "+ws+"/invites", s.workspace(listInvites))
 	mux.HandleFunc("DELETE "+ws+"/invites/{id}", s.workspace(deleteInvite))
+	mux.HandleFunc("GET "+ws+"/history", s.workspace(listHistory))
 	mux.HandleFunc("PATCH "+ws+"/members/{user}", s.workspace(patchMember))
 	mux.HandleFunc("DELETE "+ws+"/members/{user}", s.workspace(endMembership))
 	mux.HandleFunc("PUT "+ws+"/terms/{year}", s.workspace(putTerms))

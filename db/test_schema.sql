@@ -215,6 +215,15 @@ select rows_are($$ select set_member_role('00000000-0000-0000-0000-0000000000ff'
 select rows_are($$ select set_member_role('00000000-0000-0000-0000-0000000000b1', 'admin') $$, 1);
 select rows_are($$ select set_member_role(cur_user(), 'coordinator') $$, 1);
 select refuses($$ select set_member_role('00000000-0000-0000-0000-0000000000b1', 'teacher') $$, '42501');
+
+-- O histórico regista-as, só a administração o lê e ninguém o altera.
+select rows_are($$ select 1 from history $$, 0);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from history where action = 'role_changed' $$, 3);
+select refuses($$ delete from history $$, '42501');
+select refuses($$ update history set action = 'x' $$, '42501');
+select refuses($$ insert into history (workspace_id, action) values (cur_ws(), 'x') $$, '42501');
+select refuses($$ select add_history(null) $$, '42501');
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
 
 -- Ana sai da escola: perde o acesso aos dados de lá, o histórico fica.
