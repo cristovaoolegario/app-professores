@@ -1,4 +1,4 @@
-// Comando api: servidor HTTP, migrações e criação de escolas.
+// Comando api: servidor HTTP, migrações, criação de escolas e cópias de segurança.
 package main
 
 import (
@@ -30,7 +30,10 @@ import (
 const usage = `uso: api <comando>
   serve                                  servidor HTTP
   migrate                                aplica as migrações
-  create-school -name NOME -admin EMAIL  cria uma escola e convida o admin`
+  create-school -name NOME -admin EMAIL  cria uma escola e convida o admin
+  backup-key -out FICHEIRO               cria o par de chaves das cópias de segurança
+  backup -dir PASTA [-days 30]           faz uma cópia cifrada e apaga as mais antigas
+  restore -file COPIA -key FICHEIRO      repõe uma cópia num banco vazio`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -53,6 +56,12 @@ func run(ctx context.Context, args []string) error {
 		return migrate(ctx)
 	case "create-school":
 		return createSchool(ctx, args[1:])
+	case "backup-key":
+		return backupKey(args[1:])
+	case "backup":
+		return createBackup(ctx, args[1:])
+	case "restore":
+		return restoreBackup(ctx, args[1:])
 	}
 	return errors.New(usage)
 }

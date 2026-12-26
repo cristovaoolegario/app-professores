@@ -64,6 +64,14 @@ jobs:
         with:
           persist-credentials: false
       - run: bash scripts/test-db.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go build -o "$RUNNER_TEMP/api" ./cmd/api
+      - name: cópia de segurança e reposição
+        env:
+          API_BIN: ${{ runner.temp }}/api
+        run: bash scripts/test-backup.sh
 
   e2e:
     runs-on: ubuntu-24.04
