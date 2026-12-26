@@ -60,7 +60,8 @@ func TestScreenExtraLesson(t *testing.T) {
 			p.click("button", "Editar aula extra")
 			p.fill("Dia", "2027-06-08")
 			p.fill("Horas-aula", "1")
-			p.click("button", "Salvar")
+			p.click("button", "Salvar") // às 10:00 há 8º B: avisa, e deixa seguir
+			p.click("button", "Salvar mesmo assim")
 			p.sees(p.Locator(".lesson"), "Hoje, 10:00")
 			p.sees(p.Locator(".lesson"), "vale 1 hora-aula")
 

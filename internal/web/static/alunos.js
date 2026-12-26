@@ -107,7 +107,7 @@ export async function show(main, me, _setBadge, reload) {
     const dates = [s.valid_from > today && `a partir de ${shortDay(s.valid_from)}`, s.valid_until && `até ${shortDay(s.valid_until)}`].filter(Boolean).join(" ");
     const what = h("span", { class: "what" }, h("strong", {}, text), dates && h("small", {}, dates));
     return h("li", {}, canSchedule
-      ? h("button", { type: "button", "aria-label": `Editar ${text}`, onclick: () => editSlot({ space, course, slot: s, onSaved: reload }) },
+      ? h("button", { type: "button", "aria-label": `Editar ${text}`, onclick: () => editSlot({ me, space, course, slot: s, onSaved: reload }) },
         what, h("span", { class: "go" }, "Editar"))
       : h("div", {}, what));
   };
@@ -129,6 +129,6 @@ export async function show(main, me, _setBadge, reload) {
         h("header", {}, h("h2", { id: "slots-title" }, "Horário")),
         timetable.length ? h("ul", { class: "people" }, timetable.map(slotRow))
           : h("p", { class: "muted" }, "Ainda sem horário. As aulas só aparecem em Hoje, e a chamada só abre, depois de o preencher."),
-        canSchedule && h("button", { class: "button", type: "button", onclick: () => editSlot({ space, course, onSaved: reload }) }, "Adicionar horário"))),
+        canSchedule && h("button", { class: "button", type: "button", onclick: () => editSlot({ me, space, course, onSaved: reload }) }, "Adicionar horário"))),
     !canManage && h("p", { class: "foot muted" }, "Nas escolas, quem cadastra turmas e alunos é a coordenação.")));
 }

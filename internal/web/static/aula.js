@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { clashGuard, lessonClashes } from "./choque.js";
 import { isoDate } from "./dates.js";
 import { field, formDialog, input, select } from "./dialog.js";
 import { h } from "./dom.js";
@@ -7,7 +8,7 @@ const taken = "Esta matéria já tem uma aula nesse dia e hora.";
 
 // editLesson marca uma aula fora do horário, numa das matérias de choices, ou
 // muda lesson, que é da matéria choices[0]. Recebe de volta o dia e a hora.
-export function editLesson({ choices, day, lesson, onSaved, onDeleted }) {
+export function editLesson({ me, choices, day, lesson, onSaved, onDeleted }) {
   // Com várias turmas, nenhuma vem escolhida: era fácil marcar na errada.
   const which = select([...(choices.length > 1 ? [["", "Escolha a turma"]] : []), ...choices.map((c, i) => [String(i), c.label])]);
   which.required = true;
@@ -16,8 +17,9 @@ export function editLesson({ choices, day, lesson, onSaved, onDeleted }) {
   const periods = input({ type: "number", min: "1", max: "10", required: true, inputmode: "numeric" }, lesson?.periods ?? 1);
   const topic = input({ maxlength: "100", autocomplete: "off" }, lesson?.topic);
   let sure = false;
+  const guard = clashGuard();
 
-  formDialog(lesson ? "Editar aula extra" : "Marcar aula extra", {
+  const el = formDialog(lesson ? "Editar aula extra" : "Marcar aula extra", {
     body: [!lesson && h("p", { class: "muted" }, "Para reposições e trocas. O horário de todas as semanas não muda."),
       !lesson && field("Turma", which),
       h("div", { class: "two" }, field("Dia", date), field("Começa", from)),
@@ -32,6 +34,8 @@ export function editLesson({ choices, day, lesson, onSaved, onDeleted }) {
       const { items } = await api("GET", `${space}/week?date=${data.held_on}`);
       if (items.some((l) => l.course_id === course.id && l.day === data.held_on && l.starts_at.startsWith(data.starts_at)
         && (!lesson || l.lesson_id !== lesson.id))) throw new Error(taken);
+      const moved = !lesson || lesson.held_on !== data.held_on || lesson.starts_at.slice(0, 5) !== data.starts_at || lesson.periods < data.periods;
+      if (moved) await guard(el, () => lessonClashes(me, { teacher: course.teacher_id, space, lesson: data, skip: lesson?.id }));
       if (lesson) await api("PATCH", `${space}/lessons/${lesson.id}`, data);
       else await api("POST", `${space}/courses/${course.id}/lessons`, data);
       await onSaved(data.held_on, data.starts_at);

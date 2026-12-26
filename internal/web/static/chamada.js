@@ -268,6 +268,7 @@ export async function show(main, me) {
       () => cancelLesson({ future, taken, mark: (reason) => setCancelled(true, reason) }));
   } else if (mine && registered) {
     editButton = headButton("Editar aula extra", () => editLesson({
+      me,
       choices: [{ space, course }],
       lesson: { ...registered, attendance_taken_at: taken },
       onSaved: (d, t) => location.replace(open({ day: d, starts_at: t })),
