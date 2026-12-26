@@ -1,0 +1,146 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # segunda: apanha falhas novas em código parado
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: bash scripts/test-go.sh
+
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: bash scripts/install-tools.sh "$RUNNER_TEMP/bin" golangci-lint
+      - run: '"$RUNNER_TEMP/bin/golangci-lint" run ./...'
+      - run: bash scripts/install-tools.sh "$RUNNER_TEMP/bin" sqlc
+      - name: sqlc (código gerado em dia)
+        run: '"$RUNNER_TEMP/bin/sqlc" diff'
+
+  banco:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci-only # base descartável, só existe durante o job
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/test-db.sh
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.35.1
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      E2E_ADMIN_DATABASE_URL: postgres://postgres:ci-only@127.0.0.1:5432/postgres # base descartável
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 -tags e2e ./e2e
+
+  segredos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # o histórico todo, não só o último commit
+          persist-credentials: false
+      - run: bash scripts/install-tools.sh "$RUNNER_TEMP/bin" gitleaks trufflehog
+      - name: gitleaks
+        run: '"$RUNNER_TEMP/bin/gitleaks" git . --redact --no-banner'
+      - name: TruffleHog
+        run: >-
+          "$RUNNER_TEMP/bin/trufflehog" git "file://$PWD"
+          --no-update --fail --results=verified,unknown
+
+  codigo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: bash scripts/install-tools.sh "$RUNNER_TEMP/bin" gosec
+      - name: gosec
+        run: '"$RUNNER_TEMP/bin/gosec" -severity high ./...'
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+      - name: Semgrep
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          pipx install semgrep==1.190.0
+          semgrep scan --config p/golang --config p/security-audit \
+            --config p/github-actions --severity ERROR --error .
+
+  dependencias:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-tools.sh "$RUNNER_TEMP/bin" trivy
+      - name: Trivy
+        run: >-
+          "$RUNNER_TEMP/bin/trivy" fs --scanners vuln,misconfig,secret
+          --severity HIGH,CRITICAL --exit-code 1 .

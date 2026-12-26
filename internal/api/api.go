@@ -1,0 +1,265 @@
+// Package api é a API HTTP. Cada pedido corre numa transação com o utilizador
+// e o espaço definidos; quem pode ver e mudar o quê é decidido pelo Postgres
+// (RLS), não aqui.
+package api
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"app-professores/internal/mail"
+	"app-professores/internal/store"
+)
+
+const maxBody = 1 << 20
+
+// Config é o que muda entre ambientes.
+type Config struct {
+	AppURL string // endereço público, sem barra no fim
+	Mail   mail.Sender
+}
+
+// Server junta as dependências dos handlers.
+type Server struct {
+	pool *pgxpool.Pool
+	cfg  Config
+	log  *slog.Logger
+}
+
+// New devolve o handler com todas as rotas.
+func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
+	s := &Server{pool: pool, cfg: cfg, log: log}
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /entrar", s.loginPage)
+	mux.HandleFunc("POST /auth/link", newLimiter(30, 15*time.Minute).wrap(s.requestLink))
+	mux.HandleFunc("POST /auth/session", newLimiter(30, 15*time.Minute).wrap(s.login))
+	mux.HandleFunc("POST /auth/logout", s.logout)
+
+	mux.HandleFunc("GET /api/me", s.user(getMe))
+	mux.HandleFunc("PATCH /api/me", s.user(renameMe))
+	mux.HandleFunc("POST /api/invites/{id}/accept", s.user(acceptInvite))
+
+	const ws = "/api/workspaces/{ws}"
+	mux.HandleFunc("GET "+ws, s.workspace(getWorkspace))
+	mux.HandleFunc("PATCH "+ws, s.workspace(updateWorkspace))
+	mux.HandleFunc("GET "+ws+"/members", s.workspace(listMembers))
+	mux.HandleFunc("POST "+ws+"/invites", s.workspace(s.createInvite))
+	mux.HandleFunc("GET "+ws+"/terms", s.workspace(listTerms))
+	mux.HandleFunc("POST "+ws+"/terms", s.workspace(createTerm))
+	mux.HandleFunc("GET "+ws+"/classes", s.workspace(listClasses))
+	mux.HandleFunc("POST "+ws+"/classes", s.workspace(createClass))
+	mux.HandleFunc("GET "+ws+"/classes/{id}/students", s.workspace(listStudents))
+	mux.HandleFunc("POST "+ws+"/classes/{id}/students", s.workspace(addStudents))
+	mux.HandleFunc("GET "+ws+"/courses", s.workspace(listCourses))
+	mux.HandleFunc("POST "+ws+"/courses", s.workspace(createCourse))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/lessons", s.workspace(listLessons))
+	mux.HandleFunc("POST "+ws+"/courses/{id}/lessons", s.workspace(createLesson))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/assessments", s.workspace(listAssessments))
+	mux.HandleFunc("POST "+ws+"/courses/{id}/assessments", s.workspace(createAssessment))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/summary", s.workspace(courseSummary))
+	mux.HandleFunc("GET "+ws+"/lessons/{id}/attendance", s.workspace(getAttendance))
+	mux.HandleFunc("PUT "+ws+"/lessons/{id}/attendance", s.workspace(putAttendance))
+	mux.HandleFunc("PUT "+ws+"/assessments/{id}/scores/{student}", s.workspace(putScore))
+	mux.HandleFunc("DELETE "+ws+"/assessments/{id}/scores/{student}", s.workspace(deleteScore))
+
+	// Recusa escritas vindas de outros sites (CSRF).
+	return s.logged(headers(http.NewCrossOriginProtection().Handler(mux)))
+}
+
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if err := s.pool.Ping(r.Context()); err != nil {
+		http.Error(w, "banco indisponível", http.StatusServiceUnavailable)
+		return
+	}
+	_, _ = w.Write([]byte("ok\n"))
+}
+
+func headers(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("Referrer-Policy", "no-referrer") // o link de login leva o token no URL
+		h.Set("X-Content-Type-Options", "nosniff")
+		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		next.ServeHTTP(w, r)
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *statusWriter) WriteHeader(status int) {
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// logged regista a rota, nunca o URL: sem tokens, IDs nem e-mails nos logs.
+func (s *Server) logged(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start, sw := time.Now(), &statusWriter{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(sw, r)
+		s.log.Info("pedido", "route", r.Pattern, "status", sw.status, "ms", time.Since(start).Milliseconds())
+	})
+}
+
+// request é um pedido autenticado, dentro da sua transação.
+type request struct {
+	*http.Request
+	q    *store.Queries
+	user pgtype.UUID
+	role store.MemberRole // vazio fora de um espaço
+	// after corre depois do commit (por exemplo, enviar um e-mail).
+	after func() error
+}
+
+// handler devolve o corpo da resposta; nil = 204.
+type handler func(*request) (any, error)
+
+// created marca uma resposta 201.
+type created struct{ body any }
+
+type apiError struct {
+	status  int
+	message string
+}
+
+func (e apiError) Error() string { return e.message }
+
+var (
+	errNotFound  = apiError{http.StatusNotFound, "não encontrado"}
+	errForbidden = apiError{http.StatusForbidden, "sem permissão"}
+)
+
+func invalid(message string) error { return apiError{http.StatusUnprocessableEntity, message} }
+
+func (s *Server) user(h handler) http.HandlerFunc { return s.handle(h, false) }
+
+func (s *Server) workspace(h handler) http.HandlerFunc { return s.handle(h, true) }
+
+func (s *Server) handle(h handler, inWorkspace bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := s.run(r, h, inWorkspace)
+		status := http.StatusOK
+		switch b := body.(type) {
+		case nil:
+			status = http.StatusNoContent
+		case created:
+			status, body = http.StatusCreated, b.body
+		}
+		if err != nil {
+			e := s.toAPIError(err)
+			status, body = e.status, map[string]string{"error": e.message}
+		}
+		if body == nil {
+			w.WriteHeader(status)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(body) // só falha se o cliente desligar
+	}
+}
+
+func (s *Server) run(r *http.Request, h handler, inWorkspace bool) (body any, err error) {
+	user, err := s.sessionUser(r)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apiError{http.StatusUnauthorized, "sessão inválida ou expirada"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	req := &request{Request: r, user: user}
+	workspace := ""
+	if inWorkspace {
+		id, err := req.id("ws")
+		if err != nil {
+			return nil, err
+		}
+		workspace = id.String()
+	}
+	err = pgx.BeginFunc(r.Context(), s.pool, func(tx pgx.Tx) error {
+		req.q = store.New(tx)
+		if err := req.q.SetContext(r.Context(), store.SetContextParams{UserID: user.String(), WorkspaceID: workspace}); err != nil {
+			return err
+		}
+		if inWorkspace {
+			// Quem não é membro recebe 404, como se o espaço não existisse.
+			if req.role, err = req.q.MyRole(r.Context()); err != nil {
+				return err
+			}
+		}
+		body, err = h(req)
+		return err
+	})
+	if err == nil && req.after != nil {
+		err = req.after()
+	}
+	return body, err
+}
+
+func (s *Server) toAPIError(err error) apiError {
+	var e apiError
+	if errors.As(err, &e) {
+		return e
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errNotFound
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch {
+		case pg.Code == "42501": // RLS ou falta de grant
+			return errForbidden
+		case pg.Code == "23505":
+			return apiError{http.StatusConflict, "já existe"}
+		case strings.HasPrefix(pg.Code, "23"), strings.HasPrefix(pg.Code, "22"):
+			return apiError{http.StatusUnprocessableEntity, "dados inválidos"}
+		}
+		// Detail pode trazer valores das linhas; só o código e a mensagem vão para o log.
+		s.log.Error("banco", "code", pg.Code, "msg", pg.Message)
+	} else {
+		s.log.Error("pedido falhou", "err", err)
+	}
+	return apiError{http.StatusInternalServerError, "erro interno"}
+}
+
+// id lê um UUID do caminho.
+func (r *request) id(name string) (pgtype.UUID, error) {
+	var id pgtype.UUID
+	if err := id.Scan(r.PathValue(name)); err != nil {
+		return id, errNotFound
+	}
+	return id, nil
+}
+
+// decode lê o corpo JSON e recusa campos desconhecidos.
+func (r *request) decode(v any) error {
+	d := json.NewDecoder(r.Body)
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		return apiError{http.StatusBadRequest, "JSON inválido"}
+	}
+	return nil
+}
+
+// text apara e valida um texto obrigatório.
+func text(field, s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" || len(s) > 200 {
+		return "", invalid(field + ": obrigatório, até 200 caracteres")
+	}
+	return s, nil
+}

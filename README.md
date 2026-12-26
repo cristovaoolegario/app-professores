@@ -1,0 +1,124 @@
+# App para professores e escolas (nome provisório)
+
+Fase 1: modelo de dados, regras de notas e frequência, e API com login. Ainda não há telas.
+
+## Estrutura
+
+- `db/migrations` — esquema Postgres 16 com isolamento por linha (RLS), login e convites (goose)
+- `db/queries` — SQL da API; `internal/store` é gerado com `sqlc generate`
+- `db/test_schema.sql` — testes de isolamento e integridade (termina em rollback)
+- `internal/rules` — médias, recuperação, "quanto precisa" e aviso de faltas
+- `internal/api` — rotas HTTP, sessão e limite de tentativas
+- `internal/mail` — envio por SMTP
+- `cmd/api` — `serve`, `migrate` e `create-school`
+- `e2e` — testes contra o binário real, Postgres e Mailpit
+
+## Rodar
+
+Precisa de Go e de Docker com Compose. Em bash:
+
+```sh
+docker compose up -d db mailpit
+export ADMIN_DATABASE_URL=postgres://postgres:dev@localhost:5432/app
+export DATABASE_URL=postgres://app_user:dev@localhost:5432/app
+APP_DB_PASSWORD=dev go run ./cmd/api migrate
+go run ./cmd/api serve
+```
+
+Abrir http://localhost:8080/entrar, pedir o link e lê-lo no Mailpit, em http://localhost:8025.
+
+As escolas são criadas à mão; o admin recebe um convite por e-mail:
+
+```sh
+go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
+```
+
+| Variável | Para quê | Se faltar |
+| --- | --- | --- |
+| `DATABASE_URL` | `serve`, como `app_user` | erro |
+| `ADMIN_DATABASE_URL` | `migrate` e `create-school`, como dono | erro |
+| `APP_DB_PASSWORD` | `migrate` define a senha do `app_user` | não mexe na senha |
+| `APP_URL` | endereço público, usado nos links; com `https://` o cookie é `Secure` e o SMTP exige TLS | `http://localhost:8080` |
+| `ADDR` | onde o servidor ouve | `127.0.0.1:8080` |
+| `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | envio de e-mail | Mailpit local |
+
+## Testar
+
+```sh
+bash scripts/test-go.sh                   # formatação, vet, testes e cobertura
+docker compose run --rm test-db           # isolamento no banco, numa base descartável
+go test -count=1 -tags e2e ./e2e          # E2E; precisa de db e mailpit de pé
+docker compose down -v                    # apaga tudo
+```
+
+No Windows sem Git Bash, `go test ./...` em vez do primeiro script. Depois de mudar `db/queries` ou `db/migrations`, correr `sqlc generate` (versão em `scripts/install-tools.sh`).
+
+## API
+
+Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logout`). O resto é JSON, com o cookie de sessão. Notas em centésimos: 750 = 7,5.
+
+| Rota | Métodos |
+| --- | --- |
+| `/api/me` | GET, PATCH |
+| `/api/invites/{id}/accept` | POST |
+| `/api/workspaces/{ws}` | GET, PATCH |
+| `…/members` | GET |
+| `…/invites` | POST |
+| `…/terms`, `…/classes`, `…/courses` | GET, POST |
+| `…/classes/{id}/students` | GET, POST (lista de nomes) |
+| `…/courses/{id}/lessons`, `…/courses/{id}/assessments` | GET, POST |
+| `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas |
+| `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira) |
+| `…/assessments/{id}/scores/{aluno}` | PUT, DELETE |
+
+## Pipeline
+
+`.github/workflows/ci.yml` corre em cada PR, em cada push no `main` e às segundas.
+
+| Job | O que faz | Falha quando |
+| --- | --- | --- |
+| testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
+| lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
+| banco | esquema e isolamento num Postgres 16 | qualquer teste |
+| e2e | login, convites, chamada, notas e isolamento pela API | qualquer teste |
+| segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
+| codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
+| dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
+
+As versões das ferramentas estão fixas em `scripts/install-tools.sh`.
+
+## Ligar no GitHub
+
+1. Criar um repositório **público**, sem ficheiro de licença, e enviar o código para o `main`.
+2. Em Settings > Rules, criar uma regra para o `main`: exigir PR e os sete jobs da tabela, sem exceções.
+3. Em Settings > Advanced Security, ligar os alertas do Dependabot, o secret scanning com push protection e o CodeQL (configuração padrão).
+
+Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum commit.
+
+## Escolhas feitas no código (podem mudar)
+
+- A aplicação liga como `app_user`, nunca como dono das tabelas.
+- Coordenação gere o cadastro e lê os diários; só o professor da matéria escreve chamada e notas.
+- Só o admin apaga turmas, matérias, matrículas e alunos; o normal é arquivar.
+- Numa escola, o professor não cadastra alunos: é a coordenação.
+- Médias com uma casa decimal, meio para cima; a aprovação compara o valor arredondado.
+- Nota por lançar fica fora da média; zero lançado conta.
+- "Média com a recuperação" nunca baixa a nota.
+- Período fechado = a data de fim já passou (hora de São Paulo). Só esses entram na média do ano.
+- O link de login vale 15 minutos e uma vez; a sessão, 30 dias; o convite, 14 dias.
+- Abrir o link não basta: é preciso carregar em **Entrar**, porque há leitores de e-mail que abrem links sozinhos.
+- O e-mail de convite não traz link de entrada: a pessoa entra com o próprio e-mail e aceita.
+- Só o admin convida. Quem não é membro de um espaço recebe 404, não 403.
+- A API recusa arrancar se ligar ao banco como dono das tabelas.
+
+## Por fazer
+
+- Login com Google
+- API: horário semanal, conteúdo da aula, editar, arquivar e apagar, saída de membros e alunos
+- Playwright, junto com as telas
+- Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
+- ZAP e deploy (staging automático, produção manual), quando houver servidor
+- Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
+- Backup cifrado com restauro testado, plano de incidentes (LGPD)
+- Checklist OWASP ASVS nível 2
+- Sincronização offline (as tabelas e versões já existem; o protocolo não)

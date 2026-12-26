@@ -1,0 +1,180 @@
+-- Testes do esquema. Correm em scripts/test-db.sh, numa base vazia, depois das migrações.
+-- Termina em rollback: não deixa dados.
+
+begin;
+
+-- Falha se o comando NÃO for recusado com o erro esperado.
+create function refuses(sql text, state text) returns void language plpgsql as $$
+begin
+  begin
+    execute sql;
+  exception when others then
+    if sqlstate = state then return; end if;
+    raise exception 'erro inesperado % (%) em: %', sqlstate, sqlerrm, sql;
+  end;
+  raise exception 'deveria ter sido recusado: %', sql;
+end $$;
+-- Falha se o comando não afetar/devolver exatamente n linhas.
+create function rows_are(sql text, n int) returns void language plpgsql as $$
+declare got int;
+begin
+  execute sql; get diagnostics got = row_count;
+  if got <> n then raise exception 'esperava % linhas, veio %: %', n, got, sql; end if;
+end $$;
+
+-- Dados fictícios: escola com coordenação e dois professores; um professor individual.
+insert into users (id, email, name) values
+  ('00000000-0000-0000-0000-0000000000c0', 'coord@exemplo.com', 'Coordenação'),
+  ('00000000-0000-0000-0000-0000000000a1', 'ana@exemplo.com',   'Ana'),
+  ('00000000-0000-0000-0000-0000000000b1', 'bruno@exemplo.com', 'Bruno');
+insert into workspaces (id, kind, name) values
+  ('10000000-0000-0000-0000-000000000001', 'school',   'Colégio Exemplo'),
+  ('10000000-0000-0000-0000-000000000002', 'personal', 'Particulares da Ana');
+insert into memberships values
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000c0', 'coordinator'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000a1', 'teacher'),
+  ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000b1', 'teacher'),
+  ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000a1', 'admin');
+insert into terms (id, workspace_id, school_year, number, starts_on, ends_on) values
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 2027, 1, '2027-02-01', '2027-04-15');
+insert into classes (id, workspace_id, school_year, name) values
+  ('30000000-0000-0000-0000-00000000007a', '10000000-0000-0000-0000-000000000001', 2027, '7º A'),
+  ('30000000-0000-0000-0000-00000000008a', '10000000-0000-0000-0000-000000000001', 2027, '8º A');
+insert into courses (id, workspace_id, class_id, teacher_id, subject) values
+  ('40000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001',
+   '30000000-0000-0000-0000-00000000007a', '00000000-0000-0000-0000-0000000000a1', 'Matemática'),
+  ('40000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000001',
+   '30000000-0000-0000-0000-00000000008a', '00000000-0000-0000-0000-0000000000b1', 'História');
+insert into students (id, workspace_id, name) values
+  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Aluno Um'),
+  ('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'Aluno Dois');
+insert into enrollments (workspace_id, class_id, student_id, roll_number) values
+  ('10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-00000000007a', '50000000-0000-0000-0000-000000000001', 1),
+  ('10000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-00000000008a', '50000000-0000-0000-0000-000000000002', 1);
+
+-- Códigos para a IA são sequenciais por espaço.
+select rows_are($$ select 1 from students where code in (1, 2) $$, 2);
+
+set local role app_user;
+
+-- Tokens e sessões: nem com a aplicação comprometida se leem ou inventam.
+select refuses($$ select 1 from sessions $$, '42501');
+select refuses($$ select 1 from login_tokens $$, '42501');
+select refuses($$ insert into sessions (token_hash, user_id)
+  values ('x', '00000000-0000-0000-0000-0000000000a1') $$, '42501');
+select refuses($$ insert into memberships values ('10000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-0000000000a1', 'admin') $$, '42501');
+
+-- Sem sessão definida não se vê nada.
+select rows_are($$ select 1 from students $$, 0);
+select rows_are($$ select 1 from classes $$, 0);
+
+-- Ana, na escola: só a turma e o aluno dela.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true),
+       set_config('app.workspace_id', '10000000-0000-0000-0000-000000000001', true);
+select rows_are($$ select 1 from classes $$, 1);
+select rows_are($$ select 1 from students $$, 1);
+select rows_are($$ select 1 from courses $$, 1);
+
+-- Professor de escola não altera o cadastro.
+select refuses($$ insert into students (workspace_id, name)
+  values ('10000000-0000-0000-0000-000000000001', 'Intruso') $$, '42501');
+select rows_are($$ delete from classes $$, 0);
+select rows_are($$ update workspaces set pass_mark = 100 $$, 0);
+
+-- Ana faz a chamada e lança nota na matéria dela.
+insert into lessons (id, workspace_id, course_id, class_id, held_on, starts_at, attendance_taken_at) values
+  ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-00000000007a', '2027-02-02', '07:30', now());
+insert into attendance values
+  ('10000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001',
+   '30000000-0000-0000-0000-00000000007a', '50000000-0000-0000-0000-000000000001', 'absent');
+insert into assessments (id, workspace_id, course_id, class_id, term_id, title) values
+  ('70000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-00000000007a',
+   '20000000-0000-0000-0000-000000000001', 'Prova 1');
+insert into scores (workspace_id, assessment_id, class_id, student_id, value) values
+  ('10000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001',
+   '30000000-0000-0000-0000-00000000007a', '50000000-0000-0000-0000-000000000001', 750);
+update scores set value = 800;
+select rows_are($$ select 1 from scores where version = 2 and value = 800 $$, 1);
+select refuses($$ update scores set value = 1001 $$, '23514');
+
+-- Aluno de outra turma não entra na chamada desta.
+select refuses($$ insert into attendance values
+  ('10000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001',
+   '30000000-0000-0000-0000-00000000007a', '50000000-0000-0000-0000-000000000002', 'absent') $$, '23503');
+
+-- Bruno não vê nem altera o diário da Ana, mesmo sabendo os IDs.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from lessons $$, 0);
+select rows_are($$ select 1 from attendance $$, 0);
+select rows_are($$ select 1 from scores $$, 0);
+select rows_are($$ update scores set value = 0 $$, 0);
+select refuses($$ insert into scores (workspace_id, assessment_id, class_id, student_id, value)
+  values ('10000000-0000-0000-0000-000000000001', '70000000-0000-0000-0000-000000000001',
+          '30000000-0000-0000-0000-00000000007a', '50000000-0000-0000-0000-000000000001', 0) $$, '42501');
+
+-- Coordenação lê os diários, gere o cadastro, mas não mexe em notas.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000c0', true);
+select rows_are($$ select 1 from classes $$, 2);
+select rows_are($$ select 1 from scores $$, 1);
+select rows_are($$ update scores set value = 1000 $$, 0);
+select rows_are($$ delete from attendance $$, 0);
+insert into students (workspace_id, name) values ('10000000-0000-0000-0000-000000000001', 'Aluno Três');
+-- Nem apaga, em cascata, o que não pode editar.
+select rows_are($$ delete from classes $$, 0);
+select rows_are($$ delete from courses $$, 0);
+select rows_are($$ delete from enrollments $$, 0);
+select rows_are($$ delete from students $$, 0);
+select rows_are($$ select 1 from scores $$, 1);
+select refuses($$ update workspaces set next_student_code = 1 $$, '42501');
+
+-- O espaço pessoal da Ana não mostra nada da escola.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true),
+       set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
+select rows_are($$ select 1 from students $$, 0);
+select rows_are($$ select 1 from scores $$, 0);
+select rows_are($$ select 1 from workspaces $$, 1);
+
+-- Quem não é membro não entra só por indicar o espaço.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from workspaces $$, 0);
+select rows_are($$ select 1 from memberships $$, 0);
+select rows_are($$ select 1 from terms $$, 0);
+
+-- Professor individual (admin e professor do próprio espaço) faz o percurso todo.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
+insert into classes (id, workspace_id, school_year, name) values
+  ('30000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000002', 2027, 'Reforço');
+insert into courses (id, workspace_id, class_id, teacher_id, subject) values
+  ('40000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000002',
+   '30000000-0000-0000-0000-000000000099', '00000000-0000-0000-0000-0000000000a1', 'Matemática');
+insert into students (id, workspace_id, name) values
+  ('50000000-0000-0000-0000-000000000099', '10000000-0000-0000-0000-000000000002', 'Aluno Particular');
+insert into enrollments (workspace_id, class_id, student_id, roll_number) values
+  ('10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000099', '50000000-0000-0000-0000-000000000099', 1);
+insert into lessons (workspace_id, course_id, class_id, held_on, starts_at) values
+  ('10000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000099',
+   '30000000-0000-0000-0000-000000000099', '2027-02-03', '17:30');
+select rows_are($$ select 1 from students where code = 1 $$, 1);
+select rows_are($$ select 1 from lessons $$, 1);
+
+-- Ana sai da escola: perde o acesso aos dados de lá, o histórico fica.
+reset role;
+update memberships set ended_at = now()
+ where user_id = '00000000-0000-0000-0000-0000000000a1'
+   and workspace_id = '10000000-0000-0000-0000-000000000001';
+set local role app_user;
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000001', true);
+select rows_are($$ select 1 from classes $$, 0);
+select rows_are($$ select 1 from students $$, 0);
+select rows_are($$ select 1 from scores $$, 0);
+select rows_are($$ update lessons set topic = 'x' $$, 0);
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
+select rows_are($$ select 1 from classes $$, 1);
+reset role;
+select rows_are($$ select 1 from scores $$, 1);
+
+\echo OK: esquema e isolamento
+rollback;

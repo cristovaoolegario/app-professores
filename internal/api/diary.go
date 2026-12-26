@@ -1,0 +1,211 @@
+package api
+
+import (
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"app-professores/internal/rules"
+	"app-professores/internal/store"
+)
+
+func (r *request) course() (store.GetCourseRow, error) {
+	id, err := r.id("id")
+	if err != nil {
+		return store.GetCourseRow{}, err
+	}
+	return r.q.GetCourse(r.Context(), id)
+}
+
+func listLessons(r *request) (any, error) {
+	course, err := r.course()
+	if err != nil {
+		return nil, err
+	}
+	return r.q.ListLessons(r.Context(), course.ID)
+}
+
+func createLesson(r *request) (any, error) {
+	course, err := r.course()
+	if err != nil {
+		return nil, err
+	}
+	var in struct {
+		HeldOn   pgtype.Date `json:"held_on"`
+		StartsAt string      `json:"starts_at"`
+		Periods  *int32      `json:"periods"`
+		Topic    *string     `json:"topic"`
+	}
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	lesson, err := r.q.CreateLesson(r.Context(), store.CreateLessonParams{
+		CourseID: course.ID, ClassID: course.ClassID, HeldOn: in.HeldOn,
+		StartsAt: in.StartsAt, Periods: or(in.Periods, 1), Topic: in.Topic,
+	})
+	return created{lesson}, err
+}
+
+type attendance struct {
+	// Só quem faltou, por ID do aluno; os outros estão presentes.
+	Marks map[string]store.AttendanceMark `json:"marks"`
+}
+
+func getAttendance(r *request) (any, error) {
+	id, err := r.id("id")
+	if err != nil {
+		return nil, err
+	}
+	if _, err := r.q.GetLesson(r.Context(), id); err != nil {
+		return nil, err
+	}
+	rows, err := r.q.ListAttendance(r.Context(), id)
+	if err != nil {
+		return nil, err
+	}
+	out := attendance{Marks: map[string]store.AttendanceMark{}}
+	for _, row := range rows {
+		out.Marks[row.StudentID.String()] = row.Mark
+	}
+	return out, nil
+}
+
+// putAttendance substitui a chamada toda; repetir o pedido dá o mesmo resultado.
+func putAttendance(r *request) (any, error) {
+	id, err := r.id("id")
+	if err != nil {
+		return nil, err
+	}
+	var in attendance
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	if in.Marks == nil {
+		return nil, invalid("marks: obrigatório; {} se ninguém faltou")
+	}
+	if _, err := r.q.GetLesson(r.Context(), id); err != nil {
+		return nil, err
+	}
+	class, err := r.q.MarkAttendanceTaken(r.Context(), id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errForbidden // vê a aula, mas não é o professor dela
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := r.q.ClearAttendance(r.Context(), id); err != nil {
+		return nil, err
+	}
+	for student, mark := range in.Marks {
+		p := store.AddAttendanceParams{LessonID: id, ClassID: class, Mark: mark}
+		if err := p.StudentID.Scan(student); err != nil {
+			return nil, invalid("marks: ID de aluno inválido")
+		}
+		if err := r.q.AddAttendance(r.Context(), p); err != nil {
+			return nil, err
+		}
+	}
+	return in, nil
+}
+
+func listAssessments(r *request) (any, error) {
+	course, err := r.course()
+	if err != nil {
+		return nil, err
+	}
+	return r.q.ListAssessments(r.Context(), course.ID)
+}
+
+func createAssessment(r *request) (any, error) {
+	course, err := r.course()
+	if err != nil {
+		return nil, err
+	}
+	var in struct {
+		TermID   pgtype.UUID          `json:"term_id"`
+		Kind     store.AssessmentKind `json:"kind"`
+		Title    string               `json:"title"`
+		HeldOn   pgtype.Date          `json:"held_on"`
+		Weight   *int32               `json:"weight"`
+		MaxScore *int32               `json:"max_score"`
+	}
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	title, err := text("title", in.Title)
+	if err != nil {
+		return nil, err
+	}
+	if in.Kind == "" {
+		in.Kind = store.AssessmentKindRegular
+	}
+	// O período tem de ser do ano da turma, senão a nota nunca entraria na média.
+	terms, err := r.q.CourseTerms(r.Context(), course.SchoolYear)
+	if err != nil {
+		return nil, err
+	}
+	found := false
+	for _, t := range terms {
+		found = found || t.ID == in.TermID
+	}
+	if !found {
+		return nil, invalid("term_id: não é um período do ano desta turma")
+	}
+	assessment, err := r.q.CreateAssessment(r.Context(), store.CreateAssessmentParams{
+		CourseID: course.ID, ClassID: course.ClassID, TermID: in.TermID, Kind: in.Kind,
+		Title: title, HeldOn: in.HeldOn, Weight: or(in.Weight, 1), MaxScore: or(in.MaxScore, rules.Scale),
+	})
+	return created{assessment}, err
+}
+
+func putScore(r *request) (any, error) {
+	assessment, student, err := r.scoreKey()
+	if err != nil {
+		return nil, err
+	}
+	var in struct {
+		Value *int32 `json:"value"` // centésimos
+	}
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	if in.Value == nil {
+		return nil, invalid("value: obrigatório")
+	}
+	return r.q.SetScore(r.Context(), store.SetScoreParams{
+		AssessmentID: assessment.ID, ClassID: assessment.ClassID, StudentID: student, Value: *in.Value,
+	})
+}
+
+// deleteScore volta a nota a "por lançar", que é diferente de zero.
+func deleteScore(r *request) (any, error) {
+	assessment, student, err := r.scoreKey()
+	if err != nil {
+		return nil, err
+	}
+	n, err := r.q.DeleteScore(r.Context(), store.DeleteScoreParams{AssessmentID: assessment.ID, StudentID: student})
+	if err == nil && n == 0 {
+		err = errNotFound
+	}
+	return nil, err
+}
+
+func (r *request) scoreKey() (a store.GetAssessmentRow, student pgtype.UUID, err error) {
+	id, err := r.id("id")
+	if err != nil {
+		return a, student, err
+	}
+	if student, err = r.id("student"); err != nil {
+		return a, student, err
+	}
+	a, err = r.q.GetAssessment(r.Context(), id)
+	return a, student, err
+}
+
+func or(v *int32, fallback int32) int32 {
+	if v == nil {
+		return fallback
+	}
+	return *v
+}
