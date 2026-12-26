@@ -95,6 +95,7 @@ func TestScreenGoogleLogin(t *testing.T) {
 // Terça, 8 de junho de 2027, tem três aulas.
 type marina struct {
 	*client
+	admin            *client // quem gere a escola; a Marina só dá aulas
 	school, personal string
 	maths, algebra   string // caminhos das matérias do 7º A e do 8º B
 	mathsID          string
@@ -105,7 +106,7 @@ func newMarina(t *testing.T) marina {
 	admin, ws := createSchool(t, "Colégio Exemplo")
 	c := invite(t, admin, ws, newEmail(), "teacher")
 	call[obj](c, "PATCH", "/api/me", obj{"name": "Marina Alves"}, 200)
-	m := marina{client: c, school: ws, personal: c.personal()}
+	m := marina{admin: admin, client: c, school: ws, personal: c.personal()}
 
 	slot := func(owner *client, course string, weekday int, from, to string) {
 		call[obj](owner, "POST", course+"/timetable",

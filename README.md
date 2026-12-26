@@ -82,7 +82,9 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/classes/{id}/students` | GET, POST (lista de nomes) |
 | `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
 | `…/lessons/{id}`, `…/assessments/{id}` | PATCH, DELETE |
-| `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual) |
+| `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual); `day_off` é o feriado, `cancelled_at` a aula que não aconteceu |
+| `…/days-off` | GET, POST (lista de feriados e períodos sem aula, tudo ou nada) |
+| `…/days-off/{id}` | PUT, DELETE |
 | `…/pending?date=AAAA-MM-DD` | GET: nas matérias de quem pergunta, avaliações com notas por lançar e alunos perto do limite de faltas |
 | `…/timetable` | GET: todos os horários |
 | `…/courses/{id}/timetable` | POST |
@@ -139,6 +141,9 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - O app instala-se pelo navegador (`app.webmanifest`), sem service worker: sem internet não abre. Precisa de HTTPS. Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
 - No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
 - Aula extra (reposição, troca) é uma aula sem horário: o fim calcula-se pelas horas-aula, a 50 minutos cada. Muda-se ou apaga-se na chamada dela.
+- Os dias sem aula valem para o espaço todo; numa escola, marca-os a coordenação. Uma aula já registada nesse dia vale mais do que o feriado.
+- Uma aula do horário que não aconteceu fica guardada, sem chamada nem faltas, para não voltar a aparecer como "sem chamada".
+- Só os feriados nacionais vêm prontos; Carnaval e Corpus Christi são facultativos e ficam por escolher.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
 - As datas dos bimestres que a tela propõe são só um ponto de partida; o professor ou a coordenação confere com o calendário da escola.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.

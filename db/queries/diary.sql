@@ -5,7 +5,7 @@ select c.id, c.class_id, c.planned_periods, k.school_year
 
 -- name: ListLessons :many
 select id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
-       attendance_taken_at, version
+       attendance_taken_at, cancelled_at, cancel_reason, version
   from lessons where workspace_id = cur_ws() and course_id = @course_id
  order by held_on, starts_at;
 
@@ -13,7 +13,7 @@ select id, course_id, held_on, starts_at::text as starts_at, periods, topic, con
 insert into lessons (workspace_id, course_id, class_id, held_on, starts_at, periods, topic)
 values (cur_ws(), @course_id, @class_id, @held_on, @starts_at::text::time, @periods, @topic)
 returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
-          attendance_taken_at, version;
+          attendance_taken_at, cancelled_at, cancel_reason, version;
 
 -- name: MarkAttendanceTaken :one
 update lessons set attendance_taken_at = now()
@@ -84,10 +84,14 @@ update lessons set
   starts_at      = coalesce(sqlc.narg('starts_at')::text::time, starts_at),
   periods        = coalesce(sqlc.narg('periods'), periods),
   topic          = case when @set_topic::boolean then sqlc.narg('topic')::text else topic end,
-  content_taught = case when @set_content_taught::boolean then sqlc.narg('content_taught')::text else content_taught end
+  content_taught = case when @set_content_taught::boolean then sqlc.narg('content_taught')::text else content_taught end,
+  cancelled_at   = case when sqlc.narg('cancelled')::boolean is null then cancelled_at
+                        when sqlc.narg('cancelled')::boolean then coalesce(cancelled_at, now()) end,
+  cancel_reason  = case when sqlc.narg('cancelled')::boolean is null then cancel_reason
+                        when sqlc.narg('cancelled')::boolean then sqlc.narg('cancel_reason')::text end
  where workspace_id = cur_ws() and id = @id
 returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
-          attendance_taken_at, version;
+          attendance_taken_at, cancelled_at, cancel_reason, version;
 
 -- name: DeleteLesson :execrows
 delete from lessons where workspace_id = cur_ws() and id = @id;

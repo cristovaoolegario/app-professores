@@ -76,6 +76,10 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST "+ws+"/classes/{id}/students", s.workspace(addStudents))
 	mux.HandleFunc("GET "+ws+"/courses", s.workspace(listCourses))
 	mux.HandleFunc("POST "+ws+"/courses", s.workspace(createCourse))
+	mux.HandleFunc("GET "+ws+"/days-off", s.workspace(listDaysOff))
+	mux.HandleFunc("POST "+ws+"/days-off", s.workspace(createDaysOff))
+	mux.HandleFunc("PUT "+ws+"/days-off/{id}", s.workspace(putDayOff))
+	mux.HandleFunc("DELETE "+ws+"/days-off/{id}", s.workspace(deleteDayOff))
 	mux.HandleFunc("GET "+ws+"/week", s.workspace(getWeek))
 	mux.HandleFunc("GET "+ws+"/pending", s.workspace(getPending))
 	mux.HandleFunc("GET "+ws+"/timetable", s.workspace(listSlots))
@@ -260,6 +264,8 @@ func (s *Server) toAPIError(err error) apiError {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
 		switch {
+		case pg.ConstraintName == "lessons_cancelled_or_taken":
+			return apiError{http.StatusConflict, "uma aula com chamada feita não pode estar marcada como não dada"}
 		case pg.Code == "42501": // RLS ou falta de grant
 			return errForbidden
 		case pg.Code == "23505", pg.Code == "23P01": // único; horário sobreposto

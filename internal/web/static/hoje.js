@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
+import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, noClass, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
 import { classColors, h, initials, tile } from "./dom.js";
 import { inviteNotices } from "./invites.js";
 
@@ -39,15 +39,18 @@ async function load(me, now) {
   return {
     today,
     lessons: lessons.filter((l) => l.day === today),
-    coming: lessons.find((l) => l.day > today),
-    missed: lessons.filter((l) => l.day < today && !l.attendance_taken_at),
+    coming: lessons.find((l) => l.day > today && !noClass(l)),
+    missed: lessons.filter((l) => l.day < today && !l.attendance_taken_at && !noClass(l)),
     assessments: all("assessments").sort((a, b) => a.held_on.localeCompare(b.held_on)),
     absences: all("absences"),
     colors: classColors(all("courses")),
   };
 }
 
-const nextLesson = (data, now) => data.lessons.find((l) => end(l) > nowMinutes(now));
+const nextLesson = (data, now) => data.lessons.find((l) => !noClass(l) && end(l) > nowMinutes(now));
+
+// As aulas de hoje que há mesmo; as de feriado aparecem na lista, mas não contam.
+const real = (data) => data.lessons.filter((l) => !noClass(l)).length;
 
 const key = (l) => l && `${l.day} ${l.course_id} ${l.starts_at}`;
 
@@ -57,7 +60,7 @@ function hero(data, lesson, now) {
   if (!lesson) {
     const next = data.coming;
     return h("section", { class: "hero empty" },
-      h("h2", {}, data.lessons.length ? "Acabaram as aulas de hoje" : "Nenhuma aula hoje"),
+      h("h2", {}, real(data) ? "Acabaram as aulas de hoje" : "Nenhuma aula hoje"),
       h("p", {}, next
         ? `A próxima é ${weekday(next.day)}, às ${hour(next.starts_at)}: ${next.class_name}, ${next.subject}.`
         : "Não há mais aulas no horário desta semana."));
@@ -93,18 +96,19 @@ function absences(warnings) {
 
 function day(data, current, now) {
   const status = (l) => {
+    if (noClass(l)) return false; // o motivo já está por baixo da matéria
     if (l.attendance_taken_at) return h("span", { class: "tag" }, "Chamada feita");
     return end(l) <= nowMinutes(now) && h("span", { class: "tag missing" }, "Sem chamada");
   };
   return h("section", { class: "card", "aria-labelledby": "day-title" },
     h("header", {}, h("h2", { id: "day-title" }, "O seu dia"),
-      data.lessons.length > 0 && h("span", {}, plural(data.lessons.length, "aula", "aulas"))),
+      real(data) > 0 && h("span", {}, plural(real(data), "aula", "aulas"))),
     data.lessons.length ? h("ul", {}, data.lessons.map((l) => h("li", {},
-      h("a", { class: l === current ? "row-link now" : "row-link", href: l.attendance },
+      h("a", { class: l === current ? "row-link now" : noClass(l) ? "row-link off" : "row-link", href: l.attendance },
         h("span", { class: "time" }, h("strong", {}, hour(l.starts_at)),
           l.ends_at && h("br"), l.ends_at && h("small", {}, hour(l.ends_at))),
         tile(l.class_name, data.colors.get(l.class_id)),
-        h("span", { class: "what" }, h("strong", {}, l.topic ?? l.subject), h("br"), h("small", {}, l.school)),
+        h("span", { class: "what" }, h("strong", {}, l.topic ?? l.subject), h("br"), h("small", {}, noClass(l) || l.school)),
         status(l)))))
       : h("p", { class: "muted" }, "As aulas aparecem aqui quando estiverem no horário."),
     !data.colors.size && h("p", {}, h("a", { class: "button primary", href: "/turmas" }, "Criar a primeira turma")));
@@ -131,7 +135,7 @@ function stopped(data) {
 function head(me, data, next, now) {
   // Quem entrou por e-mail e ainda não disse o nome tem o começo do e-mail.
   const named = me.name !== me.email.split("@")[0];
-  const count = data.lessons.length ? `${plural(data.lessons.length, "aula", "aulas")} hoje` : "Sem aulas hoje";
+  const count = real(data) ? `${plural(real(data), "aula", "aulas")} hoje` : "Sem aulas hoje";
   const upcoming = next && start(next) > nowMinutes(now) ? `, a próxima é às ${hour(next.starts_at)}` : "";
   return h("header", { class: "today-head" },
     h("div", {},

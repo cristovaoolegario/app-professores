@@ -264,6 +264,7 @@ textarea { display: block; padding: 10px 14px; resize: vertical; }
 .tile.long { font-size: 13px; }
 .tag { flex: none; font-size: 14px; font-weight: 600; color: var(--grey); }
 .tag.missing { padding: 2px 7px; border-radius: 4px; background: var(--yellow); color: var(--ink); }
+.row-link.off strong { color: var(--grey); }
 
 /* Topo das telas de uma matéria */
 .course { position: relative; display: flex; align-items: center; padding: 8px 20px 0 8px; background: var(--blue); color: #fff; }
@@ -443,6 +444,10 @@ dialog .two input, .periods input { padding: 0 8px; }
 .lesson-card small { font-size: 15px; }
 .lesson-card.todo { border: 2px dashed #8a6d00; }
 .lesson-card.next { border-color: var(--blue); }
+.lesson-card.off { border: 2px solid var(--line); background: #fff; color: var(--grey); }
+.lesson-card.off .note { padding: 0; }
+.lesson .off { font-weight: 700; }
+.choices { display: grid; gap: 10px; }
 .lesson-card:is(.todo, .next) .note { background: var(--yellow); }
 .week-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px; }
 .week-actions .alert { flex: 1 0 100%; }
@@ -634,6 +639,8 @@ dialog .people { margin-bottom: 16px; }
   .slot .topic { margin-top: 4px; font-size: 15px; font-weight: 700; }
   .slot.taken { opacity: 0.72; }
   .slot.next { border-color: var(--yellow); }
+  .slot.off { border-color: var(--on-blue); background: none; color: var(--on-blue); }
+  .slot.off > span { white-space: normal; }
   .slot.todo { border: 2px dashed var(--yellow); background: var(--blue-dark); color: var(--yellow); }
   .slot:focus-visible { outline-offset: -2px; }
   .week-actions { grid-column: 2; grid-row: 1; padding: 0; }
