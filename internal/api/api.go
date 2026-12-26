@@ -44,6 +44,8 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /static/{file}", web.Static())
+	mux.HandleFunc("GET /sw.js", web.Worker())
+	mux.HandleFunc("GET /casca", web.App) // sem dados de ninguém: o service worker guarda-a
 	mux.HandleFunc("GET /{$}", http.RedirectHandler("/hoje", http.StatusSeeOther).ServeHTTP)
 	mux.HandleFunc("GET /entrar", s.loginPage)
 	for _, path := range []string{"/hoje", "/semana", "/turmas", "/cobranca", "/ajustes",

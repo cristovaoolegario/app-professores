@@ -7,15 +7,17 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"encoding/json"
 	"html/template"
 	"io/fs"
 	"mime"
 	"net/http"
 	"path"
+	"strings"
 	"time"
 )
 
-//go:embed static *.html
+//go:embed static *.html sw.js
 var files embed.FS
 
 var pages = template.Must(template.ParseFS(files, "*.html"))
@@ -95,5 +97,40 @@ func Static() http.HandlerFunc {
 		h.Set("ETag", a.etag)
 		h.Set("Cache-Control", "no-cache")
 		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(a.body))
+	}
+}
+
+// Worker serve o service worker com a lista do que ele guarda e uma versão, que
+// muda quando muda qualquer ficheiro.
+func Worker() http.HandlerFunc {
+	sum := sha256.New()
+	names := []string{}
+	err := fs.WalkDir(files, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		body, err := fs.ReadFile(files, name)
+		_, _ = sum.Write(body) // nunca falha
+		if strings.HasPrefix(name, "static/") {
+			names = append(names, "/"+name)
+		}
+		return err
+	})
+	if err != nil {
+		panic(err) // os ficheiros vão dentro do binário
+	}
+	source, err := fs.ReadFile(files, "sw.js")
+	if err != nil {
+		panic(err)
+	}
+	list, err := json.Marshal(names)
+	if err != nil {
+		panic(err)
+	}
+	body := []byte(strings.NewReplacer("app-VERSION", "app-"+hex.EncodeToString(sum.Sum(nil)[:8]), "= FILES", "= "+string(list)).Replace(string(source)))
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(body)
 	}
 }

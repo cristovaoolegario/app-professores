@@ -98,6 +98,7 @@ function absences(warnings) {
 function day(data, current, now) {
   const status = (l) => {
     if (noClass(l)) return false; // o motivo já está por baixo da matéria
+    if (l.waiting) return h("span", { class: "tag missing" }, "Por enviar");
     if (l.attendance_taken_at) return h("span", { class: "tag" }, "Chamada feita");
     return end(l) <= nowMinutes(now) && h("span", { class: "tag missing" }, "Sem chamada");
   };
@@ -188,6 +189,10 @@ export async function show(main, me, setBadge) {
       main.querySelector(".when").textContent = whenText(shown.starts_at, now);
     }
   };
+  addEventListener("enviada", () => {
+    loadedAt = 0; // a etiqueta "Por enviar" sai já
+    refresh();
+  });
   setInterval(refresh, 15_000);
   document.addEventListener("visibilitychange", refresh);
 }

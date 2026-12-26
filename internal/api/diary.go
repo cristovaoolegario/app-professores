@@ -1,7 +1,10 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
+	"maps"
+	"net/http"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -50,6 +53,9 @@ func createLesson(r *request) (any, error) {
 type attendance struct {
 	// Só quem faltou, por ID do aluno; os outros estão presentes.
 	Marks map[string]store.AttendanceMark `json:"marks"`
+	// O que quem envia julgava estar guardado: null = chamada por fazer. Se já for
+	// outra coisa, 412: alguém a mudou noutro aparelho. Omitido: grava sempre.
+	Base json.RawMessage `json:"base,omitempty"`
 }
 
 func getAttendance(r *request) (any, error) {
@@ -87,6 +93,9 @@ func putAttendance(r *request) (any, error) {
 	if _, err := r.q.GetLesson(r.Context(), id); err != nil {
 		return nil, err
 	}
+	if err := r.sameAttendance(id, in); err != nil {
+		return nil, err
+	}
 	class, err := r.q.MarkAttendanceTaken(r.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, errForbidden // vê a aula, mas não é o professor dela
@@ -106,7 +115,36 @@ func putAttendance(r *request) (any, error) {
 			return nil, err
 		}
 	}
+	in.Base = nil
 	return in, nil
+}
+
+// sameAttendance confirma que a chamada ainda é a de in.Base, ou já é a que se
+// quer gravar (o pedido repetiu-se). Prende a aula até ao fim da transação.
+func (r *request) sameAttendance(lesson pgtype.UUID, in attendance) error {
+	if len(in.Base) == 0 {
+		return nil
+	}
+	var base map[string]store.AttendanceMark
+	if err := json.Unmarshal(in.Base, &base); err != nil {
+		return invalid("base: null ou as marcas de antes")
+	}
+	taken, err := r.q.LockLesson(r.Context(), lesson)
+	if err != nil {
+		return ownOnly(err)
+	}
+	rows, err := r.q.ListAttendance(r.Context(), lesson)
+	if err != nil {
+		return err
+	}
+	now := map[string]store.AttendanceMark{}
+	for _, row := range rows {
+		now[row.StudentID.String()] = row.Mark
+	}
+	if taken == (base != nil) && maps.Equal(now, base) || taken && maps.Equal(now, in.Marks) {
+		return nil
+	}
+	return apiError{http.StatusPreconditionFailed, "a chamada mudou noutro aparelho"}
 }
 
 // deleteAttendance desfaz a chamada: apaga as faltas e deixa-a por fazer. A aula fica.

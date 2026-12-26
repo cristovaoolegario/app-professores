@@ -470,6 +470,18 @@ func (q *Queries) ListLessons(ctx context.Context, courseID pgtype.UUID) ([]List
 	return items, nil
 }
 
+const lockLesson = `-- name: LockLesson :one
+select (attendance_taken_at is not null)::boolean as taken
+  from lessons where workspace_id = cur_ws() and id = $1 for update
+`
+
+func (q *Queries) LockLesson(ctx context.Context, id pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, lockLesson, id)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const markAttendanceTaken = `-- name: MarkAttendanceTaken :one
 update lessons set attendance_taken_at = now()
  where workspace_id = cur_ws() and id = $1 returning class_id

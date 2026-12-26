@@ -680,3 +680,17 @@ dialog .people { margin-bottom: 16px; }
   .week-actions { grid-column: 1 / -1; grid-row: 2; }
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Sem internet, ou com chamadas por enviar */
+.net { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; background: var(--yellow); color: var(--ink); font-size: 15px; font-weight: 600; }
+.net[hidden] { display: none; }
+.net.stuck { background: var(--red); color: #fff; }
+.net button { flex: none; min-height: 44px; padding: 0 14px; border: 2px solid currentColor; border-radius: 10px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.people .waiting { flex-direction: column; align-items: stretch; }
+.people .clash { color: var(--red); font-weight: 600; }
+@media (min-width: 900px) {
+  .app { grid-template-rows: auto 1fr; }
+  .app > nav { grid-row: 1 / 3; }
+  .net { grid-column: 2; grid-row: 1; padding: 8px 32px; }
+  .app > main { grid-column: 2; grid-row: 2; }
+}

@@ -145,7 +145,9 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
 - Duas aulas de um professor à mesma hora são só um aviso, que se confirma: a tela junta os espaços dele. Quem coordena só vê choques dentro da escola; a API nunca conta o que o professor faz fora dela.
-- O app instala-se pelo navegador (`app.webmanifest`), sem service worker: sem internet não abre. Precisa de HTTPS. Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
+- O app instala-se pelo navegador (`app.webmanifest`). Precisa de HTTPS, também para o service worker (`sw.js`). Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
+- Sem internet abrem Hoje, a Semana e a chamada. O service worker guarda só as telas; os dados (com nomes, sem notas) guarda-os a página, até 14 dias, de uma pessoa só, e apagam-se ao sair. As chamadas por enviar ficam em `localStorage` e seguem com o app aberto, porque nem todos os navegadores enviam com ele fechado.
+- Ao enviar, a chamada leva `base`, o que o aparelho julgava estar guardado. Se já for outra, o servidor responde 412 e a pessoa escolhe com qual fica.
 - No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
 - Aula extra (reposição, troca) é uma aula sem horário: o fim calcula-se pelas horas-aula, a 50 minutos cada. Muda-se ou apaga-se na chamada dela.
 - Os dias sem aula valem para o espaço todo; numa escola, marca-os a coordenação. Uma aula já registada nesse dia vale mais do que o feriado.
@@ -177,4 +179,4 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
 - Backup cifrado com restauro testado, plano de incidentes (LGPD)
 - Checklist OWASP ASVS nível 2
-- Sincronização offline (as tabelas e versões já existem; o protocolo não)
+- Sem internet só se faz a chamada: faltam as notas e o conteúdo da aula (a tabela `sync_mutations` ainda não se usa)

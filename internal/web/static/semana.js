@@ -51,7 +51,7 @@ function states(lessons, now) {
   return new Map(lessons.map((l) => {
     const over = l.day < today || (l.day === today && end(l) <= nowMinutes(now));
     if (noClass(l)) return [l, { kind: "off", note: noClass(l) }];
-    if (l.attendance_taken_at) return [l, { kind: "taken", note: "Chamada feita" }];
+    if (l.attendance_taken_at) return [l, { kind: "taken", note: l.waiting ? "Por enviar" : "Chamada feita" }];
     if (over) return [l, { kind: "todo", note: "Sem chamada" }];
     return [l, l === next ? { kind: "next", note: whenText(l.starts_at, now) } : { kind: "" }];
   }));
