@@ -7,7 +7,12 @@ export function h(tag, props, ...children) {
     else if (name === "background") el.style.background = value; // a CSP recusa style="…"
     else el.setAttribute(name, value === true ? "" : value);
   }
-  el.append(...children.flat().filter((c) => c !== undefined && c !== null && c !== false));
+  return fill(el, ...children);
+}
+
+// fill troca o conteúdo de um elemento. Ignora o que não é para mostrar, como `teste && h(…)`.
+export function fill(el, ...children) {
+  el.replaceChildren(...children.flat().filter((c) => c !== undefined && c !== null && c !== false));
   return el;
 }
 

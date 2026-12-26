@@ -14,6 +14,13 @@ type termSummary struct {
 	Pending int   `json:"pending"` // avaliações por lançar
 }
 
+type outlook struct {
+	Remaining int  `json:"remaining"`
+	Needed    int  `json:"needed"`
+	Reachable bool `json:"reachable"`
+	Passed    bool `json:"passed"`
+}
+
 type studentSummary struct {
 	StudentID  pgtype.UUID   `json:"student_id"`
 	Name       string        `json:"name"`
@@ -21,13 +28,13 @@ type studentSummary struct {
 	LeftOn     pgtype.Date   `json:"left_on"`
 	Terms      []termSummary `json:"terms"`
 	// Só com os períodos já terminados e com nota.
-	YearAverage *int `json:"year_average"`
-	Outlook     struct {
-		Remaining int  `json:"remaining"`
-		Needed    int  `json:"needed"`
-		Reachable bool `json:"reachable"`
-		Passed    bool `json:"passed"`
-	} `json:"outlook"`
+	YearAverage *int    `json:"year_average"`
+	Outlook     outlook `json:"outlook"`
+	// O mesmo, contando também os períodos em curso com a média que têm agora.
+	Forecast struct {
+		Average *int `json:"average"`
+		outlook
+	} `json:"forecast"`
 	Absences struct {
 		Counted int                `json:"counted"`
 		Limit   int                `json:"limit"`
@@ -85,12 +92,13 @@ func courseSummary(r *request) (any, error) {
 			StudentID: st.ID, Name: st.Name, RollNumber: st.RollNumber, LeftOn: st.LeftOn,
 			Terms: make([]termSummary, 0, len(terms)),
 		}
-		var closed []int
+		var closed, graded []int
 		for _, t := range terms {
 			result := termResult(t.ID, st.ID, assessments, scores, rules.Recovery(ws.Recovery))
 			ts := termSummary{Number: t.Number, Closed: t.Closed, Pending: result.Pending}
 			if result.Graded {
 				ts.Average = &result.Average
+				graded = append(graded, result.Average)
 				if t.Closed {
 					closed = append(closed, result.Average)
 				}
@@ -100,9 +108,11 @@ func courseSummary(r *request) (any, error) {
 		if avg, ok := rules.YearAverage(closed); ok {
 			s.YearAverage = &avg
 		}
-		o := rules.Project(closed, len(terms), int(ws.PassMark))
-		s.Outlook.Remaining, s.Outlook.Needed = o.Remaining, o.Needed
-		s.Outlook.Reachable, s.Outlook.Passed = o.Reachable, o.Passed
+		if avg, ok := rules.YearAverage(graded); ok {
+			s.Forecast.Average = &avg
+		}
+		s.Outlook = outlook(rules.Project(closed, len(terms), int(ws.PassMark)))
+		s.Forecast.outlook = outlook(rules.Project(graded, len(terms), int(ws.PassMark)))
 		a := rules.CountAbsences(int(absences[st.ID].Unjustified), int(absences[st.ID].Justified),
 			int(course.PlannedPeriods), policy)
 		s.Absences.Counted, s.Absences.Limit, s.Absences.Level = a.Counted, a.Limit, a.Level

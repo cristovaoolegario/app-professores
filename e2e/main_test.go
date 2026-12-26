@@ -131,7 +131,8 @@ func setup(m *testing.M) (code int, err error) {
 		return 1, err
 	}
 	code = m.Run()
-	return code, stopBrowser()
+	stopBrowsers()
+	return code, nil
 }
 
 func apiCommand(args ...string) (string, error) {

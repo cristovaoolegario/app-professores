@@ -3,6 +3,7 @@ import { h, initials } from "./dom.js";
 import * as ajustes from "./ajustes.js";
 import * as chamada from "./chamada.js";
 import * as hoje from "./hoje.js";
+import * as notas from "./notas.js";
 
 // Telas aprovadas no desenho que ainda não foram programadas.
 const soon = (title) => ({
@@ -19,7 +20,7 @@ const screens = [
   [/^\/semana$/, soon("Semana")],
   [/^\/turmas$/, soon("Turmas")],
   [/\/chamada$/, { title: "Chamada", show: chamada.show }],
-  [/\/notas$/, soon("Notas")],
+  [/\/notas$/, { title: "Notas", show: notas.open }],
 ];
 
 const main = document.getElementById("main");
