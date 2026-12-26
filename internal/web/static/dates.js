@@ -52,3 +52,8 @@ export function weekRange(from, to) {
   const text = (iso) => longDay(iso).replace(/^[^,]+, /, "");
   return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))} a ${text(to)}` : `${text(from)} a ${text(to)}`;
 }
+
+export const periodLength = 50; // minutos de uma hora-aula
+
+// endMinutes é quando a aula acaba. Fora do horário não há fim marcado: conta pelas horas-aula.
+export const endMinutes = (l) => (l.ends_at ? minutes(l.ends_at) : minutes(l.starts_at) + (l.periods ?? 1) * periodLength);

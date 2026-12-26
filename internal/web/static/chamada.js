@@ -1,9 +1,9 @@
 import { api } from "./api.js";
-import { addDays, hour, isoDate, longDay, minutes, parse } from "./dates.js";
+import { editLesson } from "./aula.js";
+import { addDays, hour, isoDate, longDay, minutes, parse, periodLength } from "./dates.js";
 import { h } from "./dom.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 
-const periodLength = 50; // minutos de uma hora-aula, para adivinhar quantas vale a aula
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -145,6 +145,7 @@ export async function show(main, me) {
     finish.hidden = !editable || !pending || !present.length;
     finish.disabled = saving;
     undoButton.disabled = saving;
+    if (editButton) editButton.disabled = saving || changed(); // mudar de página perdia as marcas
     after.hidden = pending;
     undoButton.hidden = !undo;
     const text = pending ? "" : `Chamada feita: ${away ? absences : "ninguém faltou"}`;
@@ -245,6 +246,14 @@ export async function show(main, me) {
     return { element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
   }
 
+  // Uma aula extra pode mudar de dia ou desaparecer; as do horário mudam-se na Semana.
+  const editButton = mine && registered && !lesson.slot_id && h("button", { class: "button edit-lesson", type: "button", onclick: () => editLesson({
+    choices: [{ space, course }],
+    lesson: { ...registered, attendance_taken_at: taken },
+    onSaved: (d, t) => location.replace(open({ day: d, starts_at: t })),
+    onDeleted: () => location.replace(`/semana?data=${day}`),
+  }) }, "Editar aula extra");
+
   const move = h("p", { class: "move", role: "status" });
   const arrow = (label, path, step, none) => h("button", {
     class: "arrow", type: "button", "aria-label": label,
@@ -274,7 +283,7 @@ export async function show(main, me) {
     h("div", { class: "lesson" },
       arrow("Aula anterior", "M15 5l-7 7 7 7", -1, "Não há aula antes desta."),
       h("div", {}, h("h2", {}, `${day === today ? "Hoje" : longDay(day)}, ${span}`),
-        h("p", {}, `${course.subject}, vale ${plural(periods, "hora-aula", "horas-aula")}`)),
+        h("p", {}, `${[course.subject, registered?.topic].filter(Boolean).join(": ")}, vale ${plural(periods, "hora-aula", "horas-aula")}`), editButton),
       arrow("Próxima aula", "M9 5l7 7-7 7", 1, "Esta é a aula mais recente."), move),
     h("p", { class: "hint" }, hint),
     h("ul", { class: "students", "aria-label": "Alunos" }, rows.map((r) => r.row)),

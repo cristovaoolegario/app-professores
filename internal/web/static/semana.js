@@ -1,17 +1,17 @@
 import { api } from "./api.js";
-import { addDays, hour, isoDate, longDay, minutes, nowMinutes, parse, shortWeekday, weekRange, whenText } from "./dates.js";
+import { addDays, endMinutes, hour, isoDate, longDay, minutes, nowMinutes, parse, shortWeekday, weekRange, whenText } from "./dates.js";
+import { editLesson } from "./aula.js";
 import { dialog } from "./dialog.js";
 import { classColors, fill, h } from "./dom.js";
 import { schoolName } from "./materia.js";
 import { dayName, editSlot } from "./turma.js";
 
-const defaultLength = 50; // minutos de uma aula fora do horário, que não tem fim marcado
 const hourHeight = 66; // pixels de uma hora na grelha
 const shortest = 45; // minutos: menos do que isto não dá para ler nem tocar
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const start = (l) => minutes(l.starts_at);
-const end = (l) => (l.ends_at ? minutes(l.ends_at) : start(l) + defaultLength);
+const end = endMinutes;
 const px = (mins) => `${Math.round((mins * hourHeight) / 60)}px`;
 
 // O dia pedido no endereço, ou hoje.
@@ -123,8 +123,8 @@ function dayList({ lessons, colors }, state, day, today) {
     h("ul", {}, own.map(row)));
 }
 
-// changeTimetable lista os horários de quem pergunta, de todos os espaços.
-async function changeTimetable(me, onSaved) {
+// loadCourses traz as matérias de quem pergunta, com os horários ainda em uso.
+async function loadCourses(me) {
   const today = isoDate(new Date());
   const spaces = await Promise.all(me.workspaces.map(async (ws) => {
     const space = `/workspaces/${ws.id}`;
@@ -144,19 +144,38 @@ async function changeTimetable(me, onSaved) {
   const choices = spaces.flatMap((s) => s.choices);
   const slots = spaces.flatMap((s) => s.slots)
     .sort((a, b) => a.slot.weekday - b.slot.weekday || start(a.slot) - start(b.slot));
+  return { choices, slots };
+}
+
+const noCourses = () => dialog("Ainda sem turmas",
+  h("p", {}, "Primeiro crie uma turma."), h("a", { class: "button primary", href: "/turmas" }, "Ir para Turmas"));
+
+// changeTimetable lista os horários, de todos os espaços, para os mudar.
+async function changeTimetable(me, onSaved) {
+  const { choices, slots } = await loadCourses(me);
+  if (!choices.length) {
+    noCourses();
+    return;
+  }
   const go = (options) => () => {
     el.close();
     editSlot({ ...options, onSaved });
   };
   const el = dialog("Mudar o horário",
-    choices.length ? [
-      slots.length > 0 && h("ul", { class: "people" }, slots.map(({ slot, choice }) => {
-        const when = `${dayName(slot.weekday)}, ${hour(slot.starts_at)} às ${hour(slot.ends_at)}`;
-        return h("li", {}, h("button", { type: "button", "aria-label": `Editar ${when}: ${choice.label}`, onclick: go({ ...choice, slot }) },
-          h("span", { class: "what" }, h("strong", {}, when), h("small", {}, choice.label)), h("span", { class: "go" }, "Editar")));
-      })),
-      h("button", { class: "button primary", type: "button", onclick: go({ choices }) }, "Adicionar horário"),
-    ] : [h("p", {}, "Primeiro crie uma turma."), h("a", { class: "button primary", href: "/turmas" }, "Ir para Turmas")]);
+    slots.length > 0 && h("ul", { class: "people" }, slots.map(({ slot, choice }) => {
+      const when = `${dayName(slot.weekday)}, ${hour(slot.starts_at)} às ${hour(slot.ends_at)}`;
+      return h("li", {}, h("button", { type: "button", "aria-label": `Editar ${when}: ${choice.label}`, onclick: go({ ...choice, slot }) },
+        h("span", { class: "what" }, h("strong", {}, when), h("small", {}, choice.label)), h("span", { class: "go" }, "Editar")));
+    })),
+    h("button", { class: "button primary", type: "button", onclick: go({ choices }) }, "Adicionar horário"),
+  );
+}
+
+// addLesson marca uma aula que não está no horário; onSaved recebe o dia dela.
+async function addLesson(me, day, onSaved) {
+  const { choices } = await loadCourses(me);
+  if (choices.length) editLesson({ choices, day, onSaved });
+  else noCourses();
 }
 
 export async function show(main, me) {
@@ -192,14 +211,14 @@ export async function show(main, me) {
       return h("button", { type: "button", "aria-pressed": String(d === day), "aria-label": label, onclick: () => pick(d) },
         h("span", {}, shortWeekday(d)), h("strong", {}, String(Number(d.slice(8)))), h("span", { class: left ? "dot missing" : "dot" }));
     };
-    const change = h("button", { class: "button", type: "button", onclick: async () => {
+    const action = (label, work) => h("button", { class: "button", type: "button", onclick: async () => {
       problem.textContent = "";
       try {
-        await changeTimetable(me, refresh);
+        await work();
       } catch (e) {
         problem.textContent = e.message;
       }
-    } }, "Mudar o horário");
+    } }, label);
 
     fill(main, h("div", { class: "week" },
       h("header", { class: "week-head" },
@@ -210,12 +229,18 @@ export async function show(main, me) {
         h("div", { class: "days phone-only", css: { "--days": String(days.length) } }, days.map(dayButton))),
       dayList(data, state, day, today),
       grid({ ...data, days }, state, today),
-      h("div", { class: "week-actions" }, problem, (today < at(0) || today > at(6)) && h("a", { class: "button", href: "/semana" }, "Voltar a esta semana"), change)));
+      h("div", { class: "week-actions" }, problem, (today < at(0) || today > at(6)) && h("a", { class: "button", href: "/semana" }, "Voltar a esta semana"),
+        action("Marcar aula extra", () => addLesson(me, day, goTo)), action("Mudar o horário", () => changeTimetable(me, refresh)))));
   };
 
   async function refresh() {
     data = await load(me, day);
     draw();
+  }
+  async function goTo(d) {
+    day = d;
+    history.replaceState(null, "", `/semana?data=${d}`);
+    await refresh();
   }
   draw();
 

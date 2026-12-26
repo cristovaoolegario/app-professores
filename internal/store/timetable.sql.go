@@ -173,7 +173,7 @@ const weekExtraLessons = `-- name: WeekExtraLessons :many
 select l.held_on, l.starts_at::text as starts_at,
        c.id as course_id, c.subject, c.color, c.teacher_id,
        k.id as class_id, k.name as class_name, k.school_name,
-       l.id as lesson_id, l.topic, l.attendance_taken_at
+       l.id as lesson_id, l.topic, l.attendance_taken_at, l.periods
   from lessons l
   join courses c on c.workspace_id = l.workspace_id and c.id = l.course_id
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
@@ -199,6 +199,7 @@ type WeekExtraLessonsRow struct {
 	LessonID          pgtype.UUID        `json:"lesson_id"`
 	Topic             *string            `json:"topic"`
 	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+	Periods           int32              `json:"periods"`
 }
 
 // Aulas registadas fora do horário: reposições, trocas, aulas avulsas.
@@ -224,6 +225,7 @@ func (q *Queries) WeekExtraLessons(ctx context.Context, arg WeekExtraLessonsPara
 			&i.LessonID,
 			&i.Topic,
 			&i.AttendanceTakenAt,
+			&i.Periods,
 		); err != nil {
 			return nil, err
 		}

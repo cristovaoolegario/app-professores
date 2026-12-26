@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { addDays, hour, isoDate, shortDay, weekday } from "./dates.js";
+import { addDays, endMinutes, hour, isoDate, nowMinutes, shortDay, weekday } from "./dates.js";
 import { classColors, fill, h, tile } from "./dom.js";
 import { schoolName } from "./materia.js";
 import { editTerms, manages, termWord } from "./periodos.js";
@@ -18,7 +18,6 @@ function dayText(day, now) {
 async function load(me, ws, now) {
   const path = `/workspaces/${ws.id}`;
   const today = isoDate(now);
-  const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:00`;
   const [settings, courses, classes, terms, slots, pending, members, ...weeks] = await Promise.all([
     api("GET", path), api("GET", `${path}/courses`), api("GET", `${path}/classes`), api("GET", `${path}/terms`),
     api("GET", `${path}/timetable`), api("GET", `${path}/pending?date=${today}`), manages(ws) ? api("GET", `${path}/members`) : [],
@@ -31,7 +30,7 @@ async function load(me, ws, now) {
     const base = { ...course, group, ws, link: `/espacos/${ws.id}/materias/${course.id}`, school: schoolName(group.school_name, ws) };
     if (course.teacher_id !== me.id) return { ...base, teacher: members.find((m) => m.id === course.teacher_id)?.name };
     const own = lessons.filter((l) => l.course_id === course.id);
-    const next = own.find((l) => l.day > today || (l.day === today && (l.ends_at ?? l.starts_at) > time));
+    const next = own.find((l) => l.day > today || (l.day === today && endMinutes(l) > nowMinutes(now)));
     const yearTerms = terms.filter((t) => t.school_year === group.school_year);
     const term = yearTerms.findLast((t) => t.starts_on <= today);
     let below;
