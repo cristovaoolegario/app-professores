@@ -45,7 +45,7 @@ export async function recall(path) {
   }
 }
 
-// own apaga as cópias de outra pessoa, e as dos espaços de onde esta saiu.
+// own apaga as cópias de outra pessoa, as dos espaços de onde esta saiu e as antigas.
 async function own(me) {
   if (localStorage.getItem(ownerKey) !== me.id) {
     localStorage.removeItem(preparedKey);
@@ -55,7 +55,8 @@ async function own(me) {
   const c = await store();
   for (const { url } of (await c?.keys()) ?? []) {
     const ws = new URL(url).pathname.match(/^\/guardado\/workspaces\/([^/]+)/)?.[1];
-    if (ws && !me.workspaces.some((w) => w.id === ws)) await c.delete(url);
+    const age = Date.now() - Number((await c.match(url))?.headers.get("X-Guardado"));
+    if (age > longest || (ws && !me.workspaces.some((w) => w.id === ws))) await c.delete(url);
   }
 }
 

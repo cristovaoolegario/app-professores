@@ -25,9 +25,10 @@ const maxBody = 1 << 20
 
 // Config é o que muda entre ambientes.
 type Config struct {
-	AppURL string // endereço público, sem barra no fim
-	Mail   mail.Sender
-	Google Google
+	Privacy web.PrivacyPage
+	AppURL  string // endereço público, sem barra no fim
+	Mail    mail.Sender
+	Google  Google
 }
 
 // Server junta as dependências dos handlers.
@@ -48,6 +49,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /casca", web.App) // sem dados de ninguém: o service worker guarda-a
 	mux.HandleFunc("GET /{$}", http.RedirectHandler("/hoje", http.StatusSeeOther).ServeHTTP)
 	mux.HandleFunc("GET /entrar", s.loginPage)
+	mux.HandleFunc("GET /privacidade", web.Privacy(cfg.Privacy))
 	for _, path := range []string{"/hoje", "/semana", "/turmas", "/cobranca", "/ajustes",
 		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas",
 		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/equipe"} {

@@ -24,6 +24,7 @@ import (
 	"app-professores/db"
 	"app-professores/internal/api"
 	"app-professores/internal/mail"
+	"app-professores/internal/web"
 )
 
 const usage = `uso: api <comando>
@@ -125,6 +126,10 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	cfg.Privacy = web.PrivacyPage{Responsible: os.Getenv("PRIVACY_RESPONSIBLE"), Contact: os.Getenv("PRIVACY_CONTACT")}
+	if cfg.Privacy.Responsible == "" || cfg.Privacy.Contact == "" {
+		log.Warn("aviso de privacidade por preencher: PRIVACY_RESPONSIBLE e PRIVACY_CONTACT")
+	}
 	srv := &http.Server{
 		Addr: env("ADDR", "127.0.0.1:8080"), Handler: api.New(pool, cfg, log),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second,

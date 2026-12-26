@@ -12,6 +12,7 @@ import (
 	"net"
 	netmail "net/mail"
 	"net/smtp"
+	"net/textproto"
 	"time"
 )
 
@@ -35,8 +36,19 @@ func ParseAddress(s string) (string, error) {
 	return s, nil
 }
 
-// Send envia uma mensagem. to tem de vir de ParseAddress.
-func (s Sender) Send(ctx context.Context, to, subject, body string) (err error) {
+// Send envia uma mensagem. to tem de vir de ParseAddress. O erro pode ir para o
+// log: a resposta de um servidor SMTP costuma repetir o endereço, por isso fica
+// só o código.
+func (s Sender) Send(ctx context.Context, to, subject, body string) error {
+	err := s.send(ctx, to, subject, body)
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return fmt.Errorf("o servidor SMTP respondeu %d", reply.Code)
+	}
+	return err
+}
+
+func (s Sender) send(ctx context.Context, to, subject, body string) (err error) {
 	msg, err := s.message(to, subject, body)
 	if err != nil {
 		return err

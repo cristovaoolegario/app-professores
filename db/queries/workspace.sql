@@ -20,7 +20,8 @@ returning id, kind, name, pass_mark, recovery, justified_counts,
           absence_limit_percent, absence_warn_percent;
 
 -- name: ListMembers :many
-select u.id, u.name, u.email, m.role
+-- O e-mail dos colegas, só para quem gere a escola.
+select u.id, u.name, (case when can_manage() or u.id = cur_user() then u.email else '' end)::text as email, m.role
   from memberships m join users u on u.id = m.user_id
  where m.workspace_id = cur_ws() and m.ended_at is null
  order by u.name;

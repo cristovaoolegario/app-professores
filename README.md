@@ -42,6 +42,7 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 | `APP_URL` | endereço público, usado nos links; com `https://` o cookie é `Secure` e o SMTP exige TLS | `http://localhost:8080` |
 | `ADDR` | onde o servidor ouve | `127.0.0.1:8080` |
 | `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | envio de e-mail | Mailpit local |
+| `PRIVACY_RESPONSIBLE`, `PRIVACY_CONTACT` | quem responde pelos dados e o contato, no aviso de privacidade | aparece "a preencher" e fica um aviso no log |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | login com Google | login só por e-mail |
 
 ### Login com Google
@@ -72,7 +73,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `/api/invites/{id}/accept` | POST |
 | `/api/workspaces` | POST: escola própria, de um professor cuja escola não usa o app |
 | `/api/workspaces/{ws}` | GET, PATCH; DELETE só numa escola própria sem turmas |
-| `…/members` | GET |
+| `…/members` | GET: o e-mail dos colegas só vai para a coordenação e a administração |
 | `…/members/{pessoa}` | PATCH: o papel (`role`), só pelo admin; DELETE: sair, ou tirar alguém; devolve as matérias por entregar |
 | `…/invites` | GET, POST: `email_sent` diz se o e-mail saiu; repetir renova o prazo e manda de novo |
 | `…/invites/{id}` | DELETE |
@@ -156,6 +157,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Cada escola que não usa o app é um espaço só do professor, com regras, períodos e feriados próprios, e sem convites. As aulas particulares ficam noutro.
 - A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola.
 - Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair. As cópias de segurança, quando existirem, têm de ter prazo.
+- O aviso de privacidade (`/privacidade`) descreve o que o código faz. Quem mudar os dados guardados, os prazos ou quem os vê, muda também `internal/web/privacidade.html` e a data.
 - Só os feriados nacionais vêm prontos; Carnaval e Corpus Christi são facultativos e ficam por escolher.
 - Quem muda de turma deixa as notas e as faltas na antiga e começa a nova sem nenhuma; o que lá se fez antes de chegar não fica por lançar.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
@@ -177,6 +179,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
+- Aviso de privacidade: preencher responsável, contato, base legal, empresas que alojam e enviam e-mail e prazo das cópias; revisão jurídica; depois tirar "Rascunho"
 - Backup cifrado com restauro testado, plano de incidentes (LGPD)
 - Checklist OWASP ASVS nível 2
 - Sem internet só se faz a chamada: faltam as notas e o conteúdo da aula (a tabela `sync_mutations` ainda não se usa)
