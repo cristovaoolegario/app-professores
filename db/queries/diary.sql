@@ -43,7 +43,7 @@ values (cur_ws(), @course_id, @class_id, @term_id, @kind, @title, @held_on, @wei
 returning id, term_id, kind, title, held_on, weight, max_score;
 
 -- name: GetAssessment :one
-select id, class_id from assessments where workspace_id = cur_ws() and id = @id;
+select id, class_id, course_id from assessments where workspace_id = cur_ws() and id = @id;
 
 -- name: SetScore :one
 insert into scores (workspace_id, assessment_id, class_id, student_id, value)
@@ -73,3 +73,31 @@ select t.student_id,
   from attendance t join lessons l on l.workspace_id = t.workspace_id and l.id = t.lesson_id
  where t.workspace_id = cur_ws() and l.course_id = @course_id
  group by t.student_id;
+
+-- name: UpdateLesson :one
+update lessons set
+  held_on        = coalesce(sqlc.narg('held_on'), held_on),
+  starts_at      = coalesce(sqlc.narg('starts_at')::text::time, starts_at),
+  periods        = coalesce(sqlc.narg('periods'), periods),
+  topic          = case when @set_topic::boolean then sqlc.narg('topic')::text else topic end,
+  content_taught = case when @set_content_taught::boolean then sqlc.narg('content_taught')::text else content_taught end
+ where workspace_id = cur_ws() and id = @id
+returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
+          attendance_taken_at, version;
+
+-- name: DeleteLesson :execrows
+delete from lessons where workspace_id = cur_ws() and id = @id;
+
+-- name: UpdateAssessment :one
+update assessments set
+  term_id   = coalesce(sqlc.narg('term_id'), term_id),
+  kind      = coalesce(sqlc.narg('kind'), kind),
+  title     = coalesce(sqlc.narg('title'), title),
+  held_on   = case when @set_held_on::boolean then sqlc.narg('held_on')::date else held_on end,
+  weight    = coalesce(sqlc.narg('weight'), weight),
+  max_score = coalesce(sqlc.narg('max_score'), max_score)
+ where workspace_id = cur_ws() and id = @id
+returning id, term_id, kind, title, held_on, weight, max_score;
+
+-- name: DeleteAssessment :execrows
+delete from assessments where workspace_id = cur_ws() and id = @id;

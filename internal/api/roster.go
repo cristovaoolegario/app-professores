@@ -15,7 +15,10 @@ func createTerm(r *request) (any, error) {
 	return created{term}, err
 }
 
-func listClasses(r *request) (any, error) { return r.q.ListClasses(r.Context()) }
+// archived escolhe entre as turmas ativas e, com ?archived=true, as arquivadas.
+func (r *request) archived() bool { return r.URL.Query().Get("archived") == "true" }
+
+func listClasses(r *request) (any, error) { return r.q.ListClasses(r.Context(), r.archived()) }
 
 func createClass(r *request) (any, error) {
 	var in store.CreateClassParams
@@ -74,7 +77,7 @@ func addStudents(r *request) (any, error) {
 	return created{students}, err
 }
 
-func listCourses(r *request) (any, error) { return r.q.ListCourses(r.Context()) }
+func listCourses(r *request) (any, error) { return r.q.ListCourses(r.Context(), r.archived()) }
 
 // createCourse sem teacher_id atribui a matéria a quem a cria.
 func createCourse(r *request) (any, error) {
@@ -88,6 +91,9 @@ func createCourse(r *request) (any, error) {
 	}
 	if !in.TeacherID.Valid {
 		in.TeacherID = r.user
+	}
+	if err := r.activeTeacher(in.TeacherID); err != nil {
+		return nil, err
 	}
 	course, err := r.q.CreateCourse(r.Context(), in)
 	return created{course}, err

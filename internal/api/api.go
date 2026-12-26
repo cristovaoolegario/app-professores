@@ -83,6 +83,23 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("PUT "+ws+"/assessments/{id}/scores/{student}", s.workspace(putScore))
 	mux.HandleFunc("DELETE "+ws+"/assessments/{id}/scores/{student}", s.workspace(deleteScore))
 
+	mux.HandleFunc("GET "+ws+"/invites", s.workspace(listInvites))
+	mux.HandleFunc("DELETE "+ws+"/invites/{id}", s.workspace(deleteInvite))
+	mux.HandleFunc("DELETE "+ws+"/members/{user}", s.workspace(endMembership))
+	mux.HandleFunc("PATCH "+ws+"/terms/{id}", s.workspace(patchTerm))
+	mux.HandleFunc("DELETE "+ws+"/terms/{id}", s.workspace(deleteTerm))
+	mux.HandleFunc("PATCH "+ws+"/classes/{id}", s.workspace(patchClass))
+	mux.HandleFunc("DELETE "+ws+"/classes/{id}", s.workspace(deleteClass))
+	mux.HandleFunc("PATCH "+ws+"/classes/{id}/students/{student}", s.workspace(patchEnrollment))
+	mux.HandleFunc("PATCH "+ws+"/students/{id}", s.workspace(patchStudent))
+	mux.HandleFunc("DELETE "+ws+"/students/{id}", s.workspace(deleteStudent))
+	mux.HandleFunc("PATCH "+ws+"/courses/{id}", s.workspace(patchCourse))
+	mux.HandleFunc("DELETE "+ws+"/courses/{id}", s.workspace(deleteCourse))
+	mux.HandleFunc("PATCH "+ws+"/lessons/{id}", s.workspace(patchLesson))
+	mux.HandleFunc("DELETE "+ws+"/lessons/{id}", s.workspace(deleteLesson))
+	mux.HandleFunc("PATCH "+ws+"/assessments/{id}", s.workspace(patchAssessment))
+	mux.HandleFunc("DELETE "+ws+"/assessments/{id}", s.workspace(deleteAssessment))
+
 	// Recusa escritas vindas de outros sites (CSRF).
 	return s.logged(headers(http.NewCrossOriginProtection().Handler(mux)))
 }

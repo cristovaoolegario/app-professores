@@ -140,23 +140,28 @@ func createAssessment(r *request) (any, error) {
 	if in.Kind == "" {
 		in.Kind = store.AssessmentKindRegular
 	}
-	// O período tem de ser do ano da turma, senão a nota nunca entraria na média.
-	terms, err := r.q.CourseTerms(r.Context(), course.SchoolYear)
-	if err != nil {
+	if err := r.termOfYear(in.TermID, course.SchoolYear); err != nil {
 		return nil, err
-	}
-	found := false
-	for _, t := range terms {
-		found = found || t.ID == in.TermID
-	}
-	if !found {
-		return nil, invalid("term_id: não é um período do ano desta turma")
 	}
 	assessment, err := r.q.CreateAssessment(r.Context(), store.CreateAssessmentParams{
 		CourseID: course.ID, ClassID: course.ClassID, TermID: in.TermID, Kind: in.Kind,
 		Title: title, HeldOn: in.HeldOn, Weight: or(in.Weight, 1), MaxScore: or(in.MaxScore, rules.Scale),
 	})
 	return created{assessment}, err
+}
+
+// termOfYear exige um período do ano da turma, senão a nota nunca entraria na média.
+func (r *request) termOfYear(term pgtype.UUID, year int32) error {
+	terms, err := r.q.CourseTerms(r.Context(), year)
+	if err != nil {
+		return err
+	}
+	for _, t := range terms {
+		if t.ID == term {
+			return nil
+		}
+	}
+	return invalid("term_id: não é um período do ano desta turma")
 }
 
 func putScore(r *request) (any, error) {

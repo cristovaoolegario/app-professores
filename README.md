@@ -60,7 +60,7 @@ No Windows sem Git Bash, `go test ./...` em vez do primeiro script. Depois de mu
 
 ## API
 
-Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logout`) ou por `/auth/google`. O resto é JSON, com o cookie de sessão. Notas em centésimos: 750 = 7,5.
+Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logout`) ou por `/auth/google`. O resto é JSON, com o cookie de sessão. Notas em centésimos: 750 = 7,5. Num PATCH, um campo omitido fica como está e `null` apaga o valor, onde ele é opcional.
 
 | Rota | Métodos |
 | --- | --- |
@@ -68,9 +68,14 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `/api/invites/{id}/accept` | POST |
 | `/api/workspaces/{ws}` | GET, PATCH |
 | `…/members` | GET |
-| `…/invites` | POST |
-| `…/terms`, `…/classes`, `…/courses` | GET, POST |
+| `…/members/{pessoa}` | DELETE: sair, ou tirar alguém; devolve as matérias por entregar |
+| `…/invites` | GET, POST |
+| `…/invites/{id}` | DELETE |
+| `…/terms`, `…/classes`, `…/courses` | GET, POST; turmas e matérias aceitam `?archived=true` |
+| `…/terms/{id}`, `…/classes/{id}`, `…/courses/{id}`, `…/students/{id}` | PATCH, DELETE |
 | `…/classes/{id}/students` | GET, POST (lista de nomes) |
+| `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
+| `…/lessons/{id}`, `…/assessments/{id}` | PATCH, DELETE |
 | `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual) |
 | `…/timetable` | GET: todos os horários |
 | `…/courses/{id}/timetable` | POST |
@@ -123,11 +128,15 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Editar um horário corrige também as semanas passadas. Se ele mudou a partir de um dia, põe-se `valid_until` no antigo e cria-se outro.
 - Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
+- Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
+- Só o admin tira membros; qualquer um pode sair, menos o último admin. O diário de quem sai fica, e a coordenação entrega a matéria a outro professor.
+- O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.
+- Uma turma arquivada sai das listas e da semana, mas continua a poder ser lida e corrigida.
 - A API recusa arrancar se ligar ao banco como dono das tabelas.
 
 ## Por fazer
 
-- API: conteúdo da aula, editar, arquivar e apagar, saída de membros e alunos
+- API: passar um aluno de uma turma para outra, mudar o papel de um membro
 - Playwright, junto com as telas
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
