@@ -193,3 +193,6 @@ select create_own_school(@name::text)::uuid as id;
 
 -- name: DeleteOwnSchool :many
 select delete_own_school()::uuid as id;
+
+-- name: SetMemberRole :one
+select e::uuid as user_id from set_member_role(@user_id::uuid, @role::member_role) e;

@@ -73,8 +73,8 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `/api/workspaces` | POST: escola própria, de um professor cuja escola não usa o app |
 | `/api/workspaces/{ws}` | GET, PATCH; DELETE só numa escola própria sem turmas |
 | `…/members` | GET |
-| `…/members/{pessoa}` | DELETE: sair, ou tirar alguém; devolve as matérias por entregar |
-| `…/invites` | GET, POST |
+| `…/members/{pessoa}` | PATCH: o papel (`role`), só pelo admin; DELETE: sair, ou tirar alguém; devolve as matérias por entregar |
+| `…/invites` | GET, POST: `email_sent` diz se o e-mail saiu; repetir renova o prazo e manda de novo |
 | `…/invites/{id}` | DELETE |
 | `…/terms`, `…/classes`, `…/courses` | GET, POST; turmas e matérias aceitam `?archived=true` |
 | `…/terms/{ano}` | PUT: os períodos todos do ano, por ordem |
@@ -139,7 +139,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Abrir o link não basta: é preciso carregar em **Entrar**, porque há leitores de e-mail que abrem links sozinhos.
 - Google e link por e-mail abrem a mesma conta. A Google só liga ou cria contas de Gmail e Workspace; com outros e-mails, a pessoa usa o link.
 - O e-mail de convite não traz link de entrada: a pessoa entra com o próprio e-mail e aceita.
-- Só o admin convida. Quem não é membro de um espaço recebe 404, não 403.
+- Só o admin convida e muda papéis; a escola nunca fica sem nenhum. Quem não é membro de um espaço recebe 404, não 403.
 - Horário: a mesma matéria não pode ter duas aulas sobrepostas; matérias diferentes podem (turmas divididas em grupos).
 - Editar um horário corrige também as semanas passadas. Se ele mudou a partir de um dia, põe-se `valid_until` no antigo e cria-se outro.
 - Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
@@ -173,7 +173,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 
 ## Por fazer
 
-- API: mudar o papel de um membro
+- Só quem já é da administração cria outra pessoa dela: uma escola nova começa pela linha de comandos (`create-school`)
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)

@@ -5,6 +5,7 @@ import * as alunos from "./alunos.js";
 import * as chamada from "./chamada.js";
 import * as cobranca from "./cobranca.js";
 import { prepare, watch } from "./envio.js";
+import * as equipe from "./equipe.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
 import * as semana from "./semana.js";
@@ -16,6 +17,7 @@ const screens = [
   [/^\/semana$/, { title: "Semana", show: semana.show }],
   [/^\/turmas$/, { title: "Turmas", show: turmas.open }],
   [/^\/cobranca$/, { title: "Cobrança", show: cobranca.show }],
+  [/\/equipe$/, { title: "Equipe", show: equipe.show }],
   [/\/chamada$/, { title: "Chamada", show: chamada.show }],
   [/\/notas$/, { title: "Notas", show: notas.open }],
   [/\/alunos$/, { title: "Alunos", show: alunos.show }],
@@ -39,8 +41,9 @@ function showPerson(me) {
 
 const [, screen] = screens.find(([path]) => path.test(location.pathname));
 document.title = `${screen.title} | Diário do professor`;
-// As telas de uma matéria e a cobrança ficam dentro de Turmas.
-if (/^\/(espacos\/|cobranca)/.test(location.pathname)) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
+// As telas de uma matéria e a cobrança ficam dentro de Turmas; a equipe, dentro de Ajustes.
+if (location.pathname.endsWith("/equipe")) nav.querySelector('a[href="/ajustes"]:not(.person)').setAttribute("aria-current", "true");
+else if (/^\/(espacos\/|cobranca)/.test(location.pathname)) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
 nav.querySelector(`a[href="${location.pathname}"]:not(.person)`)?.setAttribute("aria-current", "page");
 
 let started = false;

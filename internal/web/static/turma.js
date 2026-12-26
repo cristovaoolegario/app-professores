@@ -23,7 +23,8 @@ export function namesField(help) {
 
 export async function teacherSelect(space, value) {
   const members = await api("GET", `${space}/members`);
-  return select(members.map((m) => [m.id, m.name]), value);
+  const active = members.some((m) => m.id === value); // quem dava a matéria pode ter saído
+  return select([...(active ? [] : [["", "Sem professor ativo"]]), ...members.map((m) => [m.id, m.name])], active ? value : "");
 }
 
 const optionalCount = (value) => input({ type: "number", min: "0", max: "2000", inputmode: "numeric" }, value || "");
@@ -133,7 +134,7 @@ export async function editCourse({ workspace, course, group, onSaved }) {
       await api("PATCH", `${space}/classes/${group.id}`,
         { name: name.value, ...(written ? { school_name: school.value.trim() || null } : {}) });
       await api("PATCH", `${space}/courses/${course.id}`,
-        { subject: subject.value, planned_periods: Number(planned.value), ...(teacher ? { teacher_id: teacher.value } : {}) });
+        { subject: subject.value, planned_periods: Number(planned.value), ...(teacher?.value ? { teacher_id: teacher.value } : {}) });
       onSaved();
     },
     extra: (run) => [group.archived_at

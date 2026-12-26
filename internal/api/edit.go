@@ -395,13 +395,35 @@ func endMembership(r *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = r.q.EndMembership(r.Context(), user)
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "55000" {
-		return nil, apiError{http.StatusConflict, "é o único admin deste espaço"}
+	if _, err = r.q.EndMembership(r.Context(), user); err != nil {
+		return nil, lastAdmin(err)
 	}
+	return map[string]any{"courses_without_teacher": courses}, nil
+}
+
+// patchMember muda o papel de um membro.
+func patchMember(r *request) (any, error) {
+	user, err := r.id("user")
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"courses_without_teacher": courses}, nil
+	var in struct {
+		Role store.MemberRole `json:"role"`
+	}
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	if _, err := r.q.SetMemberRole(r.Context(), store.SetMemberRoleParams{UserID: user, Role: in.Role}); err != nil {
+		return nil, lastAdmin(err)
+	}
+	return map[string]any{"id": user, "role": in.Role}, nil
+}
+
+// lastAdmin traduz a recusa de deixar um espaço sem admin.
+func lastAdmin(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "55000" {
+		return apiError{http.StatusConflict, "é o único admin deste espaço"}
+	}
+	return err
 }

@@ -52,10 +52,11 @@ export async function show(main, me, _setBadge, reload) {
   // As particulares no fim, depois das escolas. Só o admin muda as regras.
   const spaces = [...me.workspaces].sort((a, b) => (a.kind === "personal") - (b.kind === "personal") || a.name.localeCompare(b.name, "pt-BR"));
   const settings = await Promise.all(spaces.map((w) => api("GET", `/workspaces/${w.id}`)));
-  const row = (w, i) => h("li", {}, h("div", {},
+  const row = (w, i) => h("li", {}, h("div", { class: "person-row" },
     h("span", { class: "what" }, h("strong", {}, spaceName(w)), h("small", {}, w.kind === "school" ? `${roles[w.role]}. ${rulesText(settings[i])}` : rulesText(settings[i]))),
-    w.role === "admin" && h("button", { class: "button", type: "button", "aria-label": `Mudar regras: ${spaceName(w)}`,
-      onclick: () => editRules({ workspace: w, settings: settings[i], onSaved: reload }) }, "Regras")));
+    h("span", { class: "data-buttons" }, w.kind === "school" && h("a", { class: "button", href: `/espacos/${w.id}/equipe`, "aria-label": `Equipe: ${w.name}` }, "Equipe"),
+      w.role === "admin" && h("button", { class: "button", type: "button", "aria-label": `Mudar regras: ${spaceName(w)}`,
+      onclick: () => editRules({ workspace: w, settings: settings[i], onSaved: reload }) }, "Regras"))));
   fill(main, h("div", { class: "page" },
     h("h1", {}, "Ajustes"),
     inviteNotices(me.invites),

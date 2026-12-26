@@ -694,3 +694,10 @@ dialog .people { margin-bottom: 16px; }
   .net { grid-column: 2; grid-row: 1; padding: 8px 32px; }
   .app > main { grid-column: 2; grid-row: 2; }
 }
+
+/* Equipe da escola, e as escolas em Ajustes */
+.people .person-row { flex-wrap: wrap; padding: 10px 0; }
+.people .person-row .what { flex: 1 1 200px; }
+.page.team > * { max-width: 720px; }
+.team section > .button { margin-top: 14px; }
+.spaces .people .data-buttons { flex: none; }

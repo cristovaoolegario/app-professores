@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"net/http"
 	"strings"
 
 	"app-professores/internal/mail"
@@ -95,15 +94,21 @@ func (s *Server) createInvite(r *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	// O convite vale mesmo que o e-mail não saia: quem convidou fica a saber.
+	out := &struct {
+		store.CreateInviteRow
+		EmailSent bool `json:"email_sent"`
+	}{CreateInviteRow: invite}
 	ctx := r.Context()
 	r.after = func() error {
 		if err := SendInvite(ctx, s.cfg, email, workspace.Name); err != nil {
 			s.log.Error("enviar convite", "err", err)
-			return apiError{http.StatusBadGateway, "convite criado, mas o e-mail não saiu; convide de novo"}
+			return nil
 		}
+		out.EmailSent = true
 		return nil
 	}
-	return created{invite}, nil
+	return created{out}, nil
 }
 
 // SendInvite avisa a pessoa. O e-mail não leva token: ela entra com o próprio
