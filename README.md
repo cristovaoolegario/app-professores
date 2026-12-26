@@ -141,6 +141,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Editar um horário corrige também as semanas passadas. Se ele mudou a partir de um dia, põe-se `valid_until` no antigo e cria-se outro.
 - Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
+- Duas aulas de um professor à mesma hora são só um aviso, que se confirma: a tela junta os espaços dele. Quem coordena só vê choques dentro da escola; a API nunca conta o que o professor faz fora dela.
 - O app instala-se pelo navegador (`app.webmanifest`), sem service worker: sem internet não abre. Precisa de HTTPS. Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
 - No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
 - Aula extra (reposição, troca) é uma aula sem horário: o fim calcula-se pelas horas-aula, a 50 minutos cada. Muda-se ou apaga-se na chamada dela.

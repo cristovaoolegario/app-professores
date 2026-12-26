@@ -147,6 +147,7 @@ func TestScreenWeekTimetable(t *testing.T) {
 	p.closed()
 	p.sees(p.Locator(".arrows"), "7 a 12 de junho")
 	add("Lia, Reforço, Aula particular", "Sábado", "08:30", "09:30")
+	p.click("button", "Adicionar mesmo assim") // avisa do choque
 	p.closed()
 	saturday := p.role("region", "Sábado, 12 de junho").GetByRole("link")
 	must(t, expectUI.Locator(saturday).ToHaveCount(2))

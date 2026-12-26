@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { addDays, endMinutes, hour, isoDate, longDay, minutes, noClass, nowMinutes, parse, shortWeekday, weekRange, whenText } from "./dates.js";
 import { editLesson } from "./aula.js";
+import { clashNotice, weekClashes } from "./choque.js";
 import { dialog } from "./dialog.js";
 import { classColors, fill, h } from "./dom.js";
 import { schoolName } from "./materia.js";
@@ -80,20 +81,21 @@ function lanes(lessons) {
   return placed;
 }
 
-function grid({ days, lessons, colors }, state, today) {
+function grid({ days, lessons, colors }, state, today, clashing) {
   const first = Math.floor(Math.min(7 * 60, ...lessons.map(start)) / 60);
   const last = Math.min(24, Math.ceil(Math.max(12 * 60, ...lessons.map((l) => Math.max(end(l), start(l) + shortest))) / 60));
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const card = (l, { lane, width, height }) => {
     const { kind, note } = state.get(l);
     const title = l.topic ?? l.subject;
-    const label = [l.class_name, l.ends_at ? `${hour(l.starts_at)} às ${hour(l.ends_at)}` : hour(l.starts_at), title, l.school, note]
+    const clash = clashing.has(l) && "Choque de horário";
+    const label = [l.class_name, l.ends_at ? `${hour(l.starts_at)} às ${hour(l.ends_at)}` : hour(l.starts_at), title, l.school, note, clash]
       .filter(Boolean).join(", ");
     return h("li", { css: { top: px(start(l) - first * 60), height: px(height), left: `${(100 * lane) / width}%`, width: `${100 / width}%` } },
       h("a", { class: `slot ${kind}`, tint: colors.get(l.class_id), href: l.link, "aria-label": label, title: label },
         h("span", { class: "top" }, h("strong", {}, l.class_name), h("span", {}, hour(l.starts_at)), kind === "taken" && h("span", { "aria-hidden": "true" }, "✓")),
         height >= 80 && h("span", {}, l.school),
-        h("span", { class: height >= 80 && "topic" }, ["todo", "off"].includes(kind) ? note : title)));
+        h("span", { class: height >= 80 && "topic" }, ["todo", "off"].includes(kind) ? note : clash ? "Choque" : title)));
   };
   return h("section", { class: "week-grid pc-only", "aria-label": "Horário da semana" },
     h("div", { css: { "--days": String(days.length), "--hour": `${hourHeight}px`, "min-width": `${52 + days.length * 134}px` } },
@@ -108,7 +110,7 @@ function grid({ days, lessons, colors }, state, today) {
       })));
 }
 
-function dayList({ lessons, colors }, state, day, today) {
+function dayList({ lessons, colors }, state, day, today, clashing) {
   const own = lessons.filter((l) => l.day === day);
   const real = own.filter((l) => !noClass(l)).length;
   const row = (l) => {
@@ -117,7 +119,7 @@ function dayList({ lessons, colors }, state, day, today) {
       h("span", { class: "time" }, h("strong", {}, hour(l.starts_at)), l.ends_at && h("span", {}, hour(l.ends_at))),
       h("span", { class: "what" },
         h("span", { class: "top" }, h("strong", {}, l.class_name), note && h("span", { class: "note" }, note)),
-        h("span", { class: "topic" }, l.topic ?? l.subject), h("small", {}, l.school))));
+        h("span", { class: "topic" }, l.topic ?? l.subject), h("small", {}, l.school), clashing.has(l) && h("strong", { class: "clash" }, "Choque de horário"))));
   };
   const title = day === today ? longDay(day).replace(/^[^,]+/, "Hoje") : longDay(day);
   return h("section", { class: "day-list phone-only", "aria-labelledby": "day-title" },
@@ -161,7 +163,7 @@ async function changeTimetable(me, onSaved) {
   }
   const go = (options) => () => {
     el.close();
-    editSlot({ ...options, onSaved });
+    editSlot({ me, ...options, onSaved });
   };
   const el = dialog("Mudar o horário",
     slots.length > 0 && h("ul", { class: "people" }, slots.map(({ slot, choice }) => {
@@ -176,7 +178,7 @@ async function changeTimetable(me, onSaved) {
 // addLesson marca uma aula que não está no horário; onSaved recebe o dia dela.
 async function addLesson(me, day, onSaved) {
   const { choices } = await loadCourses(me);
-  if (choices.length) editLesson({ choices, day, onSaved });
+  if (choices.length) editLesson({ me, choices, day, onSaved });
   else noCourses();
 }
 
@@ -194,6 +196,8 @@ export async function show(main, me) {
     const used = [...data.lessons.map((l) => l.day), day, today].filter((d) => d <= at(6)).sort().at(-1);
     const days = Array.from({ length: 7 }, (_, i) => at(i)).filter((d, i) => i < 5 || d <= used);
     const state = states(data.lessons, now);
+    const pairs = weekClashes(data.lessons, today);
+    const clashing = new Set(pairs.flat());
     const missing = (list) => list.filter((l) => state.get(l).kind === "todo").length;
     const total = missing(data.lessons);
     const real = data.lessons.filter((l) => !noClass(l)).length;
@@ -230,8 +234,9 @@ export async function show(main, me) {
             total > 0 && h("span", { class: "pc-only" }, ", ", h("strong", {}, `${total} sem chamada`)))),
         h("div", { class: "arrows" }, move("Semana anterior", -7, "‹"), h("strong", { class: "pc-only" }, range), move("Próxima semana", 7, "›")),
         h("div", { class: "days phone-only", css: { "--days": String(days.length) } }, days.map(dayButton))),
-      dayList(data, state, day, today),
-      grid({ ...data, days }, state, today),
+      clashNotice(pairs),
+      dayList(data, state, day, today, clashing),
+      grid({ ...data, days }, state, today, clashing),
       h("div", { class: "week-actions" }, problem, (today < at(0) || today > at(6)) && h("a", { class: "button", href: "/semana" }, "Voltar a esta semana"),
         action("Marcar aula extra", () => addLesson(me, day, goTo)), action("Mudar o horário", () => changeTimetable(me, refresh)))));
   };
