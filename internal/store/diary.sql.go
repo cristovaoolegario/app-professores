@@ -474,6 +474,124 @@ func (q *Queries) MarkAttendanceTaken(ctx context.Context, id pgtype.UUID) (pgty
 	return class_id, err
 }
 
+const myAbsences = `-- name: MyAbsences :many
+select c.id as course_id, c.subject, c.planned_periods, k.id as class_id, k.name as class_name,
+       s.id as student_id, s.name,
+       coalesce(sum(l.periods) filter (where t.mark = 'absent'), 0)::int    as unjustified,
+       coalesce(sum(l.periods) filter (where t.mark = 'justified'), 0)::int as justified
+  from attendance t
+  join lessons l on l.workspace_id = t.workspace_id and l.id = t.lesson_id
+  join courses c on c.workspace_id = l.workspace_id and c.id = l.course_id
+  join classes k on k.workspace_id = l.workspace_id and k.id = l.class_id
+  join enrollments e on e.workspace_id = t.workspace_id and e.class_id = t.class_id
+   and e.student_id = t.student_id and e.left_on is null
+  join students s on s.workspace_id = t.workspace_id and s.id = t.student_id
+ where t.workspace_id = cur_ws() and c.teacher_id = cur_user() and k.archived_at is null
+ group by c.id, k.id, s.id
+ order by k.name, c.subject, s.name
+`
+
+type MyAbsencesRow struct {
+	CourseID       pgtype.UUID `json:"course_id"`
+	Subject        string      `json:"subject"`
+	PlannedPeriods int32       `json:"planned_periods"`
+	ClassID        pgtype.UUID `json:"class_id"`
+	ClassName      string      `json:"class_name"`
+	StudentID      pgtype.UUID `json:"student_id"`
+	Name           string      `json:"name"`
+	Unjustified    int32       `json:"unjustified"`
+	Justified      int32       `json:"justified"`
+}
+
+// Faltas em horas-aula de quem está nas turmas de quem pergunta.
+func (q *Queries) MyAbsences(ctx context.Context) ([]MyAbsencesRow, error) {
+	rows, err := q.db.Query(ctx, myAbsences)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MyAbsencesRow{}
+	for rows.Next() {
+		var i MyAbsencesRow
+		if err := rows.Scan(
+			&i.CourseID,
+			&i.Subject,
+			&i.PlannedPeriods,
+			&i.ClassID,
+			&i.ClassName,
+			&i.StudentID,
+			&i.Name,
+			&i.Unjustified,
+			&i.Justified,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pendingAssessments = `-- name: PendingAssessments :many
+select a.id, a.title, a.held_on, c.id as course_id, c.subject,
+       k.id as class_id, k.name as class_name, count(*)::int as missing
+  from assessments a
+  join courses c on c.workspace_id = a.workspace_id and c.id = a.course_id
+  join classes k on k.workspace_id = a.workspace_id and k.id = a.class_id
+  join enrollments e on e.workspace_id = a.workspace_id and e.class_id = a.class_id and e.left_on is null
+ where a.workspace_id = cur_ws() and c.teacher_id = cur_user() and k.archived_at is null
+   and a.kind = 'regular'
+   and a.held_on <= coalesce($1::date, (now() at time zone 'America/Sao_Paulo')::date)
+   and not exists (select 1 from scores s where s.workspace_id = a.workspace_id
+                      and s.assessment_id = a.id and s.student_id = e.student_id)
+ group by a.id, c.id, k.id
+ order by a.held_on, k.name, a.title
+`
+
+type PendingAssessmentsRow struct {
+	ID        pgtype.UUID `json:"id"`
+	Title     string      `json:"title"`
+	HeldOn    pgtype.Date `json:"held_on"`
+	CourseID  pgtype.UUID `json:"course_id"`
+	Subject   string      `json:"subject"`
+	ClassID   pgtype.UUID `json:"class_id"`
+	ClassName string      `json:"class_name"`
+	Missing   int32       `json:"missing"`
+}
+
+// Avaliações já feitas com notas por lançar, nas matérias de quem pergunta.
+// joined_on não conta: quem cola a lista a meio do ano fica com a data desse dia.
+func (q *Queries) PendingAssessments(ctx context.Context, date pgtype.Date) ([]PendingAssessmentsRow, error) {
+	rows, err := q.db.Query(ctx, pendingAssessments, date)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PendingAssessmentsRow{}
+	for rows.Next() {
+		var i PendingAssessmentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.HeldOn,
+			&i.CourseID,
+			&i.Subject,
+			&i.ClassID,
+			&i.ClassName,
+			&i.Missing,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setScore = `-- name: SetScore :one
 insert into scores (workspace_id, assessment_id, class_id, student_id, value)
 values (cur_ws(), $1, $2, $3, $4)

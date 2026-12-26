@@ -38,6 +38,7 @@ func newFakeGoogle() *fakeGoogle {
 	g := &fakeGoogle{codes: map[string]grant{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /token", g.token)
+	mux.HandleFunc("GET /auth", g.approve)
 	g.Server = httptest.NewServer(mux)
 	return g
 }
@@ -48,6 +49,16 @@ func (g *fakeGoogle) authorize(gr grant) (code string) {
 	code = rand.Text()
 	g.codes[code] = gr
 	return code
+}
+
+// approve é a página da Google para os testes no navegador: aceita logo, com uma
+// conta nova, e volta ao app.
+func (g *fakeGoogle) approve(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	code := g.authorize(grant{obj{"iss": "https://accounts.google.com", "aud": googleID, "nonce": q.Get("nonce"),
+		"exp": time.Now().Add(time.Hour).Unix(), "email_verified": true,
+		"sub": rand.Text(), "email": newGmail(), "name": "Marina Alves"}, q.Get("code_challenge"), q.Get("redirect_uri")})
+	http.Redirect(w, r, q.Get("redirect_uri")+"?"+url.Values{"code": {code}, "state": {q.Get("state")}}.Encode(), http.StatusSeeOther)
 }
 
 func (g *fakeGoogle) token(w http.ResponseWriter, r *http.Request) {

@@ -1,0 +1,98 @@
+// Package web serve as telas: a entrada é HTML do servidor, sem JavaScript; as
+// outras são uma casca que os módulos em static preenchem com a API.
+package web
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"html/template"
+	"io/fs"
+	"mime"
+	"net/http"
+	"path"
+	"time"
+)
+
+//go:embed static *.html
+var files embed.FS
+
+var pages = template.Must(template.ParseFS(files, "*.html"))
+
+// O que cada página pode carregar: só ficheiros nossos, sem código nem estilos
+// dentro do HTML.
+const (
+	loginPolicy = "default-src 'none'; style-src 'self'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+	appPolicy   = loginPolicy + "; script-src 'self'; connect-src 'self'"
+)
+
+// LoginPage é um dos três estados da entrada: confirmar (Token), só um aviso
+// (Notice) ou o formulário, com ou sem erro.
+type LoginPage struct {
+	Token  string
+	Notice string
+	Error  string
+	Email  string
+	Google bool
+}
+
+// Login escreve a página de entrada.
+func Login(w http.ResponseWriter, status int, p LoginPage) {
+	render(w, status, "entrar.html", loginPolicy, p)
+}
+
+// App escreve a casca das telas.
+func App(w http.ResponseWriter, _ *http.Request) {
+	render(w, http.StatusOK, "app.html", appPolicy, nil)
+}
+
+func render(w http.ResponseWriter, status int, name, policy string, data any) {
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Content-Security-Policy", policy)
+	w.WriteHeader(status)
+	_ = pages.ExecuteTemplate(w, name, data) // só falha se o cliente desligar
+}
+
+type asset struct {
+	body []byte
+	mime string
+	etag string
+}
+
+// Static serve static/. O navegador guarda os ficheiros, mas pergunta sempre se
+// mudaram: uma versão nova da API nunca fica com telas antigas.
+func Static() http.HandlerFunc {
+	assets := map[string]asset{}
+	entries, err := fs.ReadDir(files, "static")
+	if err != nil {
+		panic(err) // a pasta vai dentro do binário
+	}
+	types := map[string]string{".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".woff2": "font/woff2"}
+	for _, e := range entries {
+		body, err := fs.ReadFile(files, "static/"+e.Name())
+		if err != nil {
+			panic(err)
+		}
+		sum := sha256.Sum256(body)
+		// Tipos fixos: no Windows, mime lê o registo e pode devolver outros.
+		kind := types[path.Ext(e.Name())]
+		if kind == "" {
+			kind = mime.TypeByExtension(path.Ext(e.Name()))
+		}
+		assets[e.Name()] = asset{body, kind, `"` + hex.EncodeToString(sum[:8]) + `"`}
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		a, ok := assets[r.PathValue("file")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		h := w.Header()
+		h.Set("Content-Type", a.mime)
+		h.Set("ETag", a.etag)
+		h.Set("Cache-Control", "no-cache")
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(a.body))
+	}
+}

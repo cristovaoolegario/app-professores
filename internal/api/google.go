@@ -67,7 +67,7 @@ func (s *Server) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	if len(saved) != 3 || subtle.ConstantTimeCompare([]byte(saved[0]), []byte(q.Get("state"))) != 1 {
-		page(w, http.StatusBadRequest, "O login expirou. Volte a /entrar e tente de novo.")
+		s.loginError(w, r, http.StatusBadRequest, "O login expirou. Tente de novo.")
 		return
 	}
 	if q.Get("code") == "" { // a pessoa cancelou na Google
@@ -80,7 +80,7 @@ func (s *Server) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		s.log.Error("login google", "err", err)
-		page(w, http.StatusBadGateway, "Não foi possível confirmar o login com a Google. Tente de novo.")
+		s.loginError(w, r, http.StatusBadGateway, "Não foi possível confirmar o login com a Google. Tente de novo.")
 		return
 	}
 	email := claims.trustedEmail()
@@ -89,12 +89,12 @@ func (s *Server) googleCallback(w http.ResponseWriter, r *http.Request) {
 		Subject: claims.Subject, Email: email, Name: claims.displayName(email), SessionHash: hash(session),
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		page(w, http.StatusForbidden, "Não dá para entrar com esta conta Google. Em /entrar, use o link por e-mail.")
+		s.loginError(w, r, http.StatusForbidden, "Não dá para entrar com esta conta Google. Use o link por e-mail.")
 		return
 	}
 	if err != nil {
 		s.log.Error("login google", "err", err)
-		page(w, http.StatusInternalServerError, "Erro interno.")
+		s.loginError(w, r, http.StatusInternalServerError, "Erro interno.")
 		return
 	}
 	s.startSession(w, r, session)

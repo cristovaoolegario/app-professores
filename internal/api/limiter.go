@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"app-professores/internal/web"
 )
 
 // limiter conta pedidos por IP numa janela fixa, em memória. Chega para um só
@@ -40,7 +42,7 @@ func (l *limiter) wrap(next http.HandlerFunc) http.HandlerFunc {
 			ip = r.RemoteAddr
 		}
 		if !l.allow(ip) {
-			page(w, http.StatusTooManyRequests, "Muitas tentativas. Espere alguns minutos.")
+			web.Login(w, http.StatusTooManyRequests, web.LoginPage{Error: "Muitas tentativas. Espere alguns minutos."})
 			return
 		}
 		next(w, r)

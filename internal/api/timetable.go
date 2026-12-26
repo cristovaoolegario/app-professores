@@ -74,11 +74,9 @@ type weekItem struct {
 // getWeek junta o horário e as aulas registadas, de segunda a domingo.
 func getWeek(r *request) (any, error) {
 	ctx := r.Context()
-	var date pgtype.Date
-	if s := r.URL.Query().Get("date"); s != "" {
-		if err := date.Scan(s); err != nil || date.InfinityModifier != pgtype.Finite {
-			return nil, invalid("date: use AAAA-MM-DD")
-		}
+	date, err := r.date()
+	if err != nil {
+		return nil, err
 	}
 	monday, err := r.q.WeekStart(ctx, date)
 	if err != nil {
