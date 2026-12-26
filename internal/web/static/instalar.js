@@ -47,5 +47,5 @@ export function installSection() {
   changed();
   return h("section", { class: "install", "aria-labelledby": "install-title" },
     h("h2", { id: "install-title" }, "Instalar no aparelho"),
-    h("p", {}, "Fica com ícone próprio e abre em tela cheia. Continua a precisar de internet."), button, help, status);
+    h("p", {}, "Fica com ícone próprio e abre em tela cheia. Sem internet, abre as aulas desta semana e da próxima e faz a chamada."), button, help, status);
 }

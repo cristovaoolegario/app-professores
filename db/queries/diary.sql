@@ -144,3 +144,7 @@ select c.id as course_id, c.subject, c.planned_periods, k.id as class_id, k.name
  where t.workspace_id = cur_ws() and c.teacher_id = cur_user() and k.archived_at is null
  group by c.id, k.id, s.id
  order by k.name, c.subject, s.name;
+
+-- name: LockLesson :one
+select (attendance_taken_at is not null)::boolean as taken
+  from lessons where workspace_id = cur_ws() and id = @id for update;

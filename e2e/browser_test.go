@@ -95,10 +95,16 @@ type tab struct {
 // teste se a página tiver erros de JavaScript ou recusas da CSP.
 func newTab(t *testing.T, s screen, c *client) *tab {
 	t.Helper()
+	return newTabWith(t, s, c, pw.ServiceWorkerPolicyBlock) // os pedidos de um service worker fogem a Route
+}
+
+func newTabWith(t *testing.T, s screen, c *client, workers *pw.ServiceWorkerPolicy) *tab {
+	t.Helper()
 	ctx, err := browserFor(t).NewContext(pw.BrowserNewContextOptions{
 		Viewport: &pw.Size{Width: s.width, Height: s.height},
 		HasTouch: pw.Bool(s == phone), IsMobile: pw.Bool(s == phone),
-		Locale: pw.String("pt-BR"), TimezoneId: pw.String("America/Sao_Paulo"),
+		ServiceWorkers: workers,
+		Locale:         pw.String("pt-BR"), TimezoneId: pw.String("America/Sao_Paulo"),
 	})
 	if err != nil {
 		t.Fatal(err)

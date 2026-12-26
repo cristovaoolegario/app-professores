@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { forget } from "./guardado.js";
 import { field, formDialog, input } from "./dialog.js";
 import { h } from "./dom.js";
 
@@ -17,6 +18,7 @@ function deleteAccount(me) {
     },
     send: async () => {
       await api("DELETE", "/me", { email: email.value });
+      await forget();
       location.replace("/entrar");
     },
   });

@@ -193,7 +193,7 @@ func TestScreenAttendanceUndo(t *testing.T) {
 	}
 }
 
-// Sem rede avisa, não perde as marcas e não cria duas aulas ao tentar de novo.
+// Se a rede falha a meio, a chamada fica guardada, segue depois e não cria duas aulas.
 func TestScreenAttendanceRetry(t *testing.T) {
 	t.Parallel()
 	m := newMarina(t)
@@ -204,10 +204,10 @@ func TestScreenAttendanceRetry(t *testing.T) {
 	p.click("button", "Júlia Sampaio, presente")
 	must(t, p.Route("**/attendance", func(r pw.Route) { _ = r.Abort() }))
 	p.click("button", "Terminar: 1 falta")
-	p.sees(p.GetByRole("alert"), "Sem conexão")
+	p.sees(p.Locator(".done"), "Guardada neste aparelho, por enviar: 1 falta")
 	must(t, expectUI.Locator(p.role("button", "Júlia Sampaio, faltou")).ToBeVisible())
 	must(t, p.Unroute("**/attendance"))
-	p.click("button", "Terminar: 1 falta")
+	p.back()
 	p.sees(p.Locator(".done"), "Chamada feita: 1 falta")
 	if _, marks := m.lessonOn("2027-06-08"); marks["Júlia Sampaio"] != "absent" {
 		t.Errorf("faltas: %v", marks)

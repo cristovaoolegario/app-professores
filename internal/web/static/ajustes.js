@@ -1,7 +1,9 @@
 import { api } from "./api.js";
 import { dataSection } from "./dados.js";
 import { fill, h } from "./dom.js";
+import { flush } from "./envio.js";
 import { addSchool, editRules, rulesText, spaceName } from "./escolas.js";
+import { forget, waiting } from "./guardado.js";
 import { installSection } from "./instalar.js";
 import { inviteNotices, roles } from "./invites.js";
 
@@ -20,6 +22,32 @@ export async function show(main, me, _setBadge, reload) {
       status.textContent = e.message;
       button.disabled = false;
     }
+  };
+  // Ao sair, o que está guardado no aparelho apaga-se. Primeiro envia o que falta.
+  const exit = h("p", { class: "alert", role: "alert" });
+  let sure = false;
+  const leave = async (event) => {
+    event.preventDefault();
+    const button = event.target.querySelector("button");
+    button.disabled = true;
+    exit.textContent = "";
+    if (!sure) await flush();
+    const left = waiting().length;
+    if (left && !sure) {
+      sure = true;
+      exit.textContent = `${left === 1 ? "Há 1 chamada" : `Há ${left} chamadas`} por enviar. Se sair agora, perde-se.`;
+      button.textContent = "Sair mesmo assim";
+    } else {
+      try {
+        if (!(await fetch("/auth/logout", { method: "POST" })).ok) throw new Error();
+        await forget();
+        location.replace("/entrar");
+        return;
+      } catch {
+        exit.textContent = "Para sair é preciso internet.";
+      }
+    }
+    button.disabled = false;
   };
   // As particulares no fim, depois das escolas. Só o admin muda as regras.
   const spaces = [...me.workspaces].sort((a, b) => (a.kind === "personal") - (b.kind === "personal") || a.name.localeCompare(b.name, "pt-BR"));
@@ -41,5 +69,5 @@ export async function show(main, me, _setBadge, reload) {
       h("button", { class: "button", type: "button", onclick: () => addSchool(reload) }, "Adicionar escola")),
     installSection(),
     dataSection(me),
-    h("form", { method: "post", action: "/auth/logout" }, h("button", { class: "button" }, "Sair"))));
+    h("form", { method: "post", action: "/auth/logout", onsubmit: leave }, h("button", { class: "button" }, "Sair"), exit)));
 }

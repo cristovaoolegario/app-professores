@@ -4,6 +4,7 @@ import * as ajustes from "./ajustes.js";
 import * as alunos from "./alunos.js";
 import * as chamada from "./chamada.js";
 import * as cobranca from "./cobranca.js";
+import { prepare, watch } from "./envio.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
 import * as semana from "./semana.js";
@@ -42,15 +43,32 @@ document.title = `${screen.title} | Diário do professor`;
 if (/^\/(espacos\/|cobranca)/.test(location.pathname)) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
 nav.querySelector(`a[href="${location.pathname}"]:not(.person)`)?.setAttribute("aria-current", "page");
 
+let started = false;
+
+// ready trata do que é preciso sem internet, depois de a tela estar à vista.
+async function ready(me) {
+  if (started) return;
+  started = true;
+  watch(document.getElementById("net"), () => location.reload());
+  try {
+    if (!await navigator.serviceWorker?.register("/sw.js")) return;
+    navigator.storage?.persist?.(); // pede para não apagar as chamadas por enviar
+    await prepare(me);
+  } catch (e) {
+    console.warn("preparar", e); // com internet, tudo continua a funcionar
+  }
+}
+
 async function open() {
   try {
     const me = await api("GET", "/me");
     showPerson(me);
     await screen.show(main, me, setBadge, open);
+    ready(me);
   } catch (e) {
     console.error(e);
     main.replaceChildren(h("div", { class: "page" },
-      h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet."),
+      h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet. Sem ela, só abrem Hoje, a Semana e as chamadas de hoje em diante ou por fazer."),
       h("button", { class: "button primary", onclick: () => location.reload() }, "Tentar de novo")));
   }
 }

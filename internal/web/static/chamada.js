@@ -2,6 +2,8 @@ import { api } from "./api.js";
 import { cancelLesson, editLesson } from "./aula.js";
 import { addDays, hour, isoDate, longDay, minutes, noClass, parse, periodLength } from "./dates.js";
 import { fill, h } from "./dom.js";
+import { alone, deliver, note, register, showWaiting } from "./envio.js";
+import { drop, entryKey, keep, waitingFor } from "./guardado.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
@@ -55,10 +57,14 @@ export async function show(main, me) {
     message(main, "Chamada", "Não há aula desta matéria neste dia e hora.");
     return;
   }
+  // A chamada feita aqui sem internet, se ainda não chegou ao servidor.
+  const key = entryKey({ ...lesson, ws });
+  const entry = waitingFor(key);
+  const onServer = lesson.waiting ? lesson.saved_at : lesson.attendance_taken_at;
   const [students, summary, saved, details] = await Promise.all([
     api("GET", `${space}/classes/${course.class_id}/students`),
     api("GET", `${space}/courses/${courseId}/summary`),
-    lesson.lesson_id ? api("GET", `${space}/lessons/${lesson.lesson_id}/attendance`) : { marks: {} },
+    onServer ? api("GET", `${space}/lessons/${lesson.lesson_id}/attendance`) : { marks: {} },
     lesson.lesson_id ? api("GET", `${space}/courses/${courseId}/lessons`) : [],
   ]);
 
@@ -72,7 +78,8 @@ export async function show(main, me) {
 
   let lessonId = lesson.lesson_id;
   let taken = Boolean(lesson.attendance_taken_at);
-  let stored = saved.marks; // o que está no servidor
+  let queued = Boolean(entry); // feita, mas ainda só neste aparelho
+  let stored = entry?.marks ?? saved.marks; // a última chamada terminada
   let marks = { ...stored }; // o que está na tela
   let undo; // o que havia antes de terminar; só enquanto a página está aberta
   let saving = false;
@@ -82,7 +89,7 @@ export async function show(main, me) {
   // As faltas do resumo já contam esta aula: tira-as para somar as da tela.
   const weight = (mark) => (mark === "absent" || (mark === "justified" && settings.justified_counts) ? periods : 0);
   const totals = new Map(summary.map((s) => [s.student_id, {
-    before: s.absences.counted - weight(stored[s.student_id]), limit: s.absences.limit,
+    before: s.absences.counted - weight(saved.marks[s.student_id]), limit: s.absences.limit,
   }]));
 
   // Quem já tinha saído não aparece, nem quem ainda estava noutra turma, a não ser que tenha uma falta nesta aula.
@@ -147,10 +154,11 @@ export async function show(main, me) {
     finish.hidden = !editable || !pending || !present.length;
     finish.disabled = saving;
     undoButton.disabled = saving;
-    if (editButton) editButton.disabled = saving || changed(); // mudar de página perdia as marcas
+    if (editButton) editButton.disabled = saving || queued || changed(); // mudar de página perdia as marcas
+    content.lock(queued);
     after.hidden = pending;
     undoButton.hidden = !undo;
-    const text = pending ? "" : `Chamada feita: ${away ? absences : "ninguém faltou"}`;
+    const text = pending ? "" : `${queued ? "Guardada neste aparelho, por enviar" : "Chamada feita"}: ${away ? absences : "ninguém faltou"}`;
     if (done.textContent !== text) done.textContent = text;
   }
 
@@ -172,26 +180,30 @@ export async function show(main, me) {
     }
   }
 
-  async function register() {
-    try {
-      lessonId = (await api("POST", `${space}/courses/${courseId}/lessons`,
-        { held_on: day, starts_at: lesson.starts_at.slice(0, 5), periods })).id;
-    } catch (e) {
-      if (e.status !== 409) throw e;
-      // Já foi registada noutro aparelho: usa essa.
-      const { items } = await api("GET", `${space}/week?date=${day}`);
-      lessonId = items.find((l) => l.course_id === courseId && l.day === day && l.starts_at === lesson.starts_at)?.lesson_id;
-      if (!lessonId) throw e;
-    }
-  }
+  const record = (more) => ({
+    user: me.id, ws, course_id: courseId, lesson_id: lessonId, day, starts_at: lesson.starts_at.slice(0, 5), periods,
+    class_name: lesson.class_name, subject: course.subject, names: Object.fromEntries(present.map((s) => [s.id, s.name])), ...more,
+  });
 
   async function save() {
     const ok = await run(async () => {
-      if (!lessonId) await register();
-      const before = taken ? stored : null;
+      const before = waitingFor(key);
+      const old = taken ? stored : null;
       const next = { ...marks };
-      await api("PUT", `${space}/lessons/${lessonId}/attendance`, { marks: next });
-      undo = { marks: before };
+      try {
+        const id = await deliver(record({ marks: next, base: before ? before.base : old }));
+        lessonId = id ?? lessonId;
+        queued = !id;
+      } catch (e) {
+        if (waitingFor(key)?.problem) { // fica guardada até a pessoa escolher
+          queued = true;
+          stored = next;
+          taken = true;
+          showWaiting(() => location.reload());
+        }
+        throw e;
+      }
+      undo = { marks: old, entry: before };
       stored = next;
       taken = true;
     });
@@ -199,21 +211,31 @@ export async function show(main, me) {
   }
 
   async function revert() {
-    const ok = await run(async () => {
-      const path = `${space}/lessons/${lessonId}/attendance`;
-      if (undo.marks) {
-        await api("PUT", path, { marks: undo.marks });
-        stored = undo.marks;
-        marks = { ...stored };
+    const ok = await run(() => alone(async () => { // se está mesmo a ser enviada, espera
+      if (queued) { // ainda não saiu daqui: basta repor a fila
+        if (undo.entry) keep(undo.entry);
+        else drop(key);
+        queued = Boolean(undo.entry);
       } else {
-        await api("DELETE", path);
-        stored = {};
-        taken = false; // as marcas ficam na tela, para corrigir
+        const path = `${space}/lessons/${lessonId}/attendance`;
+        if (undo.marks) await api("PUT", path, { marks: undo.marks });
+        else await api("DELETE", path);
+        await note(record(), lessonId, undo.marks);
       }
+      stored = undo.marks ?? {};
+      if (undo.marks) marks = { ...stored };
+      else taken = false; // as marcas ficam na tela, para corrigir
       undo = undefined;
-    });
+    }));
     if (ok) (finish.hidden ? done : finish).focus();
   }
+
+  addEventListener("enviada", ({ detail }) => {
+    if (detail.key !== key) return;
+    lessonId = detail.id;
+    queued = Boolean(waitingFor(key));
+    update();
+  });
 
   // O conteúdo da aula grava-se sozinho, pouco depois de parar de escrever.
   // keepalive: o pedido chega ao fim mesmo que a pessoa saia da página.
@@ -245,14 +267,19 @@ export async function show(main, me) {
     });
     area.addEventListener("change", store);
     addEventListener("pagehide", store);
-    return { element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
+    const lock = (on) => {
+      if (!mine || area.readOnly === on) return;
+      area.readOnly = on; // sem a aula no servidor não há onde o guardar
+      status.textContent = on ? "Escreva depois de a chamada ser enviada." : "";
+    };
+    return { lock, element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
   }
 
   const headButton = (label, onclick) => h("button", { class: "button edit-lesson", type: "button", onclick }, label);
 
   // Depois de mudar a aula, a página abre de novo com o que ficou no servidor.
   async function setCancelled(cancelled, reason) {
-    if (!lessonId) await register();
+    lessonId ??= await register(record());
     if (cancelled && taken) await api("DELETE", `${space}/lessons/${lessonId}/attendance`);
     await api("PATCH", `${space}/lessons/${lessonId}`, { cancelled, cancel_reason: reason });
     stored = marks; // nada por gravar: não pergunta ao sair

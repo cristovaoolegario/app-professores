@@ -1,0 +1,110 @@
+// O que fica neste aparelho para funcionar sem internet: cópias do que a API
+// respondeu, para ler, e as chamadas por enviar. Tem nomes de alunos: guarda só
+// o que Hoje, Semana e a chamada usam, sem notas, por pouco tempo e de uma pessoa.
+import { addDays, isoDate, parse } from "./dates.js";
+
+const cacheName = "dados";
+const longest = 14 * 24 * 60 * 60_000; // cópias mais velhas do que isto não servem
+const queueKey = "chamadas";
+const ownerKey = "dono";
+export const preparedKey = "preparado"; // quando se guardou tudo o que a chamada precisa
+
+const part = "/workspaces/[^/]+";
+const kept = [
+  "/me", part, `${part}/(courses|classes)`, `${part}/week\\?date=.*`, `${part}/pending\\?date=.*`,
+  `${part}/classes/[^/]+/students`, `${part}/courses/[^/]+/(summary|lessons)`, `${part}/lessons/[^/]+/attendance`,
+].map((p) => new RegExp(`^${p}$`));
+
+const store = () => globalThis.caches?.open(cacheName); // só existe em HTTPS e em localhost
+
+const mondayOf = (iso) => isoDate(addDays(parse(iso), -((parse(iso).getDay() + 6) % 7)));
+
+// A semana é a mesma em qualquer dia dela; o que está parado, o último que se viu.
+const keyOf = (path) => `/guardado${path.replace(/week\?date=(.*)$/, (_, d) => `week/${mondayOf(d)}`).replace(/pending\?.*$/, "pending")}`;
+
+// remember guarda uma resposta. Falhar não importa: só faz falta sem internet.
+export async function remember(path, data) {
+  if (!kept.some((k) => k.test(path))) return;
+  try {
+    if (path === "/me") await own(data);
+    const body = path.endsWith("/summary") ? data.map(({ student_id, absences }) => ({ student_id, absences })) : data;
+    await (await store())?.put(keyOf(path), new Response(JSON.stringify(body), { headers: { "X-Guardado": String(Date.now()) } }));
+  } catch (e) {
+    console.warn("guardar", e);
+  }
+}
+
+export async function recall(path) {
+  if (!kept.some((k) => k.test(path))) return undefined;
+  try {
+    const saved = await (await store())?.match(keyOf(path));
+    if (!saved || Date.now() - Number(saved.headers.get("X-Guardado")) > longest) return undefined;
+    return await saved.json();
+  } catch {
+    return undefined;
+  }
+}
+
+// own apaga as cópias de outra pessoa, e as dos espaços de onde esta saiu.
+async function own(me) {
+  if (localStorage.getItem(ownerKey) !== me.id) {
+    localStorage.removeItem(preparedKey);
+    await globalThis.caches?.delete(cacheName);
+  }
+  localStorage.setItem(ownerKey, me.id);
+  const c = await store();
+  for (const { url } of (await c?.keys()) ?? []) {
+    const ws = new URL(url).pathname.match(/^\/guardado\/workspaces\/([^/]+)/)?.[1];
+    if (ws && !me.workspaces.some((w) => w.id === ws)) await c.delete(url);
+  }
+}
+
+// forget apaga o que é desta pessoa, ao sair e ao excluir a conta.
+export async function forget() {
+  write(Object.fromEntries(Object.entries(read()).filter(([, e]) => e.user !== localStorage.getItem(ownerKey))));
+  localStorage.removeItem(ownerKey);
+  localStorage.removeItem(preparedKey);
+  await globalThis.caches?.delete(cacheName);
+}
+
+// --- Chamadas por enviar. Em localStorage, que grava logo, mesmo a sair da página.
+
+function read() {
+  try {
+    return JSON.parse(localStorage.getItem(queueKey)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function write(all) {
+  localStorage.setItem(queueKey, JSON.stringify(all)); // sem espaço dá erro, e quem chama avisa
+  dispatchEvent(new Event("fila"));
+}
+
+export const entryKey = (e) => [e.ws, e.course_id, e.day, e.starts_at.slice(0, 5)].join("|");
+
+// waiting devolve as chamadas por enviar de quem está a usar o app. As de outra
+// pessoa ficam à espera de que ela volte a entrar.
+export const waiting = () => Object.values(read()).filter((e) => e.user === localStorage.getItem(ownerKey));
+export const waitingFor = (key) => waiting().find((e) => entryKey(e) === key);
+
+export function keep(entry) {
+  write({ ...read(), [entryKey(entry)]: entry });
+}
+
+export function drop(key) {
+  const { [key]: _gone, ...rest } = read();
+  write(rest);
+}
+
+// withWaiting mostra como feitas as chamadas que ainda não chegaram ao servidor.
+export function withWaiting(path, data) {
+  const ws = path.match(/^\/workspaces\/([^/]+)\/week\?/)?.[1];
+  const own = ws ? waiting().filter((e) => e.ws === ws) : [];
+  if (!own.length) return data;
+  return { ...data, items: data.items.map((l) => {
+    const e = own.find((x) => entryKey(x) === entryKey({ ...l, ws }));
+    return e ? { ...l, attendance_taken_at: e.at, saved_at: l.attendance_taken_at, waiting: true } : l;
+  }) };
+}
