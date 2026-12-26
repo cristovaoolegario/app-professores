@@ -202,6 +202,21 @@ select rows_are($$ select delete_own_school() $$, 1);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
 select rows_are($$ select delete_own_school() $$, 0);
 
+-- Papéis: só o admin os muda, e a escola não fica sem admin.
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000c0', true),
+       set_config('app.workspace_id', '10000000-0000-0000-0000-000000000001', true);
+select refuses($$ select set_member_role(cur_user(), 'admin') $$, '42501');
+select refuses($$ update memberships set role = 'admin' $$, '42501');
+reset role;
+update memberships set role = 'admin' where user_id = '00000000-0000-0000-0000-0000000000c0';
+set local role app_user;
+select refuses($$ select set_member_role(cur_user(), 'coordinator') $$, '55000');
+select rows_are($$ select set_member_role('00000000-0000-0000-0000-0000000000ff', 'admin') $$, 0);
+select rows_are($$ select set_member_role('00000000-0000-0000-0000-0000000000b1', 'admin') $$, 1);
+select rows_are($$ select set_member_role(cur_user(), 'coordinator') $$, 1);
+select refuses($$ select set_member_role('00000000-0000-0000-0000-0000000000b1', 'teacher') $$, '42501');
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
+
 -- Ana sai da escola: perde o acesso aos dados de lá, o histórico fica.
 reset role;
 update memberships set ended_at = now()

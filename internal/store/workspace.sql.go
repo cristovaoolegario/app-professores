@@ -797,6 +797,22 @@ func (q *Queries) RenameStudent(ctx context.Context, arg RenameStudentParams) (R
 	return i, err
 }
 
+const setMemberRole = `-- name: SetMemberRole :one
+select e::uuid as user_id from set_member_role($1::uuid, $2::member_role) e
+`
+
+type SetMemberRoleParams struct {
+	UserID pgtype.UUID `json:"user_id"`
+	Role   MemberRole  `json:"role"`
+}
+
+func (q *Queries) SetMemberRole(ctx context.Context, arg SetMemberRoleParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, setMemberRole, arg.UserID, arg.Role)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const studentHasDiary = `-- name: StudentHasDiary :one
 select (exists (select 1 from scores s where s.workspace_id = cur_ws() and s.student_id = $1)
      or exists (select 1 from attendance t where t.workspace_id = cur_ws() and t.student_id = $1))::boolean
