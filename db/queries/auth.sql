@@ -33,3 +33,7 @@ select w.id, w.kind, w.name, m.role
 select i.id, w.name as workspace_name, i.role, i.expires_at
   from invites i join workspaces w on w.id = i.workspace_id
  order by i.created_at;
+
+-- name: LoginGoogle :one
+select l::uuid as user_id
+  from auth_login_google(@subject::text, @email::text, @name::text, @session_hash::bytea) l;

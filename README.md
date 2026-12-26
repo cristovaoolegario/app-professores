@@ -41,6 +41,11 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 | `APP_URL` | endereço público, usado nos links; com `https://` o cookie é `Secure` e o SMTP exige TLS | `http://localhost:8080` |
 | `ADDR` | onde o servidor ouve | `127.0.0.1:8080` |
 | `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | envio de e-mail | Mailpit local |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | login com Google | login só por e-mail |
+
+### Login com Google
+
+Na Google Cloud Console, criar um cliente OAuth do tipo **Aplicação Web** com o URI de redirecionamento `<APP_URL>/auth/google/callback` (localmente, `http://localhost:8080/auth/google/callback`) e passar as duas variáveis ao `serve`. Os E2E usam uma Google falsa e não precisam de credenciais.
 
 ## Testar
 
@@ -55,7 +60,7 @@ No Windows sem Git Bash, `go test ./...` em vez do primeiro script. Depois de mu
 
 ## API
 
-Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logout`). O resto é JSON, com o cookie de sessão. Notas em centésimos: 750 = 7,5.
+Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logout`) ou por `/auth/google`. O resto é JSON, com o cookie de sessão. Notas em centésimos: 750 = 7,5.
 
 | Rota | Métodos |
 | --- | --- |
@@ -107,13 +112,13 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Período fechado = a data de fim já passou (hora de São Paulo). Só esses entram na média do ano.
 - O link de login vale 15 minutos e uma vez; a sessão, 30 dias; o convite, 14 dias.
 - Abrir o link não basta: é preciso carregar em **Entrar**, porque há leitores de e-mail que abrem links sozinhos.
+- Google e link por e-mail abrem a mesma conta. A Google só liga ou cria contas de Gmail e Workspace; com outros e-mails, a pessoa usa o link.
 - O e-mail de convite não traz link de entrada: a pessoa entra com o próprio e-mail e aceita.
 - Só o admin convida. Quem não é membro de um espaço recebe 404, não 403.
 - A API recusa arrancar se ligar ao banco como dono das tabelas.
 
 ## Por fazer
 
-- Login com Google
 - API: horário semanal, conteúdo da aula, editar, arquivar e apagar, saída de membros e alunos
 - Playwright, junto com as telas
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)

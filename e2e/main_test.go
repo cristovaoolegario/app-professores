@@ -33,6 +33,7 @@ var (
 	adminURL  string // base de teste, como dono
 	apiBinary string
 	apiEnv    []string
+	google    *fakeGoogle
 	mailpit   = env("E2E_MAILPIT_URL", "http://127.0.0.1:8025")
 )
 
@@ -94,11 +95,14 @@ func setup(m *testing.M) (code int, err error) {
 		return 0, err
 	}
 	baseURL = "http://" + addr
+	google = newFakeGoogle()
+	defer google.Close()
 	app := *server
 	app.User = url.UserPassword(name, name)
 	apiEnv = append(os.Environ(), "ADMIN_DATABASE_URL="+adminURL, "DATABASE_URL="+app.String(),
 		"APP_DB_PASSWORD=", "ADDR="+addr, "APP_URL="+baseURL,
-		"SMTP_ADDR="+env("E2E_SMTP_ADDR", "127.0.0.1:1025"), "SMTP_USER=")
+		"SMTP_ADDR="+env("E2E_SMTP_ADDR", "127.0.0.1:1025"), "SMTP_USER=",
+		"GOOGLE_CLIENT_ID="+googleID, "GOOGLE_CLIENT_SECRET="+googleSecret, "GOOGLE_FAKE_URL="+google.URL)
 	if out, err := apiCommand("migrate"); err != nil {
 		return 0, fmt.Errorf("migrate: %w\n%s", err, out)
 	}

@@ -38,6 +38,30 @@ func (q *Queries) Login(ctx context.Context, arg LoginParams) (pgtype.UUID, erro
 	return user_id, err
 }
 
+const loginGoogle = `-- name: LoginGoogle :one
+select l::uuid as user_id
+  from auth_login_google($1::text, $2::text, $3::text, $4::bytea) l
+`
+
+type LoginGoogleParams struct {
+	Subject     string `json:"subject"`
+	Email       string `json:"email"`
+	Name        string `json:"name"`
+	SessionHash []byte `json:"session_hash"`
+}
+
+func (q *Queries) LoginGoogle(ctx context.Context, arg LoginGoogleParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, loginGoogle,
+		arg.Subject,
+		arg.Email,
+		arg.Name,
+		arg.SessionHash,
+	)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const logout = `-- name: Logout :exec
 select auth_logout($1::bytea)
 `
