@@ -26,6 +26,7 @@ const maxBody = 1 << 20
 type Config struct {
 	AppURL string // endereço público, sem barra no fim
 	Mail   mail.Sender
+	Google Google
 }
 
 // Server junta as dependências dos handlers.
@@ -45,6 +46,10 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST /auth/link", newLimiter(30, 15*time.Minute).wrap(s.requestLink))
 	mux.HandleFunc("POST /auth/session", newLimiter(30, 15*time.Minute).wrap(s.login))
 	mux.HandleFunc("POST /auth/logout", s.logout)
+	if cfg.Google.ClientID != "" {
+		mux.HandleFunc("GET /auth/google", s.googleStart)
+		mux.HandleFunc("GET /auth/google/callback", newLimiter(30, 15*time.Minute).wrap(s.googleCallback))
+	}
 
 	mux.HandleFunc("GET /api/me", s.user(getMe))
 	mux.HandleFunc("PATCH /api/me", s.user(renameMe))

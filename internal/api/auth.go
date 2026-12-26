@@ -29,10 +29,14 @@ var pages = template.Must(template.New("").Parse(`<!doctype html>
 {{else if .Message}}<p>{{.Message}}</p>
 {{else}}<form method="post" action="/auth/link">
 <label>E-mail <input type="email" name="email" required autocomplete="email"></label>
-<button>Receber link</button></form>{{end}}
+<button>Receber link</button></form>
+{{if .Google}}<p><a href="/auth/google">Entrar com Google</a></p>{{end}}{{end}}
 </html>`))
 
-type pageData struct{ Token, Message string }
+type pageData struct {
+	Token, Message string
+	Google         bool
+}
 
 func render(w http.ResponseWriter, status int, d pageData) {
 	h := w.Header()
@@ -54,7 +58,7 @@ func hash(token string) []byte {
 // loginPage não gasta o link: os leitores de e-mail abrem links sozinhos, por
 // isso a sessão só começa quando a pessoa carrega no botão.
 func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) {
-	render(w, http.StatusOK, pageData{Token: r.URL.Query().Get("token")})
+	render(w, http.StatusOK, pageData{Token: r.URL.Query().Get("token"), Google: s.cfg.Google.ClientID != ""})
 }
 
 func (s *Server) requestLink(w http.ResponseWriter, r *http.Request) {
@@ -99,42 +103,46 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		page(w, http.StatusInternalServerError, "Erro interno.")
 		return
 	}
-	http.SetCookie(w, s.cookie(session, sessionDays*24*time.Hour))
+	s.startSession(w, r, session)
+}
+
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, session string) {
+	http.SetCookie(w, s.cookie("session", session, sessionDays*24*time.Hour))
 	http.Redirect(w, r, "/api/me", http.StatusSeeOther)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(s.cookieName()); err == nil {
+	if c, err := r.Cookie(s.cookieName("session")); err == nil {
 		if err := store.New(s.pool).Logout(r.Context(), hash(c.Value)); err != nil {
 			s.log.Error("logout", "err", err)
 			page(w, http.StatusInternalServerError, "Erro interno.")
 			return
 		}
 	}
-	http.SetCookie(w, s.cookie("", -time.Second))
+	http.SetCookie(w, s.cookie("session", "", -time.Second))
 	http.Redirect(w, r, "/entrar", http.StatusSeeOther)
 }
 
 func (s *Server) secure() bool { return strings.HasPrefix(s.cfg.AppURL, "https://") }
 
 // O prefixo __Host- impede que um subdomínio imponha o cookie, mas exige HTTPS.
-func (s *Server) cookieName() string {
+func (s *Server) cookieName(name string) string {
 	if s.secure() {
-		return "__Host-session"
+		return "__Host-" + name
 	}
-	return "session"
+	return name
 }
 
-func (s *Server) cookie(value string, age time.Duration) *http.Cookie {
+func (s *Server) cookie(name, value string, age time.Duration) *http.Cookie {
 	return &http.Cookie{
-		Name: s.cookieName(), Value: value, Path: "/", MaxAge: int(age.Seconds()),
+		Name: s.cookieName(name), Value: value, Path: "/", MaxAge: int(age.Seconds()),
 		HttpOnly: true, Secure: s.secure(), SameSite: http.SameSiteLaxMode,
 	}
 }
 
 // sessionUser devolve pgx.ErrNoRows se não houver sessão válida.
 func (s *Server) sessionUser(r *http.Request) (pgtype.UUID, error) {
-	c, err := r.Cookie(s.cookieName())
+	c, err := r.Cookie(s.cookieName("session"))
 	if err != nil {
 		return pgtype.UUID{}, pgx.ErrNoRows
 	}

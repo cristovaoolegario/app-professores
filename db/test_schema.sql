@@ -62,6 +62,7 @@ select refuses($$ select 1 from sessions $$, '42501');
 select refuses($$ select 1 from login_tokens $$, '42501');
 select refuses($$ insert into sessions (token_hash, user_id)
   values ('x', '00000000-0000-0000-0000-0000000000a1') $$, '42501');
+select refuses($$ select start_session('00000000-0000-0000-0000-0000000000a1', 'x') $$, '42501');
 select refuses($$ insert into memberships values ('10000000-0000-0000-0000-000000000001',
   '00000000-0000-0000-0000-0000000000a1', 'admin') $$, '42501');
 
