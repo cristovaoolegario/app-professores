@@ -4,6 +4,7 @@ import { field, formDialog, input, select } from "./dialog.js";
 import { fill, h } from "./dom.js";
 import { flush } from "./envio.js";
 import { waiting } from "./guardado.js";
+import { historySection } from "./historico.js";
 import { roles } from "./invites.js";
 import { message } from "./materia.js";
 import { manages } from "./periodos.js";
@@ -155,5 +156,6 @@ export async function show(main, me, _setBadge, reload) {
           await api("DELETE", `${space}/invites/${i.id}`);
           await again(`O convite para ${i.email} foi anulado.`);
         }), "danger"))))),
+    admin && historySection(space),
     h("section", {}, h("button", { class: "button danger", type: "button", onclick: leave }, "Sair da escola"))));
 }

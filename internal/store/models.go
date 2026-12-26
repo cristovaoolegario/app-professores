@@ -293,6 +293,20 @@ type Enrollment struct {
 	TransferredFrom pgtype.UUID `json:"transferred_from"`
 }
 
+type History struct {
+	ID          int64              `json:"id"`
+	WorkspaceID pgtype.UUID        `json:"workspace_id"`
+	At          pgtype.Timestamptz `json:"at"`
+	Action      string             `json:"action"`
+	ActorID     pgtype.UUID        `json:"actor_id"`
+	TargetID    pgtype.UUID        `json:"target_id"`
+	PreviousID  pgtype.UUID        `json:"previous_id"`
+	ClassName   *string            `json:"class_name"`
+	Subject     *string            `json:"subject"`
+	FromRole    *MemberRole        `json:"from_role"`
+	ToRole      *MemberRole        `json:"to_role"`
+}
+
 type Invite struct {
 	ID          pgtype.UUID        `json:"id"`
 	WorkspaceID pgtype.UUID        `json:"workspace_id"`

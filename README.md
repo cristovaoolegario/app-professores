@@ -75,6 +75,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `/api/workspaces/{ws}` | GET, PATCH; DELETE só numa escola própria sem turmas |
 | `…/members` | GET: o e-mail dos colegas só vai para a coordenação e a administração |
 | `…/members/{pessoa}` | PATCH: o papel (`role`), só pelo admin; DELETE: sair, ou tirar alguém; devolve as matérias por entregar |
+| `…/history` | GET: mudanças na escola, da mais recente para trás, 20 de cada vez (`?before=` com o último id); só para o admin |
 | `…/invites` | GET, POST: `email_sent` diz se o e-mail saiu; repetir renova o prazo e manda de novo |
 | `…/invites/{id}` | DELETE |
 | `…/terms`, `…/classes`, `…/courses` | GET, POST; turmas e matérias aceitam `?archived=true` |
@@ -157,6 +158,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Cada escola que não usa o app é um espaço só do professor, com regras, períodos e feriados próprios, e sem convites. As aulas particulares ficam noutro.
 - A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola.
 - Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair. As cópias de segurança, quando existirem, têm de ter prazo.
+- O histórico de uma escola escrevem-no triggers no banco, na transação da mudança, e a aplicação não o altera. Guarda contas, não nomes: quem exclui a conta passa a "conta excluída", e de um aluno apagado não fica o nome. Ao fim de um ano, a mudança seguinte apaga o que passou do prazo.
 - O aviso de privacidade (`/privacidade`) descreve o que o código faz. Quem mudar os dados guardados, os prazos ou quem os vê, muda também `internal/web/privacidade.html` e a data.
 - Só os feriados nacionais vêm prontos; Carnaval e Corpus Christi são facultativos e ficam por escolher.
 - Quem muda de turma deixa as notas e as faltas na antiga e começa a nova sem nenhuma; o que lá se fez antes de chegar não fica por lançar.
@@ -178,7 +180,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Só quem já é da administração cria outra pessoa dela: uma escola nova começa pela linha de comandos (`create-school`)
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
-- Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
+- Histórico das correções de notas e chamadas: hoje só regista a equipe, as turmas e as regras
 - Aviso de privacidade: preencher responsável, contato, base legal, empresas que alojam e enviam e-mail e prazo das cópias; revisão jurídica; depois tirar "Rascunho"
 - Backup cifrado com restauro testado, plano de incidentes (LGPD)
 - Checklist OWASP ASVS nível 2
