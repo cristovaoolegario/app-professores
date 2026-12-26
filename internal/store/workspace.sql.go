@@ -11,6 +11,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const canTransfer = `-- name: CanTransfer :one
+select exists (
+  select 1 from classes f join classes t on t.workspace_id = f.workspace_id and t.school_year = f.school_year
+   where f.workspace_id = cur_ws() and f.id = $1 and t.id = $2 and t.id <> f.id and t.archived_at is null)::boolean
+`
+
+type CanTransferParams struct {
+	FromClass pgtype.UUID `json:"from_class"`
+	ToClass   pgtype.UUID `json:"to_class"`
+}
+
+// Para outra turma, aberta e do mesmo ano.
+func (q *Queries) CanTransfer(ctx context.Context, arg CanTransferParams) (bool, error) {
+	row := q.db.QueryRow(ctx, canTransfer, arg.FromClass, arg.ToClass)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const classHasAssessments = `-- name: ClassHasAssessments :one
 select exists (select 1 from assessments
   where workspace_id = cur_ws() and class_id = $1)::boolean
@@ -312,6 +331,32 @@ func (q *Queries) Enroll(ctx context.Context, arg EnrollParams) error {
 	return err
 }
 
+const enterClass = `-- name: EnterClass :exec
+insert into enrollments (workspace_id, class_id, student_id, roll_number, joined_on, transferred_from)
+values (cur_ws(), $1, $2, $3, $4::date, $5)
+on conflict (workspace_id, class_id, student_id) do update set left_on = null
+`
+
+type EnterClassParams struct {
+	ClassID    pgtype.UUID `json:"class_id"`
+	StudentID  pgtype.UUID `json:"student_id"`
+	RollNumber int32       `json:"roll_number"`
+	MovedOn    pgtype.Date `json:"moved_on"`
+	FromClass  pgtype.UUID `json:"from_class"`
+}
+
+// Quem volta a uma turma onde já esteve retoma a matrícula, com o número que tinha.
+func (q *Queries) EnterClass(ctx context.Context, arg EnterClassParams) error {
+	_, err := q.db.Exec(ctx, enterClass,
+		arg.ClassID,
+		arg.StudentID,
+		arg.RollNumber,
+		arg.MovedOn,
+		arg.FromClass,
+	)
+	return err
+}
+
 const getWorkspace = `-- name: GetWorkspace :one
 select id, kind, name, pass_mark, recovery, justified_counts,
        absence_limit_percent, absence_warn_percent
@@ -367,6 +412,25 @@ func (q *Queries) LastRollNumber(ctx context.Context, classID pgtype.UUID) (int3
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const leaveClass = `-- name: LeaveClass :execrows
+update enrollments set left_on = $1::date
+ where workspace_id = cur_ws() and class_id = $2 and student_id = $3 and left_on is null
+`
+
+type LeaveClassParams struct {
+	MovedOn   pgtype.Date `json:"moved_on"`
+	ClassID   pgtype.UUID `json:"class_id"`
+	StudentID pgtype.UUID `json:"student_id"`
+}
+
+func (q *Queries) LeaveClass(ctx context.Context, arg LeaveClassParams) (int64, error) {
+	result, err := q.db.Exec(ctx, leaveClass, arg.MovedOn, arg.ClassID, arg.StudentID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listClasses = `-- name: ListClasses :many
@@ -532,18 +596,28 @@ func (q *Queries) ListMembers(ctx context.Context) ([]ListMembersRow, error) {
 }
 
 const listStudents = `-- name: ListStudents :many
-select s.id, s.name, e.roll_number, e.joined_on, e.left_on
+select s.id, s.name, e.roll_number, e.joined_on, e.left_on,
+       (e.transferred_from is not null)::boolean as transferred,
+       f.name as from_class, coalesce(n.name, '')::text as to_class -- só para quem vê essas turmas
   from enrollments e join students s on s.workspace_id = e.workspace_id and s.id = e.student_id
+  left join classes f on f.workspace_id = e.workspace_id and f.id = e.transferred_from
+  left join lateral (
+    select k.name from enrollments x join classes k on k.workspace_id = x.workspace_id and k.id = x.class_id
+     where x.workspace_id = e.workspace_id and x.student_id = e.student_id and x.transferred_from = e.class_id
+       and x.joined_on = e.left_on limit 1) n on true
  where e.workspace_id = cur_ws() and e.class_id = $1
  order by e.roll_number
 `
 
 type ListStudentsRow struct {
-	ID         pgtype.UUID `json:"id"`
-	Name       string      `json:"name"`
-	RollNumber int32       `json:"roll_number"`
-	JoinedOn   pgtype.Date `json:"joined_on"`
-	LeftOn     pgtype.Date `json:"left_on"`
+	ID          pgtype.UUID `json:"id"`
+	Name        string      `json:"name"`
+	RollNumber  int32       `json:"roll_number"`
+	JoinedOn    pgtype.Date `json:"joined_on"`
+	LeftOn      pgtype.Date `json:"left_on"`
+	Transferred bool        `json:"transferred"`
+	FromClass   *string     `json:"from_class"`
+	ToClass     string      `json:"to_class"`
 }
 
 func (q *Queries) ListStudents(ctx context.Context, classID pgtype.UUID) ([]ListStudentsRow, error) {
@@ -561,6 +635,9 @@ func (q *Queries) ListStudents(ctx context.Context, classID pgtype.UUID) ([]List
 			&i.RollNumber,
 			&i.JoinedOn,
 			&i.LeftOn,
+			&i.Transferred,
+			&i.FromClass,
+			&i.ToClass,
 		); err != nil {
 			return nil, err
 		}

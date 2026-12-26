@@ -81,6 +81,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/students/{id}?unused=true` | DELETE: só se o aluno não tiver notas nem faltas |
 | `…/classes/{id}/students` | GET, POST (lista de nomes) |
 | `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
+| `…/classes/{id}/students/{aluno}/transfer` | POST: passa o aluno para outra turma aberta do mesmo ano, a partir de `moved_on` |
 | `…/lessons/{id}`, `…/assessments/{id}` | PATCH, DELETE |
 | `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual); `day_off` é o feriado, `cancelled_at` a aula que não aconteceu |
 | `…/days-off` | GET, POST (lista de feriados e períodos sem aula, tudo ou nada) |
@@ -144,6 +145,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Os dias sem aula valem para o espaço todo; numa escola, marca-os a coordenação. Uma aula já registada nesse dia vale mais do que o feriado.
 - Uma aula do horário que não aconteceu fica guardada, sem chamada nem faltas, para não voltar a aparecer como "sem chamada".
 - Só os feriados nacionais vêm prontos; Carnaval e Corpus Christi são facultativos e ficam por escolher.
+- Quem muda de turma deixa as notas e as faltas na antiga e começa a nova sem nenhuma; o que lá se fez antes de chegar não fica por lançar.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
 - As datas dos bimestres que a tela propõe são só um ponto de partida; o professor ou a coordenação confere com o calendário da escola.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
@@ -159,7 +161,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 
 ## Por fazer
 
-- API: passar um aluno de uma turma para outra, mudar o papel de um membro
+- API: mudar o papel de um membro
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)

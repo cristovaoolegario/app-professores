@@ -271,12 +271,13 @@ type DaysOff struct {
 }
 
 type Enrollment struct {
-	WorkspaceID pgtype.UUID `json:"workspace_id"`
-	ClassID     pgtype.UUID `json:"class_id"`
-	StudentID   pgtype.UUID `json:"student_id"`
-	RollNumber  int32       `json:"roll_number"`
-	JoinedOn    pgtype.Date `json:"joined_on"`
-	LeftOn      pgtype.Date `json:"left_on"`
+	WorkspaceID     pgtype.UUID `json:"workspace_id"`
+	ClassID         pgtype.UUID `json:"class_id"`
+	StudentID       pgtype.UUID `json:"student_id"`
+	RollNumber      int32       `json:"roll_number"`
+	JoinedOn        pgtype.Date `json:"joined_on"`
+	LeftOn          pgtype.Date `json:"left_on"`
+	TransferredFrom pgtype.UUID `json:"transferred_from"`
 }
 
 type Invite struct {

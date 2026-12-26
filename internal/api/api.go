@@ -107,6 +107,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("PATCH "+ws+"/classes/{id}", s.workspace(patchClass))
 	mux.HandleFunc("DELETE "+ws+"/classes/{id}", s.workspace(deleteClass))
 	mux.HandleFunc("PATCH "+ws+"/classes/{id}/students/{student}", s.workspace(patchEnrollment))
+	mux.HandleFunc("POST "+ws+"/classes/{id}/students/{student}/transfer", s.workspace(transferStudent))
 	mux.HandleFunc("PATCH "+ws+"/students/{id}", s.workspace(patchStudent))
 	mux.HandleFunc("DELETE "+ws+"/students/{id}", s.workspace(deleteStudent))
 	mux.HandleFunc("PATCH "+ws+"/courses/{id}", s.workspace(patchCourse))

@@ -77,8 +77,11 @@ export async function open(main, me) {
   }
 
   const due = (a) => a.kind === "regular" && a.held_on && a.held_on <= today;
+  // Quem veio de outra turma não tem por lançar o que se fez antes de chegar.
+  const expected = (a, s) => !s.counts_from || !a.held_on || a.held_on >= s.counts_from;
+  const blank = (a, s) => expected(a, s) && cell(a.id, s.student_id).wanted === null;
   const missing = (list) => list.filter(due)
-    .reduce((n, a) => n + active.filter((s) => cell(a.id, s.student_id).wanted === null).length, 0);
+    .reduce((n, a) => n + active.filter((s) => blank(a, s)).length, 0);
   const inTerm = () => assessments.filter((a) => a.term_id === term?.id);
 
   let term; // undefined = o ano
@@ -89,7 +92,7 @@ export async function open(main, me) {
     term = t;
     const list = inTerm();
     selected = list.find((a) => a.id === assessmentId) ?? list.find((a) => missing([a])) ?? list.findLast(due) ?? list[0];
-    who = active.find((s) => selected && cell(selected.id, s.student_id).wanted === null) ?? active[0];
+    who = active.find((s) => selected && blank(selected, s)) ?? active[0];
   }
 
   const asked = assessments.find((a) => a.id === query.get("avaliacao"));
@@ -206,7 +209,7 @@ export async function open(main, me) {
       const value = read(c.text, a.max_score);
       field.setAttribute("aria-invalid", String(value === undefined));
       field.className = value === undefined || c.failed ? "wrong"
-        : value === null ? (due(a) ? "missing" : "") : tone((value * 1000) / a.max_score);
+        : value === null ? (due(a) && expected(a, s) ? "missing" : "") : tone((value * 1000) / a.max_score);
     };
     field.addEventListener("input", () => {
       c.text = field.value;

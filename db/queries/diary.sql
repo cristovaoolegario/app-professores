@@ -112,7 +112,7 @@ delete from assessments where workspace_id = cur_ws() and id = @id;
 
 -- name: PendingAssessments :many
 -- Avaliações já feitas com notas por lançar, nas matérias de quem pergunta.
--- joined_on não conta: quem cola a lista a meio do ano fica com a data desse dia.
+-- joined_on não conta, a não ser numa mudança de turma: quem cola a lista a meio do ano fica com a data desse dia.
 select a.id, a.title, a.held_on, c.id as course_id, c.subject,
        k.id as class_id, k.name as class_name, count(*)::int as missing
   from assessments a
@@ -121,6 +121,7 @@ select a.id, a.title, a.held_on, c.id as course_id, c.subject,
   join enrollments e on e.workspace_id = a.workspace_id and e.class_id = a.class_id and e.left_on is null
  where a.workspace_id = cur_ws() and c.teacher_id = cur_user() and k.archived_at is null
    and a.kind = 'regular'
+   and (e.transferred_from is null or a.held_on >= e.joined_on) -- as anteriores fizeram-nas na outra turma
    and a.held_on <= coalesce(sqlc.narg('date')::date, (now() at time zone 'America/Sao_Paulo')::date)
    and not exists (select 1 from scores s where s.workspace_id = a.workspace_id
                       and s.assessment_id = a.id and s.student_id = e.student_id)
