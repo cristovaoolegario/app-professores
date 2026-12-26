@@ -6,6 +6,7 @@ export function h(tag, props, ...children) {
     if (name.startsWith("on")) el.addEventListener(name.slice(2), value);
     else if (name === "background") el.style.background = value; // a CSP recusa style="…"
     else if (name === "tint") el.style.setProperty("--tint", value);
+    else if (name === "css") for (const [property, v] of Object.entries(value)) el.style.setProperty(property, v);
     else el.setAttribute(name, value === true ? "" : value);
   }
   return fill(el, ...children);
@@ -13,7 +14,7 @@ export function h(tag, props, ...children) {
 
 // fill troca o conteúdo de um elemento. Ignora o que não é para mostrar, como `teste && h(…)`.
 export function fill(el, ...children) {
-  el.replaceChildren(...children.flat().filter((c) => c !== undefined && c !== null && c !== false));
+  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== undefined && c !== null && c !== false));
   return el;
 }
 

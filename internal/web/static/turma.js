@@ -134,16 +134,17 @@ export async function editCourse({ workspace, course, group, onSaved }) {
 const days = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 export const dayName = (weekday) => days[weekday - 1];
 
-// editSlot cria um horário da matéria, ou corrige slot.
-export function editSlot({ space, course, slot, onSaved }) {
+// editSlot cria um horário da matéria, ou corrige slot. Com choices, pergunta primeiro a matéria.
+export function editSlot({ space, course, slot, choices, onSaved }) {
+  const which = choices && select(choices.map((c, i) => [String(i), c.label]));
   const weekday = select(days.map((d, i) => [String(i + 1), d]), String(slot?.weekday ?? 1));
   const from = input({ type: "time", required: true }, slot?.starts_at.slice(0, 5));
   const to = input({ type: "time", required: true }, slot?.ends_at.slice(0, 5));
   const since = input({ type: "date", required: true }, slot?.valid_from ?? isoDate(new Date()));
   const until = input({ type: "date" }, slot?.valid_until);
   formDialog(slot ? "Editar horário" : "Adicionar horário", {
-    body: [field("Dia", weekday), h("div", { class: "two" }, field("Começa", from), field("Acaba", to)),
-      h("div", { class: "two" }, field("Vale desde", since), slot && field("Último dia", until)),
+    body: [which && field("Turma", which), field("Dia", weekday), h("div", { class: "two" }, field("Começa", from), field("Acaba", to)),
+      h("div", { class: "two" }, field("Vale desde", since, !slot && "As aulas aparecem a partir deste dia."), slot && field("Último dia", until)),
       slot && h("p", { class: "muted" }, "Se o horário mudou a meio do ano, preencha o último dia e adicione o novo: as aulas já dadas ficam como estavam.")],
     action: slot ? "Salvar" : "Adicionar",
     messages: { 409: "Esta matéria já tem uma aula nessa hora.", 422: "Confira as horas e as datas: o fim vem depois do começo." },
@@ -152,12 +153,15 @@ export function editSlot({ space, course, slot, onSaved }) {
         weekday: Number(weekday.value), starts_at: from.value, ends_at: to.value, valid_from: since.value, valid_until: until.value || null,
       };
       if (slot) await api("PUT", `${space}/timetable/${slot.id}`, data);
-      else await api("POST", `${space}/courses/${course.id}/timetable`, data);
-      onSaved();
+      else {
+        const target = which ? choices[which.value] : { space, course };
+        await api("POST", `${target.space}/courses/${target.course.id}/timetable`, data);
+      }
+      await onSaved();
     },
     extra: (run) => [slot && h("button", { class: "button danger", type: "button", onclick: () => run(async () => {
       await api("DELETE", `${space}/timetable/${slot.id}`);
-      onSaved();
+      await onSaved();
     }) }, "Apagar horário")],
   });
 }

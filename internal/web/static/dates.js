@@ -35,3 +35,20 @@ export function greeting(d) {
   if (d.getHours() < 12) return "Bom dia";
   return d.getHours() < 18 ? "Boa tarde" : "Boa noite";
 }
+
+// whenText diz quanto falta para uma hora de hoje.
+export function whenText(time, now) {
+  const left = minutes(time) - nowMinutes(now);
+  if (left <= 0) return "Agora";
+  if (left < 60) return `Em ${left} ${left === 1 ? "minuto" : "minutos"}`;
+  const rest = left % 60;
+  return `Em ${Math.floor(left / 60)} h${rest ? ` ${rest} min` : ""}`;
+}
+
+export const shortWeekday = (iso) => capital(weekday(iso)).slice(0, 3);
+
+// "8 a 12 de junho", ou "28 de junho a 2 de julho"
+export function weekRange(from, to) {
+  const text = (iso) => longDay(iso).replace(/^[^,]+, /, "");
+  return from.slice(0, 7) === to.slice(0, 7) ? `${Number(from.slice(8))} a ${text(to)}` : `${text(from)} a ${text(to)}`;
+}
