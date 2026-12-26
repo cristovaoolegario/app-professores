@@ -41,13 +41,13 @@ values (cur_ws(), @school_year, @number, @starts_on, @ends_on)
 returning id, school_year, number, starts_on, ends_on;
 
 -- name: ListClasses :many
-select id, school_year, name, school_name from classes
- where workspace_id = cur_ws() and archived_at is null order by school_year desc, name;
+select id, school_year, name, school_name, archived_at from classes
+ where workspace_id = cur_ws() and (archived_at is not null) = @archived::boolean order by school_year desc, name;
 
 -- name: CreateClass :one
 insert into classes (workspace_id, school_year, name, school_name)
 values (cur_ws(), @school_year, @name, @school_name)
-returning id, school_year, name, school_name;
+returning id, school_year, name, school_name, archived_at;
 
 -- name: ListStudents :many
 select s.id, s.name, e.roll_number, e.joined_on, e.left_on
@@ -67,10 +67,84 @@ insert into enrollments (workspace_id, class_id, student_id, roll_number)
 values (cur_ws(), @class_id, @student_id, @roll_number);
 
 -- name: ListCourses :many
-select id, class_id, teacher_id, subject, color, planned_periods from courses
- where workspace_id = cur_ws() order by subject;
+select c.id, c.class_id, c.teacher_id, c.subject, c.color, c.planned_periods
+  from courses c join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where c.workspace_id = cur_ws() and (k.archived_at is not null) = @archived::boolean
+ order by c.subject;
 
 -- name: CreateCourse :one
 insert into courses (workspace_id, class_id, teacher_id, subject, planned_periods)
 values (cur_ws(), @class_id, @teacher_id, @subject, @planned_periods)
 returning id, class_id, teacher_id, subject, color, planned_periods;
+
+-- name: ListInvites :many
+select id, email, role, expires_at from invites
+ where workspace_id = cur_ws() and accepted_at is null order by created_at;
+
+-- name: DeleteInvite :execrows
+delete from invites where workspace_id = cur_ws() and id = @id and accepted_at is null;
+
+-- name: IsMember :one
+select exists (select 1 from memberships
+  where workspace_id = cur_ws() and user_id = @user_id and ended_at is null)::boolean;
+
+-- name: CoursesTaughtBy :many
+select c.id, c.class_id, c.subject
+  from courses c join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where c.workspace_id = cur_ws() and c.teacher_id = @teacher_id and k.archived_at is null
+ order by c.subject;
+
+-- name: EndMembership :one
+select e::uuid as user_id from end_membership(@user_id::uuid) e;
+
+-- name: UpdateTerm :one
+update terms set starts_on = coalesce(sqlc.narg('starts_on'), starts_on),
+                 ends_on   = coalesce(sqlc.narg('ends_on'), ends_on)
+ where workspace_id = cur_ws() and id = @id
+returning id, school_year, number, starts_on, ends_on;
+
+-- name: DeleteTerm :execrows
+delete from terms where workspace_id = cur_ws() and id = @id;
+
+-- name: ClassHasAssessments :one
+select exists (select 1 from assessments
+  where workspace_id = cur_ws() and class_id = @class_id)::boolean;
+
+-- name: UpdateClass :one
+update classes set
+  school_year = coalesce(sqlc.narg('school_year'), school_year),
+  name        = coalesce(sqlc.narg('name'), name),
+  school_name = case when @set_school_name::boolean then sqlc.narg('school_name')::text else school_name end,
+  archived_at = case when sqlc.narg('archived')::boolean is null then archived_at
+                     when sqlc.narg('archived')::boolean then coalesce(archived_at, now()) end
+ where workspace_id = cur_ws() and id = @id
+returning id, school_year, name, school_name, archived_at;
+
+-- name: DeleteClass :execrows
+delete from classes where workspace_id = cur_ws() and id = @id;
+
+-- name: UpdateCourse :one
+update courses set
+  teacher_id      = coalesce(sqlc.narg('teacher_id'), teacher_id),
+  subject         = coalesce(sqlc.narg('subject'), subject),
+  color           = coalesce(sqlc.narg('color'), color),
+  planned_periods = coalesce(sqlc.narg('planned_periods'), planned_periods)
+ where workspace_id = cur_ws() and id = @id
+returning id, class_id, teacher_id, subject, color, planned_periods;
+
+-- name: DeleteCourse :execrows
+delete from courses where workspace_id = cur_ws() and id = @id;
+
+-- name: RenameStudent :one
+update students set name = @name where workspace_id = cur_ws() and id = @id returning id, name;
+
+-- name: DeleteStudent :execrows
+delete from students where workspace_id = cur_ws() and id = @id;
+
+-- name: UpdateEnrollment :one
+update enrollments set
+  roll_number = coalesce(sqlc.narg('roll_number'), roll_number),
+  joined_on   = coalesce(sqlc.narg('joined_on'), joined_on),
+  left_on     = case when @set_left_on::boolean then sqlc.narg('left_on')::date else left_on end
+ where workspace_id = cur_ws() and class_id = @class_id and student_id = @student_id
+returning student_id, roll_number, joined_on, left_on;

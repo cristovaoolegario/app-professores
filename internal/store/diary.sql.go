@@ -245,6 +245,30 @@ func (q *Queries) CreateLesson(ctx context.Context, arg CreateLessonParams) (Cre
 	return i, err
 }
 
+const deleteAssessment = `-- name: DeleteAssessment :execrows
+delete from assessments where workspace_id = cur_ws() and id = $1
+`
+
+func (q *Queries) DeleteAssessment(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAssessment, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteLesson = `-- name: DeleteLesson :execrows
+delete from lessons where workspace_id = cur_ws() and id = $1
+`
+
+func (q *Queries) DeleteLesson(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteLesson, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteScore = `-- name: DeleteScore :execrows
 delete from scores
  where workspace_id = cur_ws() and assessment_id = $1 and student_id = $2
@@ -264,18 +288,19 @@ func (q *Queries) DeleteScore(ctx context.Context, arg DeleteScoreParams) (int64
 }
 
 const getAssessment = `-- name: GetAssessment :one
-select id, class_id from assessments where workspace_id = cur_ws() and id = $1
+select id, class_id, course_id from assessments where workspace_id = cur_ws() and id = $1
 `
 
 type GetAssessmentRow struct {
-	ID      pgtype.UUID `json:"id"`
-	ClassID pgtype.UUID `json:"class_id"`
+	ID       pgtype.UUID `json:"id"`
+	ClassID  pgtype.UUID `json:"class_id"`
+	CourseID pgtype.UUID `json:"course_id"`
 }
 
 func (q *Queries) GetAssessment(ctx context.Context, id pgtype.UUID) (GetAssessmentRow, error) {
 	row := q.db.QueryRow(ctx, getAssessment, id)
 	var i GetAssessmentRow
-	err := row.Scan(&i.ID, &i.ClassID)
+	err := row.Scan(&i.ID, &i.ClassID, &i.CourseID)
 	return i, err
 }
 
@@ -478,5 +503,123 @@ func (q *Queries) SetScore(ctx context.Context, arg SetScoreParams) (SetScoreRow
 	)
 	var i SetScoreRow
 	err := row.Scan(&i.StudentID, &i.Value, &i.Version)
+	return i, err
+}
+
+const updateAssessment = `-- name: UpdateAssessment :one
+update assessments set
+  term_id   = coalesce($1, term_id),
+  kind      = coalesce($2, kind),
+  title     = coalesce($3, title),
+  held_on   = case when $4::boolean then $5::date else held_on end,
+  weight    = coalesce($6, weight),
+  max_score = coalesce($7, max_score)
+ where workspace_id = cur_ws() and id = $8
+returning id, term_id, kind, title, held_on, weight, max_score
+`
+
+type UpdateAssessmentParams struct {
+	TermID    pgtype.UUID     `json:"term_id"`
+	Kind      *AssessmentKind `json:"kind"`
+	Title     *string         `json:"title"`
+	SetHeldOn bool            `json:"set_held_on"`
+	HeldOn    pgtype.Date     `json:"held_on"`
+	Weight    *int32          `json:"weight"`
+	MaxScore  *int32          `json:"max_score"`
+	ID        pgtype.UUID     `json:"id"`
+}
+
+type UpdateAssessmentRow struct {
+	ID       pgtype.UUID    `json:"id"`
+	TermID   pgtype.UUID    `json:"term_id"`
+	Kind     AssessmentKind `json:"kind"`
+	Title    string         `json:"title"`
+	HeldOn   pgtype.Date    `json:"held_on"`
+	Weight   int32          `json:"weight"`
+	MaxScore int32          `json:"max_score"`
+}
+
+func (q *Queries) UpdateAssessment(ctx context.Context, arg UpdateAssessmentParams) (UpdateAssessmentRow, error) {
+	row := q.db.QueryRow(ctx, updateAssessment,
+		arg.TermID,
+		arg.Kind,
+		arg.Title,
+		arg.SetHeldOn,
+		arg.HeldOn,
+		arg.Weight,
+		arg.MaxScore,
+		arg.ID,
+	)
+	var i UpdateAssessmentRow
+	err := row.Scan(
+		&i.ID,
+		&i.TermID,
+		&i.Kind,
+		&i.Title,
+		&i.HeldOn,
+		&i.Weight,
+		&i.MaxScore,
+	)
+	return i, err
+}
+
+const updateLesson = `-- name: UpdateLesson :one
+update lessons set
+  held_on        = coalesce($1, held_on),
+  starts_at      = coalesce($2::text::time, starts_at),
+  periods        = coalesce($3, periods),
+  topic          = case when $4::boolean then $5::text else topic end,
+  content_taught = case when $6::boolean then $7::text else content_taught end
+ where workspace_id = cur_ws() and id = $8
+returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
+          attendance_taken_at, version
+`
+
+type UpdateLessonParams struct {
+	HeldOn           pgtype.Date `json:"held_on"`
+	StartsAt         *string     `json:"starts_at"`
+	Periods          *int32      `json:"periods"`
+	SetTopic         bool        `json:"set_topic"`
+	Topic            *string     `json:"topic"`
+	SetContentTaught bool        `json:"set_content_taught"`
+	ContentTaught    *string     `json:"content_taught"`
+	ID               pgtype.UUID `json:"id"`
+}
+
+type UpdateLessonRow struct {
+	ID                pgtype.UUID        `json:"id"`
+	CourseID          pgtype.UUID        `json:"course_id"`
+	HeldOn            pgtype.Date        `json:"held_on"`
+	StartsAt          string             `json:"starts_at"`
+	Periods           int32              `json:"periods"`
+	Topic             *string            `json:"topic"`
+	ContentTaught     *string            `json:"content_taught"`
+	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+	Version           int32              `json:"version"`
+}
+
+func (q *Queries) UpdateLesson(ctx context.Context, arg UpdateLessonParams) (UpdateLessonRow, error) {
+	row := q.db.QueryRow(ctx, updateLesson,
+		arg.HeldOn,
+		arg.StartsAt,
+		arg.Periods,
+		arg.SetTopic,
+		arg.Topic,
+		arg.SetContentTaught,
+		arg.ContentTaught,
+		arg.ID,
+	)
+	var i UpdateLessonRow
+	err := row.Scan(
+		&i.ID,
+		&i.CourseID,
+		&i.HeldOn,
+		&i.StartsAt,
+		&i.Periods,
+		&i.Topic,
+		&i.ContentTaught,
+		&i.AttendanceTakenAt,
+		&i.Version,
+	)
 	return i, err
 }

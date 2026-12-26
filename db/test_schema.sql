@@ -66,6 +66,8 @@ select refuses($$ select start_session('00000000-0000-0000-0000-0000000000a1', '
 select refuses($$ insert into memberships values ('10000000-0000-0000-0000-000000000001',
   '00000000-0000-0000-0000-0000000000a1', 'admin') $$, '42501');
 
+select refuses($$ update memberships set ended_at = null $$, '42501');
+
 -- Sem sessão definida não se vê nada.
 select rows_are($$ select 1 from students $$, 0);
 select rows_are($$ select 1 from classes $$, 0);

@@ -52,18 +52,6 @@ func putSlot(r *request) (any, error) {
 	})
 }
 
-func deleteSlot(r *request) (any, error) {
-	id, err := r.id("id")
-	if err != nil {
-		return nil, err
-	}
-	n, err := r.q.DeleteSlot(r.Context(), id)
-	if err == nil && n == 0 {
-		err = errNotFound
-	}
-	return nil, err
-}
-
 // weekItem é uma aula da semana. Sem lesson_id ainda não foi registada; sem
 // slot_id (e sem ends_at) foi dada fora do horário.
 type weekItem struct {
