@@ -83,22 +83,47 @@ func (r *request) adminRemove(q deleteQuery) (any, error) {
 	return r.remove(q)
 }
 
-func deleteClass(r *request) (any, error)   { return r.adminRemove(r.q.DeleteClass) }
-func deleteCourse(r *request) (any, error)  { return r.adminRemove(r.q.DeleteCourse) }
-func deleteStudent(r *request) (any, error) { return r.adminRemove(r.q.DeleteStudent) }
-func deleteInvite(r *request) (any, error)  { return r.adminRemove(r.q.DeleteInvite) }
-func deleteSlot(r *request) (any, error)    { return r.remove(r.q.DeleteSlot) }
+func deleteClass(r *request) (any, error)  { return r.adminRemove(r.q.DeleteClass) }
+func deleteCourse(r *request) (any, error) { return r.adminRemove(r.q.DeleteCourse) }
+func deleteInvite(r *request) (any, error) { return r.adminRemove(r.q.DeleteInvite) }
+func deleteSlot(r *request) (any, error)   { return r.remove(r.q.DeleteSlot) }
+
+// deleteStudent apaga o aluno e o diário dele. Com ?unused=true, só se ainda não
+// tiver notas nem faltas, em nenhuma matéria: serve para corrigir a lista.
+func deleteStudent(r *request) (any, error) {
+	if err := r.admin(); err != nil {
+		return nil, err
+	}
+	id, err := r.id("id")
+	if err != nil {
+		return nil, err
+	}
+	if r.URL.Query().Get("unused") == "true" {
+		used, err := r.q.StudentHasDiary(r.Context(), id)
+		if err != nil {
+			return nil, err
+		}
+		if used {
+			return nil, apiError{http.StatusConflict, "o aluno já tem notas ou faltas"}
+		}
+	}
+	return r.remove(r.q.DeleteStudent)
+}
 
 func deleteTerm(r *request) (any, error) {
 	if err := r.manager(); err != nil {
 		return nil, err
 	}
 	body, err := r.remove(r.q.DeleteTerm)
+	return body, termInUse(err)
+}
+
+func termInUse(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23503" {
-		err = apiError{http.StatusConflict, "há avaliações neste período"}
+		return apiError{http.StatusConflict, "há avaliações neste período"}
 	}
-	return body, err
+	return err
 }
 
 func patchTerm(r *request) (any, error) {

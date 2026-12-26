@@ -67,7 +67,9 @@ insert into enrollments (workspace_id, class_id, student_id, roll_number)
 values (cur_ws(), @class_id, @student_id, @roll_number);
 
 -- name: ListCourses :many
-select c.id, c.class_id, c.teacher_id, c.subject, c.color, c.planned_periods
+select c.id, c.class_id, c.teacher_id, c.subject, c.color, c.planned_periods,
+       (select count(*) from enrollments e where e.workspace_id = c.workspace_id
+           and e.class_id = c.class_id and e.left_on is null)::int as students
   from courses c join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
  where c.workspace_id = cur_ws() and (k.archived_at is not null) = @archived::boolean
  order by c.subject;
@@ -102,6 +104,16 @@ update terms set starts_on = coalesce(sqlc.narg('starts_on'), starts_on),
                  ends_on   = coalesce(sqlc.narg('ends_on'), ends_on)
  where workspace_id = cur_ws() and id = @id
 returning id, school_year, number, starts_on, ends_on;
+
+-- name: PutTerm :one
+insert into terms (workspace_id, school_year, number, starts_on, ends_on)
+values (cur_ws(), @school_year, @number, @starts_on, @ends_on)
+on conflict (workspace_id, school_year, number)
+do update set starts_on = excluded.starts_on, ends_on = excluded.ends_on
+returning id, school_year, number, starts_on, ends_on;
+
+-- name: DeleteTermsAfter :exec
+delete from terms where workspace_id = cur_ws() and school_year = @school_year and number > @number;
 
 -- name: DeleteTerm :execrows
 delete from terms where workspace_id = cur_ws() and id = @id;
@@ -140,6 +152,10 @@ update students set name = @name where workspace_id = cur_ws() and id = @id retu
 
 -- name: DeleteStudent :execrows
 delete from students where workspace_id = cur_ws() and id = @id;
+
+-- name: StudentHasDiary :one
+select (exists (select 1 from scores s where s.workspace_id = cur_ws() and s.student_id = @student_id)
+     or exists (select 1 from attendance t where t.workspace_id = cur_ws() and t.student_id = @student_id))::boolean;
 
 -- name: UpdateEnrollment :one
 update enrollments set

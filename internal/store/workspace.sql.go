@@ -271,6 +271,20 @@ func (q *Queries) DeleteTerm(ctx context.Context, id pgtype.UUID) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const deleteTermsAfter = `-- name: DeleteTermsAfter :exec
+delete from terms where workspace_id = cur_ws() and school_year = $1 and number > $2
+`
+
+type DeleteTermsAfterParams struct {
+	SchoolYear int32 `json:"school_year"`
+	Number     int32 `json:"number"`
+}
+
+func (q *Queries) DeleteTermsAfter(ctx context.Context, arg DeleteTermsAfterParams) error {
+	_, err := q.db.Exec(ctx, deleteTermsAfter, arg.SchoolYear, arg.Number)
+	return err
+}
+
 const endMembership = `-- name: EndMembership :one
 select e::uuid as user_id from end_membership($1::uuid) e
 `
@@ -395,7 +409,9 @@ func (q *Queries) ListClasses(ctx context.Context, archived bool) ([]ListClasses
 }
 
 const listCourses = `-- name: ListCourses :many
-select c.id, c.class_id, c.teacher_id, c.subject, c.color, c.planned_periods
+select c.id, c.class_id, c.teacher_id, c.subject, c.color, c.planned_periods,
+       (select count(*) from enrollments e where e.workspace_id = c.workspace_id
+           and e.class_id = c.class_id and e.left_on is null)::int as students
   from courses c join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
  where c.workspace_id = cur_ws() and (k.archived_at is not null) = $1::boolean
  order by c.subject
@@ -408,6 +424,7 @@ type ListCoursesRow struct {
 	Subject        string      `json:"subject"`
 	Color          string      `json:"color"`
 	PlannedPeriods int32       `json:"planned_periods"`
+	Students       int32       `json:"students"`
 }
 
 func (q *Queries) ListCourses(ctx context.Context, archived bool) ([]ListCoursesRow, error) {
@@ -426,6 +443,7 @@ func (q *Queries) ListCourses(ctx context.Context, archived bool) ([]ListCourses
 			&i.Subject,
 			&i.Color,
 			&i.PlannedPeriods,
+			&i.Students,
 		); err != nil {
 			return nil, err
 		}
@@ -605,6 +623,47 @@ func (q *Queries) MyRole(ctx context.Context) (MemberRole, error) {
 	return role, err
 }
 
+const putTerm = `-- name: PutTerm :one
+insert into terms (workspace_id, school_year, number, starts_on, ends_on)
+values (cur_ws(), $1, $2, $3, $4)
+on conflict (workspace_id, school_year, number)
+do update set starts_on = excluded.starts_on, ends_on = excluded.ends_on
+returning id, school_year, number, starts_on, ends_on
+`
+
+type PutTermParams struct {
+	SchoolYear int32       `json:"school_year"`
+	Number     int32       `json:"number"`
+	StartsOn   pgtype.Date `json:"starts_on"`
+	EndsOn     pgtype.Date `json:"ends_on"`
+}
+
+type PutTermRow struct {
+	ID         pgtype.UUID `json:"id"`
+	SchoolYear int32       `json:"school_year"`
+	Number     int32       `json:"number"`
+	StartsOn   pgtype.Date `json:"starts_on"`
+	EndsOn     pgtype.Date `json:"ends_on"`
+}
+
+func (q *Queries) PutTerm(ctx context.Context, arg PutTermParams) (PutTermRow, error) {
+	row := q.db.QueryRow(ctx, putTerm,
+		arg.SchoolYear,
+		arg.Number,
+		arg.StartsOn,
+		arg.EndsOn,
+	)
+	var i PutTermRow
+	err := row.Scan(
+		&i.ID,
+		&i.SchoolYear,
+		&i.Number,
+		&i.StartsOn,
+		&i.EndsOn,
+	)
+	return i, err
+}
+
 const renameStudent = `-- name: RenameStudent :one
 update students set name = $1 where workspace_id = cur_ws() and id = $2 returning id, name
 `
@@ -624,6 +683,18 @@ func (q *Queries) RenameStudent(ctx context.Context, arg RenameStudentParams) (R
 	var i RenameStudentRow
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
+}
+
+const studentHasDiary = `-- name: StudentHasDiary :one
+select (exists (select 1 from scores s where s.workspace_id = cur_ws() and s.student_id = $1)
+     or exists (select 1 from attendance t where t.workspace_id = cur_ws() and t.student_id = $1))::boolean
+`
+
+func (q *Queries) StudentHasDiary(ctx context.Context, studentID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, studentHasDiary, studentID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const updateClass = `-- name: UpdateClass :one

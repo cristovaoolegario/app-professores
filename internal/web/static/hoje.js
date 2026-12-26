@@ -116,7 +116,8 @@ function day(data, current, now) {
         tile(l.class_name, data.colors.get(l.class_id)),
         h("span", { class: "what" }, h("strong", {}, l.topic ?? l.subject), h("br"), h("small", {}, l.school)),
         status(l)))))
-      : h("p", { class: "muted" }, "As aulas aparecem aqui quando estiverem no horário."));
+      : h("p", { class: "muted" }, "As aulas aparecem aqui quando estiverem no horário."),
+    !data.colors.size && h("p", {}, h("a", { class: "button primary", href: "/turmas" }, "Criar a primeira turma")));
 }
 
 function stopped(data) {

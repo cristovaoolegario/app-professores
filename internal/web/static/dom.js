@@ -5,6 +5,7 @@ export function h(tag, props, ...children) {
     if (value === undefined || value === null || value === false) continue;
     if (name.startsWith("on")) el.addEventListener(name.slice(2), value);
     else if (name === "background") el.style.background = value; // a CSP recusa style="…"
+    else if (name === "tint") el.style.setProperty("--tint", value);
     else el.setAttribute(name, value === true ? "" : value);
   }
   return fill(el, ...children);

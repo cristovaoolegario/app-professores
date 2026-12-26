@@ -47,7 +47,8 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /{$}", http.RedirectHandler("/hoje", http.StatusSeeOther).ServeHTTP)
 	mux.HandleFunc("GET /entrar", s.loginPage)
 	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes",
-		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas"} {
+		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas",
+		"/espacos/{ws}/materias/{id}/alunos"} {
 		mux.HandleFunc("GET "+path, s.screen)
 	}
 	mux.HandleFunc("POST /auth/link", newLimiter(30, 15*time.Minute).wrap(s.requestLink))
@@ -96,6 +97,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET "+ws+"/invites", s.workspace(listInvites))
 	mux.HandleFunc("DELETE "+ws+"/invites/{id}", s.workspace(deleteInvite))
 	mux.HandleFunc("DELETE "+ws+"/members/{user}", s.workspace(endMembership))
+	mux.HandleFunc("PUT "+ws+"/terms/{year}", s.workspace(putTerms))
 	mux.HandleFunc("PATCH "+ws+"/terms/{id}", s.workspace(patchTerm))
 	mux.HandleFunc("DELETE "+ws+"/terms/{id}", s.workspace(deleteTerm))
 	mux.HandleFunc("PATCH "+ws+"/classes/{id}", s.workspace(patchClass))
