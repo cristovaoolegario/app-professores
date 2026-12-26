@@ -77,10 +77,7 @@ func courseSummary(r *request) (any, error) {
 	for _, a := range absenceRows {
 		absences[a.StudentID] = a
 	}
-	policy := rules.AbsencePolicy{
-		LimitPercent: int(ws.AbsenceLimitPercent), WarnPercent: int(ws.AbsenceWarnPercent),
-		JustifiedCounts: ws.JustifiedCounts,
-	}
+	policy := absencePolicy(ws)
 
 	out := make([]studentSummary, 0, len(students))
 	for _, st := range students {

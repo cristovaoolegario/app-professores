@@ -130,7 +130,8 @@ func setup(m *testing.M) (code int, err error) {
 	if err := waitReady(); err != nil {
 		return 1, err
 	}
-	return m.Run(), nil
+	code = m.Run()
+	return code, stopBrowser()
 }
 
 func apiCommand(args ...string) (string, error) {

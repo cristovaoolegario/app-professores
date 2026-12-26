@@ -18,6 +18,7 @@ import (
 
 	"app-professores/internal/mail"
 	"app-professores/internal/store"
+	"app-professores/internal/web"
 )
 
 const maxBody = 1 << 20
@@ -42,7 +43,13 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /static/{file}", web.Static())
+	mux.HandleFunc("GET /{$}", http.RedirectHandler("/hoje", http.StatusSeeOther).ServeHTTP)
 	mux.HandleFunc("GET /entrar", s.loginPage)
+	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes",
+		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas"} {
+		mux.HandleFunc("GET "+path, s.screen)
+	}
 	mux.HandleFunc("POST /auth/link", newLimiter(30, 15*time.Minute).wrap(s.requestLink))
 	mux.HandleFunc("POST /auth/session", newLimiter(30, 15*time.Minute).wrap(s.login))
 	mux.HandleFunc("POST /auth/logout", s.logout)
@@ -69,6 +76,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET "+ws+"/courses", s.workspace(listCourses))
 	mux.HandleFunc("POST "+ws+"/courses", s.workspace(createCourse))
 	mux.HandleFunc("GET "+ws+"/week", s.workspace(getWeek))
+	mux.HandleFunc("GET "+ws+"/pending", s.workspace(getPending))
 	mux.HandleFunc("GET "+ws+"/timetable", s.workspace(listSlots))
 	mux.HandleFunc("POST "+ws+"/courses/{id}/timetable", s.workspace(createSlot))
 	mux.HandleFunc("PUT "+ws+"/timetable/{id}", s.workspace(putSlot))

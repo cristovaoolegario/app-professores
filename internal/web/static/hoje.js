@@ -1,0 +1,197 @@
+import { api } from "./api.js";
+import { addDays, greeting, hour, isoDate, longDay, minutes, nowMinutes, shortDay, weekday } from "./dates.js";
+import { classColors, h, initials, tile } from "./dom.js";
+import { inviteNotices } from "./invites.js";
+
+const defaultLength = 50; // minutos de uma aula fora do horário, que não tem fim marcado
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const list = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+
+const start = (l) => minutes(l.starts_at);
+const end = (l) => (l.ends_at ? minutes(l.ends_at) : start(l) + defaultLength);
+
+async function load(me, now) {
+  const today = isoDate(now);
+  const lastWeek = isoDate(addDays(now, -7));
+  const spaces = await Promise.all(me.workspaces.map(async (ws) => {
+    const path = `/workspaces/${ws.id}`;
+    const [week, before, pending, courses] = await Promise.all([
+      api("GET", `${path}/week?date=${today}`),
+      api("GET", `${path}/week?date=${lastWeek}`),
+      api("GET", `${path}/pending?date=${today}`),
+      api("GET", `${path}/courses`),
+    ]);
+    const mine = (x) => x.teacher_id === me.id; // a coordenação também recebe as aulas dos outros
+    const screen = (course) => `/espacos/${ws.id}/materias/${course}`;
+    return {
+      lessons: [...before.items, ...week.items].filter(mine).map((l) => ({
+        ...l,
+        school: l.school_name ?? (ws.kind === "school" ? ws.name : "Aula particular"),
+        attendance: `${screen(l.course_id)}/chamada?dia=${l.day}&hora=${l.starts_at.slice(0, 5)}`,
+        scores: `${screen(l.course_id)}/notas`,
+      })),
+      assessments: pending.assessments.map((a) => ({ ...a, scores: `${screen(a.course_id)}/notas` })),
+      absences: pending.absences,
+      courses: courses.filter(mine),
+    };
+  }));
+  const all = (key) => spaces.flatMap((s) => s[key]);
+  const lessons = all("lessons").sort((a, b) => a.day.localeCompare(b.day) || start(a) - start(b));
+  return {
+    today,
+    lessons: lessons.filter((l) => l.day === today),
+    coming: lessons.find((l) => l.day > today),
+    missed: lessons.filter((l) => l.day < today && !l.attendance_taken_at),
+    assessments: all("assessments").sort((a, b) => a.held_on.localeCompare(b.held_on)),
+    absences: all("absences"),
+    colors: classColors(all("courses")),
+  };
+}
+
+const nextLesson = (data, now) => data.lessons.find((l) => end(l) > nowMinutes(now));
+
+function whenText(lesson, now) {
+  const left = start(lesson) - nowMinutes(now);
+  if (left <= 0) return "Agora";
+  if (left < 60) return `Em ${plural(left, "minuto", "minutos")}`;
+  const rest = left % 60;
+  return `Em ${Math.floor(left / 60)} h${rest ? ` ${rest} min` : ""}`;
+}
+
+const key = (l) => l && `${l.day} ${l.course_id} ${l.starts_at}`;
+
+const span = (l) => (l.ends_at ? `${hour(l.starts_at)} às ${hour(l.ends_at)}` : hour(l.starts_at));
+
+function hero(data, lesson, now) {
+  if (!lesson) {
+    const next = data.coming;
+    return h("section", { class: "hero empty" },
+      h("h2", {}, data.lessons.length ? "Acabaram as aulas de hoje" : "Nenhuma aula hoje"),
+      h("p", {}, next
+        ? `A próxima é ${weekday(next.day)}, às ${hour(next.starts_at)}: ${next.class_name}, ${next.subject}.`
+        : "Não há mais aulas no horário desta semana."));
+  }
+  const taken = lesson.attendance_taken_at;
+  return h("section", { class: "hero", "aria-label": "Próxima aula" },
+    h("p", { class: lesson.class_name.length > 5 ? "class-name long" : "class-name" }, lesson.class_name),
+    h("p", { class: "when" }, whenText(lesson, now)),
+    h("div", { class: "details" },
+      h("p", {}, `${span(lesson)}, ${lesson.school}`),
+      h("p", { class: "title" }, lesson.topic ?? lesson.subject),
+      lesson.topic && h("p", {}, lesson.subject)),
+    h("div", { class: "actions" },
+      h("a", { class: "button", href: lesson.attendance }, taken ? "Rever a chamada" : "Fazer a chamada"),
+      h("a", { class: "button quiet", href: lesson.scores }, "Ver as notas")));
+}
+
+function absences(warnings) {
+  if (!warnings.length) return null;
+  const students = new Set(warnings.map((w) => w.student_id)).size;
+  const over = warnings.some((w) => w.level === "over");
+  const classes = [...new Set(warnings.map((w) => w.class_name))];
+  return h("details", { class: "notice" },
+    h("summary", {},
+      h("h2", {}, `${plural(students, "aluno", "alunos")} perto ${over ? "ou acima " : ""}do limite de faltas`),
+      h("span", { class: "button show" }, "Ver quem são"),
+      h("span", { class: "button hide" }, "Esconder")),
+    h("ul", { "aria-label": `Faltas em ${list.format(classes)}` }, warnings.map((w) =>
+      h("li", {}, h("strong", {}, w.name), `, ${w.class_name}, ${w.subject}: `,
+        h("span", { class: w.level === "over" ? "over" : undefined },
+          `${plural(w.counted, "falta", "faltas")}, o limite é ${w.limit}`)))));
+}
+
+function day(data, current, now) {
+  const status = (l) => {
+    if (l.attendance_taken_at) return h("span", { class: "tag" }, "Chamada feita");
+    return end(l) <= nowMinutes(now) && h("span", { class: "tag missing" }, "Sem chamada");
+  };
+  return h("section", { class: "card", "aria-labelledby": "day-title" },
+    h("header", {}, h("h2", { id: "day-title" }, "O seu dia"),
+      data.lessons.length > 0 && h("span", {}, plural(data.lessons.length, "aula", "aulas"))),
+    data.lessons.length ? h("ul", {}, data.lessons.map((l) => h("li", {},
+      h("a", { class: l === current ? "row-link now" : "row-link", href: l.attendance },
+        h("span", { class: "time" }, h("strong", {}, hour(l.starts_at)),
+          l.ends_at && h("br"), l.ends_at && h("small", {}, hour(l.ends_at))),
+        tile(l.class_name, data.colors.get(l.class_id)),
+        h("span", { class: "what" }, h("strong", {}, l.topic ?? l.subject), h("br"), h("small", {}, l.school)),
+        status(l)))))
+      : h("p", { class: "muted" }, "As aulas aparecem aqui quando estiverem no horário."));
+}
+
+function stopped(data) {
+  const row = (href, item, title, detail, action) => h("li", {},
+    h("a", { class: "row-link", href }, tile(item.class_name, data.colors.get(item.class_id)),
+      h("span", { class: "what" }, h("strong", {}, title), h("br"), h("small", {}, detail)),
+      h("span", { class: "go" }, action)));
+  const yesterday = isoDate(addDays(new Date(), -1));
+  const rows = [
+    ...data.missed.map((l) => row(l.attendance, l,
+      l.day === yesterday ? "Chamada de ontem" : `Chamada de ${weekday(l.day)}, ${shortDay(l.day)}`,
+      `${l.subject}, ${hour(l.starts_at)}`, "Fazer")),
+    ...data.assessments.map((a) => row(a.scores, a, a.title,
+      `${a.missing === 1 ? "Falta 1 nota" : `Faltam ${a.missing} notas`}, ${a.subject}, ${shortDay(a.held_on)}`, "Lançar")),
+  ];
+  return h("section", { class: "card", "aria-labelledby": "stopped-title" },
+    h("header", {}, h("h2", { id: "stopped-title" }, "Está parado"), rows.length > 0 && h("span", {}, String(rows.length))),
+    rows.length ? h("ul", {}, rows) : h("p", { class: "muted" }, "Nada pendente."));
+}
+
+function head(me, data, next, now) {
+  // Quem entrou por e-mail e ainda não disse o nome tem o começo do e-mail.
+  const named = me.name !== me.email.split("@")[0];
+  const count = data.lessons.length ? `${plural(data.lessons.length, "aula", "aulas")} hoje` : "Sem aulas hoje";
+  const upcoming = next && start(next) > nowMinutes(now) ? `, a próxima é às ${hour(next.starts_at)}` : "";
+  return h("header", { class: "today-head" },
+    h("div", {},
+      h("h1", {}, greeting(now) + (named ? `, ${me.name.trim().split(/\s+/)[0]}` : "")),
+      h("p", {}, `${longDay(data.today)}. ${count}`, h("span", { class: "next" }, upcoming), ".")),
+    h("a", { class: "initials", href: "/ajustes", "aria-label": "Conta e ajustes" }, initials(me.name)));
+}
+
+// show desenha Hoje e mantém-na em dia enquanto a página estiver aberta.
+export async function show(main, me, setBadge) {
+  let data = await load(me, new Date());
+  let loadedAt = Date.now();
+  let shown;
+  let stale = false; // há dados novos por desenhar
+
+  const render = () => {
+    const now = new Date();
+    const next = nextLesson(data, now);
+    shown = next;
+    stale = false;
+    main.replaceChildren(h("div", { class: "today" },
+      head(me, data, next, now),
+      inviteNotices(me.invites),
+      hero(data, next, now),
+      absences(data.absences),
+      h("div", { class: "columns" }, day(data, next, now), stopped(data))));
+    setBadge(data.missed.length + data.assessments.length + (data.absences.length ? 1 : 0));
+  };
+  render();
+
+  const refresh = async () => {
+    if (document.hidden) return;
+    const now = new Date();
+    if (isoDate(now) !== data.today || Date.now() - loadedAt > 5 * 60_000) {
+      loadedAt = Date.now(); // também quando falha: tenta de novo daqui a 5 minutos
+      try {
+        data = await load(me, now);
+        stale = true;
+      } catch {
+        return; // fica o que já estava na tela
+      }
+    }
+    const lesson = nextLesson(data, now);
+    // Dados novos esperam se a página estiver a ser usada; a aula seguinte, não.
+    const busy = main.contains(document.activeElement) || main.querySelector("details[open]");
+    if (key(lesson) !== key(shown) || (stale && !busy)) {
+      render();
+    } else if (shown) {
+      main.querySelector(".when").textContent = whenText(shown, now);
+    }
+  };
+  setInterval(refresh, 15_000);
+  document.addEventListener("visibilitychange", refresh);
+}

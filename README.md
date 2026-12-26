@@ -1,6 +1,6 @@
 # App para professores e escolas (nome provisório)
 
-Fase 1: modelo de dados, regras de notas e frequência, e API com login. Ainda não há telas.
+Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje e Ajustes. Semana, Turmas, chamada e notas já têm endereço, mas ainda não têm tela.
 
 ## Estrutura
 
@@ -9,9 +9,10 @@ Fase 1: modelo de dados, regras de notas e frequência, e API com login. Ainda n
 - `db/test_schema.sql` — testes de isolamento e integridade (termina em rollback)
 - `internal/rules` — médias, recuperação, "quanto precisa" e aviso de faltas
 - `internal/api` — rotas HTTP, sessão e limite de tentativas
+- `internal/web` — as telas: HTML, CSS e módulos JavaScript servidos pelo próprio binário, sem Node nem passo de build; a letra Figtree vai junto, com a licença OFL
 - `internal/mail` — envio por SMTP
 - `cmd/api` — `serve`, `migrate` e `create-school`
-- `e2e` — testes contra o binário real, Postgres e Mailpit
+- `e2e` — testes contra o binário real, Postgres e Mailpit, pela API e no navegador (Playwright)
 
 ## Rodar
 
@@ -56,6 +57,8 @@ go test -count=1 -tags e2e ./e2e          # E2E; precisa de db e mailpit de pé
 docker compose down -v                    # apaga tudo
 ```
 
+Na primeira vez, os E2E descarregam o Playwright e o Chromium (cerca de 200 MB, para a cache do utilizador).
+
 No Windows sem Git Bash, `go test ./...` em vez do primeiro script. Depois de mudar `db/queries` ou `db/migrations`, correr `sqlc generate` (versão em `scripts/install-tools.sh`).
 
 ## API
@@ -77,6 +80,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
 | `…/lessons/{id}`, `…/assessments/{id}` | PATCH, DELETE |
 | `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual) |
+| `…/pending?date=AAAA-MM-DD` | GET: nas matérias de quem pergunta, avaliações com notas por lançar e alunos perto do limite de faltas |
 | `…/timetable` | GET: todos os horários |
 | `…/courses/{id}/timetable` | POST |
 | `…/timetable/{id}` | PUT, DELETE |
@@ -94,7 +98,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema e isolamento num Postgres 16 | qualquer teste |
-| e2e | login, convites, chamada, notas e isolamento pela API | qualquer teste |
+| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje e Ajustes no navegador, em celular e computador | qualquer teste |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
@@ -132,12 +136,14 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Só o admin tira membros; qualquer um pode sair, menos o último admin. O diário de quem sai fica, e a coordenação entrega a matéria a outro professor.
 - O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.
 - Uma turma arquivada sai das listas e da semana, mas continua a poder ser lida e corrigida.
+- Hoje mostra as aulas de quem entrou, em todos os espaços, pela hora do aparelho. Chamadas por fazer: as desta semana e as da anterior.
+- Os nomes dos alunos perto do limite de faltas só aparecem ao carregar em **Ver quem são**.
 - A API recusa arrancar se ligar ao banco como dono das tabelas.
 
 ## Por fazer
 
 - API: passar um aluno de uma turma para outra, mudar o papel de um membro
-- Playwright, junto com as telas
+- Telas: Semana, Turmas, chamada e notas; ícone e manifesto para instalar no celular
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
