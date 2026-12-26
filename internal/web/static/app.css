@@ -431,6 +431,7 @@ dialog .two input, .periods input { padding: 0 8px; }
 .day-list header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .day-list header span { flex: none; font-size: 15px; color: var(--grey); }
 .day-list li { margin-top: 10px; }
+.edit-lesson { width: fit-content; margin-top: 8px; min-height: 44px; }
 .lesson-card { min-height: 96px; display: flex; gap: 14px; padding: 12px 14px; border: 2px solid var(--tint, #c9d7ff); border-radius: 14px; background: var(--tint, #c9d7ff); color: var(--ink); line-height: 1.3; text-decoration: none; }
 .lesson-card .time { flex: none; width: 54px; display: flex; flex-direction: column; font-size: 15px; }
 .lesson-card .time strong { font-size: 18px; }
@@ -643,5 +644,7 @@ dialog .people { margin-bottom: 16px; }
 @media (min-width: 900px) and (max-width: 1199px) {
   .hero { grid-template-columns: auto minmax(0, 1fr); }
   .hero .actions { grid-column: 1 / -1; grid-row: 3; margin-top: 12px; }
+  .week-head { grid-column: 1 / -1; }
+  .week-actions { grid-column: 1 / -1; grid-row: 2; }
   .columns { grid-template-columns: minmax(0, 1fr); }
 }

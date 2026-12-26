@@ -1,15 +1,13 @@
 import { api } from "./api.js";
-import { addDays, greeting, hour, isoDate, longDay, minutes, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
+import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
 import { classColors, h, initials, tile } from "./dom.js";
 import { inviteNotices } from "./invites.js";
-
-const defaultLength = 50; // minutos de uma aula fora do horário, que não tem fim marcado
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const list = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 
 const start = (l) => minutes(l.starts_at);
-const end = (l) => (l.ends_at ? minutes(l.ends_at) : start(l) + defaultLength);
+const end = endMinutes;
 
 async function load(me, now) {
   const today = isoDate(now);

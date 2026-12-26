@@ -138,6 +138,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
 - O app instala-se pelo navegador (`app.webmanifest`), sem service worker: sem internet não abre. Precisa de HTTPS. Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
 - No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
+- Aula extra (reposição, troca) é uma aula sem horário: o fim calcula-se pelas horas-aula, a 50 minutos cada. Muda-se ou apaga-se na chamada dela.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
 - As datas dos bimestres que a tela propõe são só um ponto de partida; o professor ou a coordenação confere com o calendário da escola.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.

@@ -53,11 +53,12 @@ func putSlot(r *request) (any, error) {
 }
 
 // weekItem é uma aula da semana. Sem lesson_id ainda não foi registada; sem
-// slot_id (e sem ends_at) foi dada fora do horário.
+// slot_id (e sem ends_at) foi marcada fora do horário.
 type weekItem struct {
 	Day               pgtype.Date        `json:"day"`
 	StartsAt          string             `json:"starts_at"`
 	EndsAt            *string            `json:"ends_at"`
+	Periods           *int32             `json:"periods"` // só nas aulas fora do horário
 	SlotID            pgtype.UUID        `json:"slot_id"`
 	LessonID          pgtype.UUID        `json:"lesson_id"`
 	CourseID          pgtype.UUID        `json:"course_id"`
@@ -105,7 +106,7 @@ func getWeek(r *request) (any, error) {
 	}
 	for _, l := range extras {
 		items = append(items, weekItem{
-			Day: l.HeldOn, StartsAt: l.StartsAt, LessonID: l.LessonID,
+			Day: l.HeldOn, StartsAt: l.StartsAt, Periods: &l.Periods, LessonID: l.LessonID,
 			CourseID: l.CourseID, Subject: l.Subject, Color: l.Color, TeacherID: l.TeacherID,
 			ClassID: l.ClassID, ClassName: l.ClassName, SchoolName: l.SchoolName,
 			Topic: l.Topic, AttendanceTakenAt: l.AttendanceTakenAt,
