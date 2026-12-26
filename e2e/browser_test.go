@@ -5,6 +5,7 @@ package e2e
 import (
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -13,22 +14,63 @@ import (
 	pw "github.com/mxschmitt/playwright-go"
 )
 
-// O navegador é um só para todos os testes; cada um abre um contexto isolado.
 // O Playwright e o Chromium são descarregados na primeira vez.
-var browser = sync.OnceValues(func() (pw.Browser, error) {
+var driverOptions = sync.OnceValues(func() (*pw.RunOptions, error) {
 	options := &pw.RunOptions{Browsers: []string{"chromium"}, OnlyInstallShell: true, Stdout: os.Stderr}
-	if err := pw.Install(options); err != nil {
-		return nil, err
-	}
-	driver, err := pw.Run(options)
-	if err != nil {
-		return nil, err
-	}
-	stopBrowser = driver.Stop
-	return driver.Chromium.Launch()
+	return options, pw.Install(options)
 })
 
-var stopBrowser = func() error { return nil }
+type engine struct {
+	pw.Browser
+	stop func() error
+}
+
+// Cada navegador, com o seu processo do Playwright, serve um teste de cada vez.
+// Com um só para todos, o playwright-go bloqueia às vezes no Windows: a rotina
+// que lê as mensagens também escreve ao criar um contexto e, com o canal cheio,
+// os dois lados ficam à espera.
+var engines = func() chan *engine {
+	c := make(chan *engine, 4)
+	for range cap(c) {
+		c <- nil // arranca quando for preciso
+	}
+	return c
+}()
+
+var busyEngines sync.Map // teste → *engine
+
+func browserFor(t *testing.T) *engine {
+	t.Helper()
+	if e, ok := busyEngines.Load(t); ok {
+		return e.(*engine)
+	}
+	e := <-engines
+	t.Cleanup(func() {
+		busyEngines.Delete(t)
+		engines <- e
+	})
+	if e == nil {
+		options, err := driverOptions()
+		must(t, err)
+		driver, err := pw.Run(options)
+		must(t, err)
+		b, err := driver.Chromium.Launch()
+		must(t, err)
+		e = &engine{b, driver.Stop}
+	}
+	busyEngines.Store(t, e)
+	return e
+}
+
+func stopBrowsers() {
+	for range cap(engines) {
+		if e := <-engines; e != nil {
+			_ = e.stop()
+		}
+	}
+}
+
+var jsLeak = regexp.MustCompile(`false|undefined|null|NaN|\[object`)
 
 var expectUI = pw.NewPlaywrightAssertions(10_000)
 
@@ -53,11 +95,7 @@ type tab struct {
 // teste se a página tiver erros de JavaScript ou recusas da CSP.
 func newTab(t *testing.T, s screen, c *client) *tab {
 	t.Helper()
-	b, err := browser()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, err := b.NewContext(pw.BrowserNewContextOptions{
+	ctx, err := browserFor(t).NewContext(pw.BrowserNewContextOptions{
 		Viewport: &pw.Size{Width: s.width, Height: s.height},
 		HasTouch: pw.Bool(s == phone), IsMobile: pw.Bool(s == phone),
 		Locale: pw.String("pt-BR"), TimezoneId: pw.String("America/Sao_Paulo"),
@@ -84,6 +122,13 @@ func newTab(t *testing.T, s screen, c *client) *tab {
 		defer mu.Unlock()
 		problems = append(problems, text)
 	}
+	t.Cleanup(func() { // um valor de JavaScript que escapou para a tela
+		if text, err := page.Locator("body").InnerText(); err == nil {
+			if leak := jsLeak.FindString(text); leak != "" {
+				t.Errorf("a tela mostra %q:\n%s", leak, text)
+			}
+		}
+	})
 	page.OnPageError(func(err error) { report(err.Error()) })
 	page.OnConsole(func(m pw.ConsoleMessage) {
 		if m.Type() == "error" {

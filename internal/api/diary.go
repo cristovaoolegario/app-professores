@@ -179,6 +179,15 @@ func (r *request) termOfYear(term pgtype.UUID, year int32) error {
 	return invalid("term_id: não é um período do ano desta turma")
 }
 
+// listScores devolve as notas lançadas na matéria; as que faltam não aparecem.
+func listScores(r *request) (any, error) {
+	course, err := r.course()
+	if err != nil {
+		return nil, err
+	}
+	return r.q.CourseScores(r.Context(), course.ID)
+}
+
 func putScore(r *request) (any, error) {
 	assessment, student, err := r.scoreKey()
 	if err != nil {

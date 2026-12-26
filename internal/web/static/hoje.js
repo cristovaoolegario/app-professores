@@ -31,7 +31,7 @@ async function load(me, now) {
         attendance: `${screen(l.course_id)}/chamada?dia=${l.day}&hora=${l.starts_at.slice(0, 5)}`,
         scores: `${screen(l.course_id)}/notas`,
       })),
-      assessments: pending.assessments.map((a) => ({ ...a, scores: `${screen(a.course_id)}/notas` })),
+      assessments: pending.assessments.map((a) => ({ ...a, scores: `${screen(a.course_id)}/notas?avaliacao=${a.id}` })),
       absences: pending.absences,
       courses: courses.filter(mine),
     };

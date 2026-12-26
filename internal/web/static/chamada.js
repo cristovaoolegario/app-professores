@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { addDays, hour, isoDate, longDay, minutes, parse } from "./dates.js";
 import { h } from "./dom.js";
-import { courseHead } from "./materia.js";
+import { courseHead, message, schoolName } from "./materia.js";
 
 const periodLength = 50; // minutos de uma hora-aula, para adivinhar quantas vale a aula
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
@@ -15,9 +15,6 @@ const icon = (path) => {
   svg.firstChild.setAttribute("d", path);
   return svg;
 };
-
-const message = (main, title, text) => main.replaceChildren(h("div", { class: "page" },
-  h("h1", {}, title), h("p", {}, text), h("a", { class: "button", href: "/hoje" }, "Voltar a Hoje")));
 
 // neighbor procura a aula desta matéria antes (-1) ou depois (1) desta.
 async function neighbor(space, courseId, day, time, step, today) {
@@ -272,9 +269,8 @@ export async function show(main, me) {
   const span = lesson.ends_at ? `${hour(lesson.starts_at)} às ${hour(lesson.ends_at)}` : hour(lesson.starts_at);
   main.replaceChildren(h("div", { class: "attendance" },
     courseHead({
-      screen: "Chamada", course, lesson,
-      school: lesson.school_name ?? (settings.kind === "school" ? settings.name : "Aula particular"),
-      students: students.filter((s) => !s.left_on).length,
+      screen: "Chamada", name: lesson.class_name, subject: course.subject,
+      school: schoolName(lesson.school_name, settings), students: students.filter((s) => !s.left_on).length,
     }),
     h("div", { class: "lesson" },
       arrow("Aula anterior", "M15 5l-7 7 7 7", -1, "Não há aula antes desta."),
