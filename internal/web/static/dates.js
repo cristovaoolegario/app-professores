@@ -5,7 +5,7 @@ export const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad
 
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
-const parse = (iso) => {
+export const parse = (iso) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 };

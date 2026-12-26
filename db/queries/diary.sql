@@ -19,6 +19,10 @@ returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, 
 update lessons set attendance_taken_at = now()
  where workspace_id = cur_ws() and id = @id returning class_id;
 
+-- name: UnmarkAttendanceTaken :one
+update lessons set attendance_taken_at = null
+ where workspace_id = cur_ws() and id = @id returning id;
+
 -- name: ClearAttendance :exec
 delete from attendance where workspace_id = cur_ws() and lesson_id = @lesson_id;
 

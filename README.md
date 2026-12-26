@@ -1,6 +1,6 @@
 # App para professores e escolas (nome provisório)
 
-Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje e Ajustes. Semana, Turmas, chamada e notas já têm endereço, mas ainda não têm tela.
+Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, chamada e Ajustes. Semana, Turmas e notas já têm endereço, mas ainda não têm tela.
 
 ## Estrutura
 
@@ -86,7 +86,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/timetable/{id}` | PUT, DELETE |
 | `…/courses/{id}/lessons`, `…/courses/{id}/assessments` | GET, POST |
 | `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas |
-| `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira) |
+| `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira), DELETE (desfaz: volta a estar por fazer) |
 | `…/assessments/{id}/scores/{aluno}` | PUT, DELETE |
 
 ## Pipeline
@@ -98,7 +98,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema e isolamento num Postgres 16 | qualquer teste |
-| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje e Ajustes no navegador, em celular e computador | qualquer teste |
+| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, chamada e Ajustes no navegador, em celular e computador | qualquer teste |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
@@ -137,13 +137,14 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.
 - Uma turma arquivada sai das listas e da semana, mas continua a poder ser lida e corrigida.
 - Hoje mostra as aulas de quem entrou, em todos os espaços, pela hora do aparelho. Chamadas por fazer: as desta semana e as da anterior.
+- A tela da chamada só regista a aula quando se termina. As horas-aula de uma aula nova são a duração no horário a dividir por 50 minutos, arredondada (mínimo 1).
 - Os nomes dos alunos perto do limite de faltas só aparecem ao carregar em **Ver quem são**.
 - A API recusa arrancar se ligar ao banco como dono das tabelas.
 
 ## Por fazer
 
 - API: passar um aluno de uma turma para outra, mudar o papel de um membro
-- Telas: Semana, Turmas, chamada e notas; ícone e manifesto para instalar no celular
+- Telas: Semana, Turmas e notas; ícone e manifesto para instalar no celular
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
