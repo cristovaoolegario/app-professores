@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, noClass, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
 import { classColors, h, initials, tile } from "./dom.js";
 import { inviteNotices } from "./invites.js";
+import { schoolName } from "./materia.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const list = new Intl.ListFormat("pt-BR", { type: "conjunction" });
@@ -25,7 +26,7 @@ async function load(me, now) {
     return {
       lessons: [...before.items, ...week.items].filter(mine).map((l) => ({
         ...l,
-        school: l.school_name ?? (ws.kind === "school" ? ws.name : "Aula particular"),
+        school: schoolName(l.school_name, ws),
         attendance: `${screen(l.course_id)}/chamada?dia=${l.day}&hora=${l.starts_at.slice(0, 5)}`,
         scores: `${screen(l.course_id)}/notas`,
       })),

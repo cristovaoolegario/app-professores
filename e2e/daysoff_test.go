@@ -23,7 +23,7 @@ func TestScreenDaysOff(t *testing.T) {
 
 			p.at("2027-09-06 09:00")
 			p.open("/turmas")
-			p.click("button", "Marcar dias sem aula: Turmas só minhas, 2027")
+			p.click("button", "Marcar dias sem aula: Aulas particulares, 2027")
 			p.click("button", "Marcar feriados nacionais")
 			p.sees(p.Locator("dialog[open]"), "Sexta-feira Santa, sexta, 26/03")
 			p.sees(p.Locator("dialog[open]"), "Carnaval, 08/02 a 09/02 (facultativo)")
@@ -47,7 +47,7 @@ func TestScreenDaysOff(t *testing.T) {
 
 			// Um recesso, com os dois dias; depois só um; depois nenhum.
 			p.open("/turmas")
-			edit := func() { p.click("button", "Alterar dias sem aula: Turmas só minhas, 2027") }
+			edit := func() { p.click("button", "Alterar dias sem aula: Aulas particulares, 2027") }
 			edit()
 			p.click("button", "Adicionar outro dia")
 			p.fill("Motivo", "Recesso")

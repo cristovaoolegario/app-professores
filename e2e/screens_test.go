@@ -265,7 +265,7 @@ func TestScreenInvite(t *testing.T) {
 		t.Errorf("espaços depois de aceitar: %d", n)
 	}
 	p.open("/ajustes")
-	p.sees(p.Locator("main"), "Escola Modelo: professor ou professora")
+	p.sees(p.Locator("main"), "Professor ou professora. Média 6")
 }
 
 func TestScreenSettings(t *testing.T) {

@@ -16,7 +16,7 @@ export function courseHead({ screen, name, subject, school, students }) {
     h("nav", { "aria-label": "Turma" }, tab("Chamada", `${base}/chamada`), tab("Notas", `${base}/notas`), tab("Alunos", `${base}/alunos`)));
 }
 
-export const schoolName = (own, workspace) => own ?? (workspace.kind === "school" ? workspace.name : "Aula particular");
+export const schoolName = (own, workspace) => own ?? (workspace.kind === "personal" ? "Aula particular" : workspace.name);
 
 // findCourse devolve a matéria e a turma dela, mesmo arquivada, ou nada.
 export async function findCourse(space, id) {

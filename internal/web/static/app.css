@@ -146,6 +146,7 @@ textarea { display: block; padding: 10px 14px; resize: vertical; }
 .page label { margin-bottom: -6px; }
 .install, .install div { display: flex; flex-direction: column; gap: 8px; }
 .page .button { align-self: flex-start; width: auto; }
+.spaces > .button { margin-top: 14px; }
 
 .initials {
   display: flex;
