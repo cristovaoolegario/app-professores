@@ -1,6 +1,6 @@
 import { api } from "./api.js";
 import { hour, isoDate, shortDay } from "./dates.js";
-import { field, formDialog, input } from "./dialog.js";
+import { field, formDialog, input, select } from "./dialog.js";
 import { fill, h } from "./dom.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 import { manages } from "./periodos.js";
@@ -35,21 +35,51 @@ export async function show(main, me, _setBadge, reload) {
     });
   };
 
+  const move = (s, targets) => {
+    const label = (k) => (k.school_name === group.school_name ? k.name : `${k.name}, ${schoolName(k.school_name, workspace)}`);
+    const which = select([["", "Escolha a turma"], ...targets.map((k) => [k.id, label(k)])]);
+    which.required = true;
+    const date = input({ type: "date", required: true, max: today }, today);
+    formDialog(`Mudar ${s.name} de turma`, {
+      body: [field("Turma nova", which), field("A partir de", date, "Nesse dia já conta na turma nova."),
+        h("p", { class: "muted" }, `As notas e as faltas ficam guardadas em ${group.name}. Na turma nova, começa sem notas e sem faltas.`)],
+      action: "Mudar de turma",
+      send: async () => {
+        await api("POST", `${space}/classes/${group.id}/students/${s.id}/transfer`, { class_id: which.value, moved_on: date.value });
+        await reload();
+      },
+    });
+  };
+
+  // history conta por onde o aluno passou.
+  const history = (s) => {
+    if (s.left_on) return s.to_class ? `Passou para ${s.to_class} em ${shortDay(s.left_on)}` : `Saiu em ${shortDay(s.left_on)}`;
+    return s.transferred && `Veio de ${s.from_class ?? "outra turma"} em ${shortDay(s.joined_on)}`;
+  };
+
   const edit = (s) => {
     const name = input({ required: true, maxlength: "100" }, s.name);
     const number = input({ type: "number", min: "1", max: "999", required: true, inputmode: "numeric" }, s.roll_number);
     const left = input({ type: "date" }, s.left_on);
-    formDialog("Editar aluno", {
+    const el = formDialog("Editar aluno", {
       body: [field("Nome", name), field("Número da chamada", number),
-        field("Saiu da turma em", left, "Vazio se continua na turma. As notas e as faltas dele ficam guardadas.")],
+        s.to_class ? h("p", { class: "muted" }, `${history(s)}. Para voltar, mude-o de turma a partir de ${s.to_class}.`)
+          : field("Saiu da turma em", left, "Vazio se continua na turma. As notas e as faltas dele ficam guardadas.")],
       action: "Salvar",
       messages: { 409: "Já há um aluno com esse número." },
       send: async () => {
-        await api("PATCH", `${space}/classes/${group.id}/students/${s.id}`, { roll_number: Number(number.value), left_on: left.value || null });
+        await api("PATCH", `${space}/classes/${group.id}/students/${s.id}`, { roll_number: Number(number.value), left_on: s.to_class ? undefined : left.value || null });
         if (name.value.trim() !== s.name) await api("PATCH", `${space}/students/${s.id}`, { name: name.value });
         await reload();
       },
-      extra: (run) => [workspace.role === "admin" && h("button", { class: "button danger", type: "button", onclick: () => run(async () => {
+      extra: (run) => [!s.left_on && h("button", { class: "button", type: "button", onclick: async () => {
+        let targets;
+        await run(async () => {
+          targets = (await api("GET", `${space}/classes`)).filter((k) => k.id !== group.id && k.school_year === group.school_year);
+          if (!targets.length) throw new Error(`Não há outra turma de ${group.school_year}. Crie-a primeiro, em Turmas.`);
+        });
+        if (!el.open) move(s, targets);
+      } }, "Mudar de turma"), workspace.role === "admin" && h("button", { class: "button danger", type: "button", onclick: () => run(async () => {
         await api("DELETE", `${space}/students/${s.id}?unused=true`);
         await reload();
       }, { 409: "Este aluno já tem notas ou faltas. Preencha a data em que saiu." }) }, "Apagar aluno")],
@@ -58,7 +88,7 @@ export async function show(main, me, _setBadge, reload) {
 
   const row = (s) => {
     const text = [h("span", { class: "number" }, String(s.roll_number)),
-      h("span", { class: "what" }, h("strong", {}, s.name), s.left_on && h("small", {}, `Saiu em ${shortDay(s.left_on)}`))];
+      h("span", { class: "what" }, h("strong", {}, s.name), history(s) && h("small", {}, history(s)))];
     return h("li", { class: s.left_on && "left" }, canManage
       ? h("button", { type: "button", "aria-label": `Editar ${s.name}`, onclick: () => edit(s) }, text, h("span", { class: "go" }, "Editar"))
       : h("div", {}, text));

@@ -50,8 +50,15 @@ values (cur_ws(), @school_year, @name, @school_name)
 returning id, school_year, name, school_name, archived_at;
 
 -- name: ListStudents :many
-select s.id, s.name, e.roll_number, e.joined_on, e.left_on
+select s.id, s.name, e.roll_number, e.joined_on, e.left_on,
+       (e.transferred_from is not null)::boolean as transferred,
+       f.name as from_class, coalesce(n.name, '')::text as to_class -- só para quem vê essas turmas
   from enrollments e join students s on s.workspace_id = e.workspace_id and s.id = e.student_id
+  left join classes f on f.workspace_id = e.workspace_id and f.id = e.transferred_from
+  left join lateral (
+    select k.name from enrollments x join classes k on k.workspace_id = x.workspace_id and k.id = x.class_id
+     where x.workspace_id = e.workspace_id and x.student_id = e.student_id and x.transferred_from = e.class_id
+       and x.joined_on = e.left_on limit 1) n on true
  where e.workspace_id = cur_ws() and e.class_id = @class_id
  order by e.roll_number;
 
@@ -164,3 +171,19 @@ update enrollments set
   left_on     = case when @set_left_on::boolean then sqlc.narg('left_on')::date else left_on end
  where workspace_id = cur_ws() and class_id = @class_id and student_id = @student_id
 returning student_id, roll_number, joined_on, left_on;
+
+-- name: CanTransfer :one
+-- Para outra turma, aberta e do mesmo ano.
+select exists (
+  select 1 from classes f join classes t on t.workspace_id = f.workspace_id and t.school_year = f.school_year
+   where f.workspace_id = cur_ws() and f.id = @from_class and t.id = @to_class and t.id <> f.id and t.archived_at is null)::boolean;
+
+-- name: LeaveClass :execrows
+update enrollments set left_on = @moved_on::date
+ where workspace_id = cur_ws() and class_id = @class_id and student_id = @student_id and left_on is null;
+
+-- name: EnterClass :exec
+-- Quem volta a uma turma onde já esteve retoma a matrícula, com o número que tinha.
+insert into enrollments (workspace_id, class_id, student_id, roll_number, joined_on, transferred_from)
+values (cur_ws(), @class_id, @student_id, @roll_number, @moved_on::date, @from_class)
+on conflict (workspace_id, class_id, student_id) do update set left_on = null;

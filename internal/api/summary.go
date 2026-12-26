@@ -22,10 +22,12 @@ type outlook struct {
 }
 
 type studentSummary struct {
-	StudentID  pgtype.UUID   `json:"student_id"`
-	Name       string        `json:"name"`
-	RollNumber int32         `json:"roll_number"`
-	LeftOn     pgtype.Date   `json:"left_on"`
+	StudentID  pgtype.UUID `json:"student_id"`
+	Name       string      `json:"name"`
+	RollNumber int32       `json:"roll_number"`
+	LeftOn     pgtype.Date `json:"left_on"`
+	// Só para quem mudou de turma: as avaliações anteriores não estão por lançar.
+	CountsFrom pgtype.Date   `json:"counts_from"`
 	Terms      []termSummary `json:"terms"`
 	// Só com os períodos já terminados e com nota.
 	YearAverage *int    `json:"year_average"`
@@ -92,9 +94,12 @@ func courseSummary(r *request) (any, error) {
 			StudentID: st.ID, Name: st.Name, RollNumber: st.RollNumber, LeftOn: st.LeftOn,
 			Terms: make([]termSummary, 0, len(terms)),
 		}
+		if st.Transferred {
+			s.CountsFrom = st.JoinedOn
+		}
 		var closed, graded []int
 		for _, t := range terms {
-			result := termResult(t.ID, st.ID, assessments, scores, rules.Recovery(ws.Recovery))
+			result := termResult(t.ID, st.ID, s.CountsFrom, assessments, scores, rules.Recovery(ws.Recovery))
 			ts := termSummary{Number: t.Number, Closed: t.Closed, Pending: result.Pending}
 			if result.Graded {
 				ts.Average = &result.Average
@@ -121,7 +126,7 @@ func courseSummary(r *request) (any, error) {
 	return out, nil
 }
 
-func termResult(term, student pgtype.UUID, assessments []store.ListAssessmentsRow,
+func termResult(term, student pgtype.UUID, from pgtype.Date, assessments []store.ListAssessmentsRow,
 	scores map[scoreKey]int, rule rules.Recovery) rules.Term {
 	var items []rules.Assessment
 	var recovery *int
@@ -132,6 +137,9 @@ func termResult(term, student pgtype.UUID, assessments []store.ListAssessmentsRo
 		var value *int
 		if v, ok := scores[scoreKey{a.ID, student}]; ok {
 			value = &v
+		}
+		if value == nil && from.Valid && a.HeldOn.Valid && a.HeldOn.Time.Before(from.Time) {
+			continue
 		}
 		if a.Kind != store.AssessmentKindRecovery {
 			items = append(items, rules.Assessment{Weight: int(a.Weight), Max: int(a.MaxScore), Value: value})

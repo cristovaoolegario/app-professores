@@ -85,8 +85,9 @@ export async function show(main, me) {
     before: s.absences.counted - weight(stored[s.student_id]), limit: s.absences.limit,
   }]));
 
-  // Quem já tinha saído não aparece, a não ser que tenha uma falta nesta aula.
-  const present = students.filter((s) => !s.left_on || s.left_on > day || stored[s.id]);
+  // Quem já tinha saído não aparece, nem quem ainda estava noutra turma, a não ser que tenha uma falta nesta aula.
+  const present = students.filter((s) => stored[s.id]
+    || ((!s.left_on || s.left_on > day) && (!s.transferred || s.joined_on <= day)));
 
   const rows = present.map((s) => {
     const number = h("span", { class: "number" }, String(s.roll_number));
