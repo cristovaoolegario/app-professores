@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { addDays, hour, isoDate, longDay, minutes, parse } from "./dates.js";
 import { h } from "./dom.js";
-import { courseHead, message, schoolName } from "./materia.js";
+import { courseHead, findCourse, message, schoolName } from "./materia.js";
 
 const periodLength = 50; // minutos de uma hora-aula, para adivinhar quantas vale a aula
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
@@ -47,10 +47,9 @@ export async function show(main, me) {
     return;
   }
 
-  const [courses, week, settings] = await Promise.all([
-    api("GET", `${space}/courses`), api("GET", `${space}/week?date=${day}`), api("GET", space),
+  const [{ course }, week, settings] = await Promise.all([
+    findCourse(space, courseId), api("GET", `${space}/week?date=${day}`), api("GET", space),
   ]);
-  const course = courses.find((c) => c.id === courseId);
   const lesson = week.items.find((l) => l.course_id === courseId && l.day === day && l.starts_at.startsWith(time || "?"));
   if (!course || !lesson) {
     message(main, "Chamada", "Não há aula desta matéria neste dia e hora.");

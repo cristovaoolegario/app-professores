@@ -1,9 +1,11 @@
 import { api } from "./api.js";
 import { h, initials } from "./dom.js";
 import * as ajustes from "./ajustes.js";
+import * as alunos from "./alunos.js";
 import * as chamada from "./chamada.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
+import * as turmas from "./turmas.js";
 
 // Telas aprovadas no desenho que ainda não foram programadas.
 const soon = (title) => ({
@@ -18,9 +20,10 @@ const screens = [
   [/^\/hoje$/, { title: "Hoje", show: hoje.show }],
   [/^\/ajustes$/, { title: "Ajustes", show: ajustes.show }],
   [/^\/semana$/, soon("Semana")],
-  [/^\/turmas$/, soon("Turmas")],
+  [/^\/turmas$/, { title: "Turmas", show: turmas.open }],
   [/\/chamada$/, { title: "Chamada", show: chamada.show }],
   [/\/notas$/, { title: "Notas", show: notas.open }],
+  [/\/alunos$/, { title: "Alunos", show: alunos.show }],
 ];
 
 const main = document.getElementById("main");

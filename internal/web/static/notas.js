@@ -1,7 +1,9 @@
 import { api } from "./api.js";
 import { isoDate, shortDay } from "./dates.js";
+import { dialog } from "./dialog.js";
 import { fill, h } from "./dom.js";
-import { courseHead, message, schoolName } from "./materia.js";
+import { courseHead, findCourse, message, schoolName } from "./materia.js";
+import { editTerms, manages, termWord } from "./periodos.js";
 
 // As notas andam em centésimos (750 = 7,5), como na API.
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2, useGrouping: false });
@@ -18,8 +20,6 @@ function read(text, max) {
   return value <= max ? value : undefined;
 }
 
-const termWord = (terms) => ({ 2: "semestre", 3: "trimestre", 4: "bimestre" }[terms.length] ?? "período");
-
 export async function open(main, me) {
   const [, , ws, , courseId] = location.pathname.split("/");
   const query = new URLSearchParams(location.search);
@@ -27,13 +27,11 @@ export async function open(main, me) {
   const space = `/workspaces/${ws}`;
   const path = `${space}/courses/${courseId}`;
 
-  const [courses, classes, allTerms, settings] = await Promise.all([
-    api("GET", `${space}/courses`), api("GET", `${space}/classes`), api("GET", `${space}/terms`), api("GET", space),
+  const [{ course, group }, allTerms, settings] = await Promise.all([
+    findCourse(space, courseId), api("GET", `${space}/terms`), api("GET", space),
   ]);
-  const course = courses.find((c) => c.id === courseId);
-  const group = classes.find((k) => k.id === course?.class_id);
   if (!group) {
-    message(main, "Notas", "Esta matéria não existe ou já foi arquivada.");
+    message(main, "Notas", "Esta matéria não existe, ou não tem acesso a ela.");
     return;
   }
   const terms = allTerms.filter((t) => t.school_year === group.school_year);
@@ -50,9 +48,14 @@ export async function open(main, me) {
     school: schoolName(group.school_name, settings), students: active.length,
   });
   document.body.classList.add("task"); // no celular, o rodapé toma o lugar do menu
-  const empty = (text) => main.replaceChildren(h("div", { class: "grades" }, head, h("p", { class: "hint" }, text)));
+  const empty = (text, action) => fill(main, h("div", { class: "grades" }, head, h("p", { class: "hint" }, text), action));
   if (!terms.length) {
-    empty(`Ainda não há bimestres nem trimestres em ${group.school_year}. É preciso criá-los antes das notas.`);
+    const workspace = me.workspaces.find((w) => w.id === ws);
+    empty(`Ainda não há bimestres nem trimestres em ${group.school_year}. É preciso defini-los antes das notas.`,
+      manages(workspace) && h("button", {
+        class: "button primary define", type: "button",
+        onclick: () => editTerms({ workspace, year: group.school_year, onSaved: () => location.reload() }),
+      }, "Definir bimestres"));
     return;
   }
   if (!students.length) {
@@ -360,15 +363,6 @@ export async function open(main, me) {
           live(h("span", { class: "below" }), (el) => { el.textContent = below(); })), copyButton("primary"))));
     report();
     update();
-  }
-
-  function dialog(title, ...children) {
-    const close = h("button", { class: "close", type: "button", "aria-label": "Fechar", onclick: () => el.close() }, "×");
-    const el = h("dialog", { "aria-label": title }, h("header", {}, h("h2", {}, title), close), children);
-    el.addEventListener("close", () => el.remove());
-    document.body.append(el);
-    el.showModal();
-    return el;
   }
 
   // edit cria uma avaliação no período que se vê, ou corrige a.

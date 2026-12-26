@@ -15,7 +15,7 @@ import (
 func TestScreensOverHTTP(t *testing.T) {
 	t.Parallel()
 	c := newClient(t)
-	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes", "/espacos/x/materias/y/chamada"} {
+	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes", "/espacos/x/materias/y/chamada", "/espacos/x/materias/y/alunos"} {
 		if to := c.get(path, 303); to != "/entrar" {
 			t.Errorf("%s sem sessão levou a %q", path, to)
 		}
@@ -326,7 +326,7 @@ func TestScreensFit(t *testing.T) {
 	for _, width := range []int{320, 390, 768, 900, 1100, 1440} {
 		p := newTab(t, screen{"", width, 800}, m.client)
 		p.at("2027-06-08 06:30")
-		for _, path := range []string{"/hoje", "/ajustes", "/semana", m.tuesday(), m.screen("notas"), m.screen("notas") + "?periodo=ano"} {
+		for _, path := range []string{"/hoje", "/ajustes", "/semana", "/turmas", "/turmas?arquivadas", m.screen("alunos"), m.tuesday(), m.screen("notas"), m.screen("notas") + "?periodo=ano"} {
 			p.open(path)
 			must(t, expectUI.Locator(p.GetByRole("heading").First()).ToBeVisible())
 			over, err := p.Evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

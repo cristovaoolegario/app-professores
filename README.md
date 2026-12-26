@@ -1,6 +1,6 @@
 # App para professores e escolas (nome provisório)
 
-Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, chamada, notas e Ajustes. Semana e Turmas já têm endereço, mas ainda não têm tela.
+Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Turmas, alunos, chamada, notas e Ajustes. A Semana já tem endereço, mas ainda não tem tela.
 
 ## Estrutura
 
@@ -75,7 +75,10 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/invites` | GET, POST |
 | `…/invites/{id}` | DELETE |
 | `…/terms`, `…/classes`, `…/courses` | GET, POST; turmas e matérias aceitam `?archived=true` |
+| `…/terms/{ano}` | PUT: os períodos todos do ano, por ordem |
 | `…/terms/{id}`, `…/classes/{id}`, `…/courses/{id}`, `…/students/{id}` | PATCH, DELETE |
+| `…/classes` | o POST aceita também `course` e `students`, e entra tudo ou nada |
+| `…/students/{id}?unused=true` | DELETE: só se o aluno não tiver notas nem faltas |
 | `…/classes/{id}/students` | GET, POST (lista de nomes) |
 | `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
 | `…/lessons/{id}`, `…/assessments/{id}` | PATCH, DELETE |
@@ -99,7 +102,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema e isolamento num Postgres 16 | qualquer teste |
-| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
+| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
@@ -133,6 +136,8 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Editar um horário corrige também as semanas passadas. Se ele mudou a partir de um dia, põe-se `valid_until` no antigo e cria-se outro.
 - Uma aula registada pertence ao horário com a mesma matéria, dia e hora de início; as outras aparecem na semana como fora do horário.
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
+- Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
+- As datas dos bimestres que a tela propõe são só um ponto de partida; o professor ou a coordenação confere com o calendário da escola.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
 - Só o admin tira membros; qualquer um pode sair, menos o último admin. O diário de quem sai fica, e a coordenação entrega a matéria a outro professor.
 - O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.
@@ -147,7 +152,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 ## Por fazer
 
 - API: passar um aluno de uma turma para outra, mudar o papel de um membro
-- Telas: Semana e Turmas (com a criação de turmas, alunos e bimestres); ícone e manifesto para instalar no celular
+- Telas: Semana; ícone e manifesto para instalar no celular
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Registo de auditoria (a coordenação pode reatribuir uma matéria, e isso não fica registado)
