@@ -70,6 +70,11 @@ type weekItem struct {
 	SchoolName        *string            `json:"school_name"`
 	Topic             *string            `json:"topic"`
 	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason      *string            `json:"cancel_reason"`
+	// O nome do feriado ou período sem aula. Só numa aula do horário ainda não
+	// registada: o que alguém marcou ou deu nesse dia vale mais.
+	DayOff *string `json:"day_off"`
 }
 
 // getWeek junta o horário e as aulas registadas, de segunda a domingo.
@@ -87,17 +92,25 @@ func getWeek(r *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	daysOff, err := r.q.WeekDaysOff(ctx, monday)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]weekItem, 0, len(slots))
 	scheduled := []pgtype.UUID{} // nunca nil: any(null) excluía todas as aulas
 	for _, s := range slots {
+		var off *string
 		if s.LessonID.Valid {
 			scheduled = append(scheduled, s.LessonID)
+		} else {
+			off = dayOff(daysOff, s.Day)
 		}
 		items = append(items, weekItem{
 			Day: s.Day, StartsAt: s.StartsAt, EndsAt: &s.EndsAt, SlotID: s.SlotID, LessonID: s.LessonID,
 			CourseID: s.CourseID, Subject: s.Subject, Color: s.Color, TeacherID: s.TeacherID,
 			ClassID: s.ClassID, ClassName: s.ClassName, SchoolName: s.SchoolName,
 			Topic: s.Topic, AttendanceTakenAt: s.AttendanceTakenAt,
+			CancelledAt: s.CancelledAt, CancelReason: s.CancelReason, DayOff: off,
 		})
 	}
 	extras, err := r.q.WeekExtraLessons(ctx, store.WeekExtraLessonsParams{Monday: monday, Scheduled: scheduled})
@@ -110,6 +123,7 @@ func getWeek(r *request) (any, error) {
 			CourseID: l.CourseID, Subject: l.Subject, Color: l.Color, TeacherID: l.TeacherID,
 			ClassID: l.ClassID, ClassName: l.ClassName, SchoolName: l.SchoolName,
 			Topic: l.Topic, AttendanceTakenAt: l.AttendanceTakenAt,
+			CancelledAt: l.CancelledAt, CancelReason: l.CancelReason,
 		})
 	}
 	slices.SortFunc(items, func(a, b weekItem) int {
@@ -117,4 +131,13 @@ func getWeek(r *request) (any, error) {
 			cmp.Compare(a.ClassName, b.ClassName), cmp.Compare(a.Subject, b.Subject))
 	})
 	return map[string]any{"monday": monday, "items": items}, nil
+}
+
+func dayOff(days []store.WeekDaysOffRow, day pgtype.Date) *string {
+	for _, d := range days {
+		if !day.Time.Before(d.StartsOn.Time) && !day.Time.After(d.EndsOn.Time) {
+			return &d.Name
+		}
+	}
+	return nil
 }

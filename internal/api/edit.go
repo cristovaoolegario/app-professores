@@ -284,11 +284,13 @@ func patchLesson(r *request) (any, error) {
 		Periods       *int32            `json:"periods"`
 		Topic         optional[*string] `json:"topic"`
 		ContentTaught optional[*string] `json:"content_taught"`
+		Cancelled     *bool             `json:"cancelled"`
+		CancelReason  *string           `json:"cancel_reason"` // só conta junto com cancelled
 	}
 	if err := r.decode(&in); err != nil {
 		return nil, err
 	}
-	if err := trimmed("topic", in.Topic.value); err != nil {
+	if err := errors.Join(trimmed("topic", in.Topic.value), trimmed("cancel_reason", in.CancelReason)); err != nil {
 		return nil, err
 	}
 	if c := in.ContentTaught.value; c != nil && len(*c) > maxContentTaught {
@@ -301,6 +303,7 @@ func patchLesson(r *request) (any, error) {
 		ID: id, HeldOn: in.HeldOn, StartsAt: in.StartsAt, Periods: in.Periods,
 		SetTopic: in.Topic.set, Topic: in.Topic.value,
 		SetContentTaught: in.ContentTaught.set, ContentTaught: in.ContentTaught.value,
+		Cancelled: in.Cancelled, CancelReason: in.CancelReason,
 	})
 	return lesson, ownOnly(err)
 }

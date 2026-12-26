@@ -49,3 +49,15 @@ export function editLesson({ choices, day, lesson, onSaved, onDeleted }) {
     } }, "Apagar aula")],
   });
 }
+
+// cancelLesson pergunta o motivo e marca que a aula não aconteceu. mark faz o pedido.
+export function cancelLesson({ future, taken, mark }) {
+  const reason = input({ maxlength: "100", autocomplete: "off" });
+  formDialog(future ? "Não vai haver esta aula" : "Não houve esta aula", {
+    body: [h("p", { class: "muted" }, "A aula deixa de pedir chamada e não conta faltas. O horário das outras semanas não muda."),
+      taken && h("p", {}, h("strong", {}, "A chamada que já fez desta aula é apagada.")),
+      field("Motivo", reason, "Pode ficar vazio.")],
+    action: taken ? "Apagar a chamada e marcar" : "Marcar sem aula",
+    send: () => mark(reason.value.trim() || null),
+  });
+}

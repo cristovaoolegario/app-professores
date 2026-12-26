@@ -262,6 +262,14 @@ type Course struct {
 	PlannedPeriods int32       `json:"planned_periods"`
 }
 
+type DaysOff struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	Name        string      `json:"name"`
+	StartsOn    pgtype.Date `json:"starts_on"`
+	EndsOn      pgtype.Date `json:"ends_on"`
+}
+
 type Enrollment struct {
 	WorkspaceID pgtype.UUID `json:"workspace_id"`
 	ClassID     pgtype.UUID `json:"class_id"`
@@ -293,6 +301,8 @@ type Lesson struct {
 	ContentTaught     *string            `json:"content_taught"`
 	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
 	Version           int32              `json:"version"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason      *string            `json:"cancel_reason"`
 }
 
 type LoginToken struct {

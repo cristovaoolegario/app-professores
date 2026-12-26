@@ -197,7 +197,7 @@ const createLesson = `-- name: CreateLesson :one
 insert into lessons (workspace_id, course_id, class_id, held_on, starts_at, periods, topic)
 values (cur_ws(), $1, $2, $3, $4::text::time, $5, $6)
 returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
-          attendance_taken_at, version
+          attendance_taken_at, cancelled_at, cancel_reason, version
 `
 
 type CreateLessonParams struct {
@@ -218,6 +218,8 @@ type CreateLessonRow struct {
 	Topic             *string            `json:"topic"`
 	ContentTaught     *string            `json:"content_taught"`
 	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason      *string            `json:"cancel_reason"`
 	Version           int32              `json:"version"`
 }
 
@@ -240,6 +242,8 @@ func (q *Queries) CreateLesson(ctx context.Context, arg CreateLessonParams) (Cre
 		&i.Topic,
 		&i.ContentTaught,
 		&i.AttendanceTakenAt,
+		&i.CancelledAt,
+		&i.CancelReason,
 		&i.Version,
 	)
 	return i, err
@@ -415,7 +419,7 @@ func (q *Queries) ListAttendance(ctx context.Context, lessonID pgtype.UUID) ([]L
 
 const listLessons = `-- name: ListLessons :many
 select id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
-       attendance_taken_at, version
+       attendance_taken_at, cancelled_at, cancel_reason, version
   from lessons where workspace_id = cur_ws() and course_id = $1
  order by held_on, starts_at
 `
@@ -429,6 +433,8 @@ type ListLessonsRow struct {
 	Topic             *string            `json:"topic"`
 	ContentTaught     *string            `json:"content_taught"`
 	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason      *string            `json:"cancel_reason"`
 	Version           int32              `json:"version"`
 }
 
@@ -450,6 +456,8 @@ func (q *Queries) ListLessons(ctx context.Context, courseID pgtype.UUID) ([]List
 			&i.Topic,
 			&i.ContentTaught,
 			&i.AttendanceTakenAt,
+			&i.CancelledAt,
+			&i.CancelReason,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -699,10 +707,14 @@ update lessons set
   starts_at      = coalesce($2::text::time, starts_at),
   periods        = coalesce($3, periods),
   topic          = case when $4::boolean then $5::text else topic end,
-  content_taught = case when $6::boolean then $7::text else content_taught end
- where workspace_id = cur_ws() and id = $8
+  content_taught = case when $6::boolean then $7::text else content_taught end,
+  cancelled_at   = case when $8::boolean is null then cancelled_at
+                        when $8::boolean then coalesce(cancelled_at, now()) end,
+  cancel_reason  = case when $8::boolean is null then cancel_reason
+                        when $8::boolean then $9::text end
+ where workspace_id = cur_ws() and id = $10
 returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
-          attendance_taken_at, version
+          attendance_taken_at, cancelled_at, cancel_reason, version
 `
 
 type UpdateLessonParams struct {
@@ -713,6 +725,8 @@ type UpdateLessonParams struct {
 	Topic            *string     `json:"topic"`
 	SetContentTaught bool        `json:"set_content_taught"`
 	ContentTaught    *string     `json:"content_taught"`
+	Cancelled        *bool       `json:"cancelled"`
+	CancelReason     *string     `json:"cancel_reason"`
 	ID               pgtype.UUID `json:"id"`
 }
 
@@ -725,6 +739,8 @@ type UpdateLessonRow struct {
 	Topic             *string            `json:"topic"`
 	ContentTaught     *string            `json:"content_taught"`
 	AttendanceTakenAt pgtype.Timestamptz `json:"attendance_taken_at"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	CancelReason      *string            `json:"cancel_reason"`
 	Version           int32              `json:"version"`
 }
 
@@ -737,6 +753,8 @@ func (q *Queries) UpdateLesson(ctx context.Context, arg UpdateLessonParams) (Upd
 		arg.Topic,
 		arg.SetContentTaught,
 		arg.ContentTaught,
+		arg.Cancelled,
+		arg.CancelReason,
 		arg.ID,
 	)
 	var i UpdateLessonRow
@@ -749,6 +767,8 @@ func (q *Queries) UpdateLesson(ctx context.Context, arg UpdateLessonParams) (Upd
 		&i.Topic,
 		&i.ContentTaught,
 		&i.AttendanceTakenAt,
+		&i.CancelledAt,
+		&i.CancelReason,
 		&i.Version,
 	)
 	return i, err

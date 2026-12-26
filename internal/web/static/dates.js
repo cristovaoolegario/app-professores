@@ -57,3 +57,9 @@ export const periodLength = 50; // minutos de uma hora-aula
 
 // endMinutes é quando a aula acaba. Fora do horário não há fim marcado: conta pelas horas-aula.
 export const endMinutes = (l) => (l.ends_at ? minutes(l.ends_at) : minutes(l.starts_at) + (l.periods ?? 1) * periodLength);
+
+// noClass diz porque não há esta aula, ou "" se há: é feriado, ou alguém marcou que não aconteceu.
+export function noClass(l) {
+  if (l.cancelled_at) return `Sem aula${l.cancel_reason ? `: ${l.cancel_reason}` : ""}`;
+  return l.day_off ? `Sem aula: ${l.day_off}` : "";
+}

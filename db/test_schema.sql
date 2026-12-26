@@ -163,6 +163,29 @@ insert into lessons (workspace_id, course_id, class_id, held_on, starts_at) valu
 select rows_are($$ select 1 from students where code = 1 $$, 1);
 select rows_are($$ select 1 from lessons $$, 1);
 
+-- Dias sem aula: a professora lê os da escola, mas só mexe nos dela.
+insert into days_off (workspace_id, name, starts_on, ends_on) values
+  ('10000000-0000-0000-0000-000000000002', 'Carnaval', '2027-02-08', '2027-02-09');
+select refuses($$ insert into days_off (workspace_id, name, starts_on, ends_on) values
+  ('10000000-0000-0000-0000-000000000002', 'x', '2027-02-09', '2027-02-08') $$, '23514');
+select refuses($$ insert into days_off (workspace_id, name, starts_on, ends_on) values
+  ('10000000-0000-0000-0000-000000000001', 'x', '2027-02-08', '2027-02-08') $$, '42501');
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from days_off $$, 0);
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000001', true);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000c0', true);
+insert into days_off (workspace_id, name, starts_on, ends_on) values
+  ('10000000-0000-0000-0000-000000000001', 'Recesso', '2027-07-05', '2027-07-23');
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
+select rows_are($$ select 1 from days_off $$, 1);
+select rows_are($$ update days_off set name = 'x' $$, 0);
+select rows_are($$ delete from days_off $$, 0);
+
+-- Uma aula ou aconteceu ou não.
+select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
+select refuses($$ update lessons set cancelled_at = now(), attendance_taken_at = now() $$, '23514');
+select rows_are($$ update lessons set cancelled_at = now() $$, 1);
+
 -- Ana sai da escola: perde o acesso aos dados de lá, o histórico fica.
 reset role;
 update memberships set ended_at = now()

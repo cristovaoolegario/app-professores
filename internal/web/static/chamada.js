@@ -1,7 +1,7 @@
 import { api } from "./api.js";
-import { editLesson } from "./aula.js";
-import { addDays, hour, isoDate, longDay, minutes, parse, periodLength } from "./dates.js";
-import { h } from "./dom.js";
+import { cancelLesson, editLesson } from "./aula.js";
+import { addDays, hour, isoDate, longDay, minutes, noClass, parse, periodLength } from "./dates.js";
+import { fill, h } from "./dom.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
@@ -23,7 +23,7 @@ async function neighbor(space, courseId, day, time, step, today) {
   for (let i = 0; i <= searchWeeks; i++) {
     const date = isoDate(addDays(parse(day), 7 * i * step));
     const { items, monday } = await api("GET", `${space}/week?date=${date}`);
-    const found = items.filter((l) => l.course_id === courseId && l.day <= today)
+    const found = items.filter((l) => l.course_id === courseId && l.day <= today && !noClass(l))
       .filter((l) => (step < 0 ? at(l) < here : at(l) > here));
     if (found.length) return found.at(step < 0 ? -1 : 0);
     if (step > 0 && monday > today) return undefined;
@@ -67,7 +67,8 @@ export async function show(main, me) {
   const periods = registered?.periods ?? Math.max(1, guess);
   const mine = course.teacher_id === me.id;
   const future = day > today;
-  const editable = mine && !future;
+  const off = noClass(lesson);
+  const editable = mine && !future && !off;
 
   let lessonId = lesson.lesson_id;
   let taken = Boolean(lesson.attendance_taken_at);
@@ -246,13 +247,32 @@ export async function show(main, me) {
     return { element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
   }
 
-  // Uma aula extra pode mudar de dia ou desaparecer; as do horário mudam-se na Semana.
-  const editButton = mine && registered && !lesson.slot_id && h("button", { class: "button edit-lesson", type: "button", onclick: () => editLesson({
-    choices: [{ space, course }],
-    lesson: { ...registered, attendance_taken_at: taken },
-    onSaved: (d, t) => location.replace(open({ day: d, starts_at: t })),
-    onDeleted: () => location.replace(`/semana?data=${day}`),
-  }) }, "Editar aula extra");
+  const headButton = (label, onclick) => h("button", { class: "button edit-lesson", type: "button", onclick }, label);
+
+  // Depois de mudar a aula, a página abre de novo com o que ficou no servidor.
+  async function setCancelled(cancelled, reason) {
+    if (!lessonId) await register();
+    if (cancelled && taken) await api("DELETE", `${space}/lessons/${lessonId}/attendance`);
+    await api("PATCH", `${space}/lessons/${lessonId}`, { cancelled, cancel_reason: reason });
+    stored = marks; // nada por gravar: não pergunta ao sair
+    location.reload();
+  }
+
+  // Uma aula extra pode mudar de dia ou desaparecer; a do horário fica marcada como não dada.
+  let editButton = false;
+  if (mine && off) {
+    editButton = headButton(future ? "Vai haver aula" : "Houve aula", () => run(() => setCancelled(false)));
+  } else if (mine && lesson.slot_id) {
+    editButton = headButton(future ? "Não vai haver aula" : "Não houve aula",
+      () => cancelLesson({ future, taken, mark: (reason) => setCancelled(true, reason) }));
+  } else if (mine && registered) {
+    editButton = headButton("Editar aula extra", () => editLesson({
+      choices: [{ space, course }],
+      lesson: { ...registered, attendance_taken_at: taken },
+      onSaved: (d, t) => location.replace(open({ day: d, starts_at: t })),
+      onDeleted: () => location.replace(`/semana?data=${day}`),
+    }));
+  }
 
   const move = h("p", { class: "move", role: "status" });
   const arrow = (label, path, step, none) => h("button", {
@@ -270,12 +290,13 @@ export async function show(main, me) {
   }, icon(path));
 
   let hint = "Todos começam presentes. Toque em quem faltou.";
-  if (!mine) hint = "Só quem dá a matéria faz a chamada.";
+  if (off) hint = "Esta aula não pede chamada nem conta faltas.";
+  else if (!mine) hint = "Só quem dá a matéria faz a chamada.";
   else if (future) hint = "Esta aula ainda não aconteceu.";
   else if (!present.length) hint = "Esta turma ainda não tem alunos.";
 
   const span = lesson.ends_at ? `${hour(lesson.starts_at)} às ${hour(lesson.ends_at)}` : hour(lesson.starts_at);
-  main.replaceChildren(h("div", { class: "attendance" },
+  fill(main, h("div", { class: "attendance" },
     courseHead({
       screen: "Chamada", name: lesson.class_name, subject: course.subject,
       school: schoolName(lesson.school_name, settings), students: students.filter((s) => !s.left_on).length,
@@ -283,11 +304,12 @@ export async function show(main, me) {
     h("div", { class: "lesson" },
       arrow("Aula anterior", "M15 5l-7 7 7 7", -1, "Não há aula antes desta."),
       h("div", {}, h("h2", {}, `${day === today ? "Hoje" : longDay(day)}, ${span}`),
+        off && h("p", { class: "off" }, off),
         h("p", {}, `${[course.subject, registered?.topic].filter(Boolean).join(": ")}, vale ${plural(periods, "hora-aula", "horas-aula")}`), editButton),
       arrow("Próxima aula", "M9 5l7 7-7 7", 1, "Esta é a aula mais recente."), move),
     h("p", { class: "hint" }, hint),
-    h("ul", { class: "students", "aria-label": "Alunos" }, rows.map((r) => r.row)),
-    h("footer", {}, summaryText, error, finish, after)));
+    !off && h("ul", { class: "students", "aria-label": "Alunos" }, rows.map((r) => r.row)),
+    h("footer", {}, !off && summaryText, error, finish, after)));
   document.body.classList.add("task"); // no celular, o rodapé toma o lugar do menu
   update();
 

@@ -1,5 +1,6 @@
 import { api } from "./api.js";
-import { addDays, endMinutes, hour, isoDate, nowMinutes, shortDay, weekday } from "./dates.js";
+import { addDays, endMinutes, hour, isoDate, noClass, nowMinutes, shortDay, weekday } from "./dates.js";
+import { editDaysOff, span } from "./diassemaula.js";
 import { classColors, fill, h, tile } from "./dom.js";
 import { schoolName } from "./materia.js";
 import { editTerms, manages, termWord } from "./periodos.js";
@@ -18,9 +19,9 @@ function dayText(day, now) {
 async function load(me, ws, now) {
   const path = `/workspaces/${ws.id}`;
   const today = isoDate(now);
-  const [settings, courses, classes, terms, slots, pending, members, ...weeks] = await Promise.all([
+  const [settings, courses, classes, terms, slots, pending, members, daysOff, ...weeks] = await Promise.all([
     api("GET", path), api("GET", `${path}/courses`), api("GET", `${path}/classes`), api("GET", `${path}/terms`),
-    api("GET", `${path}/timetable`), api("GET", `${path}/pending?date=${today}`), manages(ws) ? api("GET", `${path}/members`) : [],
+    api("GET", `${path}/timetable`), api("GET", `${path}/pending?date=${today}`), manages(ws) ? api("GET", `${path}/members`) : [], manages(ws) ? api("GET", `${path}/days-off`) : [],
     ...[-7, 0, 7].map((d) => api("GET", `${path}/week?date=${isoDate(addDays(now, d))}`)),
   ]);
   const lessons = weeks.flatMap((w) => w.items);
@@ -29,7 +30,7 @@ async function load(me, ws, now) {
     const group = classes.find((k) => k.id === course.class_id);
     const base = { ...course, group, ws, link: `/espacos/${ws.id}/materias/${course.id}`, school: schoolName(group.school_name, ws) };
     if (course.teacher_id !== me.id) return { ...base, teacher: members.find((m) => m.id === course.teacher_id)?.name };
-    const own = lessons.filter((l) => l.course_id === course.id);
+    const own = lessons.filter((l) => l.course_id === course.id && !noClass(l));
     const next = own.find((l) => l.day > today || (l.day === today && endMinutes(l) > nowMinutes(now)));
     const yearTerms = terms.filter((t) => t.school_year === group.school_year);
     const term = yearTerms.findLast((t) => t.starts_on <= today);
@@ -58,7 +59,7 @@ async function load(me, ws, now) {
     }
     return { ...base, mine: true, next, below, notices };
   };
-  return { ws, classes, terms, courses: await Promise.all(courses.map(describe)) };
+  return { ws, classes, terms, daysOff, courses: await Promise.all(courses.map(describe)) };
 }
 
 const isPrivate = (c) => c.ws.kind === "personal" && !c.group.school_name;
@@ -148,16 +149,26 @@ export async function open(main, me, _setBadge, reload) {
     return rows.length > 0 && h("section", { class: "card" }, h("header", {}, h("h2", {}, `Outras turmas: ${s.ws.name}`)), h("ul", {}, rows));
   });
 
-  const years = managed.flatMap((s) => [...new Set(s.classes.map((k) => k.school_year))].map((year) => {
+  const label = (s, year) => `${s.ws.kind === "school" ? s.ws.name : "Turmas só minhas"}, ${year}`;
+  const eachYear = (row) => managed.flatMap((s) => [...new Set(s.classes.map((k) => k.school_year))].map((year) => row(s, year)));
+  const years = eachYear((s, year) => {
     const terms = s.terms.filter((t) => t.school_year === year);
-    const label = `${s.ws.kind === "school" ? s.ws.name : "Turmas só minhas"}, ${year}`;
     return h("li", {}, h("div", {},
-      h("span", { class: "what" }, h("strong", {}, label),
+      h("span", { class: "what" }, h("strong", {}, label(s, year)),
         h("small", {}, terms.length ? `${plural(terms.length, termWord(terms), `${termWord(terms)}s`)}, de ${shortDay(terms[0].starts_on)} a ${shortDay(terms.at(-1).ends_on)}`
           : "Por definir. As notas precisam deles.")),
-      h("button", { class: "button", type: "button", "aria-label": `${terms.length ? "Alterar" : "Definir"} bimestres: ${label}`,
+      h("button", { class: "button", type: "button", "aria-label": `${terms.length ? "Alterar" : "Definir"} bimestres: ${label(s, year)}`,
         onclick: attempt(() => editTerms({ workspace: s.ws, year, onSaved: reload })) }, terms.length ? "Alterar" : "Definir")));
-  }));
+  });
+  const off = eachYear((s, year) => {
+    const days = s.daysOff.filter((d) => d.starts_on.startsWith(year) || d.ends_on.startsWith(year));
+    const next = days.find((d) => d.ends_on >= isoDate(now));
+    return h("li", {}, h("div", {},
+      h("span", { class: "what" }, h("strong", {}, label(s, year)),
+        h("small", {}, next ? `O próximo: ${next.name}, ${span(next)}` : days.length ? "Já passaram todos" : "Nenhum marcado, nem os feriados.")),
+      h("button", { class: "button", type: "button", "aria-label": `${days.length ? "Alterar" : "Marcar"} dias sem aula: ${label(s, year)}`,
+        onclick: () => editDaysOff({ workspace: s.ws, year, days, onSaved: reload }) }, days.length ? "Alterar" : "Marcar")));
+  });
 
   fill(main, h("div", { class: "groups" },
     h("header", { class: "groups-head" }, h("div", {}, h("h1", {}, "Turmas"), h("p", {}, `${summary}.`)),
@@ -170,6 +181,7 @@ export async function open(main, me, _setBadge, reload) {
       managed.length > 0 && addButton("add", "Adicionar turma ou aluno particular")),
     others,
     years.length > 0 && h("section", { class: "card" }, h("header", {}, h("h2", {}, "Bimestres")), h("ul", { class: "people" }, years)),
+    off.length > 0 && h("section", { class: "card" }, h("header", {}, h("h2", {}, "Dias sem aula")), h("ul", { class: "people" }, off)),
     spaces.some((s) => !manages(s.ws)) && h("p", { class: "foot muted" }, "Nas escolas, quem cadastra turmas e alunos é a coordenação."),
     h("a", { class: "archived-link phone-only", href: "/turmas?arquivadas" }, "Ver turmas arquivadas")));
 }

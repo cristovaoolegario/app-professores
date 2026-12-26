@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { addDays, endMinutes, hour, isoDate, longDay, minutes, nowMinutes, parse, shortWeekday, weekRange, whenText } from "./dates.js";
+import { addDays, endMinutes, hour, isoDate, longDay, minutes, noClass, nowMinutes, parse, shortWeekday, weekRange, whenText } from "./dates.js";
 import { editLesson } from "./aula.js";
 import { dialog } from "./dialog.js";
 import { classColors, fill, h } from "./dom.js";
@@ -46,9 +46,10 @@ async function load(me, day) {
 // states diz o que mostrar em cada aula. A próxima só se destaca no próprio dia.
 function states(lessons, now) {
   const today = isoDate(now);
-  const next = lessons.find((l) => l.day === today && end(l) > nowMinutes(now));
+  const next = lessons.find((l) => l.day === today && !noClass(l) && end(l) > nowMinutes(now));
   return new Map(lessons.map((l) => {
     const over = l.day < today || (l.day === today && end(l) <= nowMinutes(now));
+    if (noClass(l)) return [l, { kind: "off", note: noClass(l) }];
     if (l.attendance_taken_at) return [l, { kind: "taken", note: "Chamada feita" }];
     if (over) return [l, { kind: "todo", note: "Sem chamada" }];
     return [l, l === next ? { kind: "next", note: whenText(l.starts_at, now) } : { kind: "" }];
@@ -92,7 +93,7 @@ function grid({ days, lessons, colors }, state, today) {
       h("a", { class: `slot ${kind}`, tint: colors.get(l.class_id), href: l.link, "aria-label": label, title: label },
         h("span", { class: "top" }, h("strong", {}, l.class_name), h("span", {}, hour(l.starts_at)), kind === "taken" && h("span", { "aria-hidden": "true" }, "✓")),
         height >= 80 && h("span", {}, l.school),
-        h("span", { class: height >= 80 && "topic" }, kind === "todo" ? note : title)));
+        h("span", { class: height >= 80 && "topic" }, ["todo", "off"].includes(kind) ? note : title)));
   };
   return h("section", { class: "week-grid pc-only", "aria-label": "Horário da semana" },
     h("div", { css: { "--days": String(days.length), "--hour": `${hourHeight}px`, "min-width": `${52 + days.length * 134}px` } },
@@ -109,6 +110,7 @@ function grid({ days, lessons, colors }, state, today) {
 
 function dayList({ lessons, colors }, state, day, today) {
   const own = lessons.filter((l) => l.day === day);
+  const real = own.filter((l) => !noClass(l)).length;
   const row = (l) => {
     const { kind, note } = state.get(l);
     return h("li", {}, h("a", { class: `lesson-card ${kind}`, tint: colors.get(l.class_id), href: l.link },
@@ -119,7 +121,7 @@ function dayList({ lessons, colors }, state, day, today) {
   };
   const title = day === today ? longDay(day).replace(/^[^,]+/, "Hoje") : longDay(day);
   return h("section", { class: "day-list phone-only", "aria-labelledby": "day-title" },
-    h("header", {}, h("h2", { id: "day-title" }, title), h("span", {}, own.length ? plural(own.length, "aula", "aulas") : "Sem aulas")),
+    h("header", {}, h("h2", { id: "day-title" }, title), h("span", {}, real ? plural(real, "aula", "aulas") : "Sem aulas")),
     h("ul", {}, own.map(row)));
 }
 
@@ -194,6 +196,7 @@ export async function show(main, me) {
     const state = states(data.lessons, now);
     const missing = (list) => list.filter((l) => state.get(l).kind === "todo").length;
     const total = missing(data.lessons);
+    const real = data.lessons.filter((l) => !noClass(l)).length;
     const range = weekRange(days[0], days.at(-1));
     // A semana atual abre em hoje; as outras, na segunda.
     const target = (n) => (today >= at(n) && today <= at(n + 6) ? today : at(n));
@@ -223,7 +226,7 @@ export async function show(main, me) {
     fill(main, h("div", { class: "week" },
       h("header", { class: "week-head" },
         h("div", { class: "title" }, h("h1", {}, "Semana"),
-          h("p", {}, h("span", { class: "phone-only" }, `${range}, `), data.lessons.length ? plural(data.lessons.length, "aula", "aulas") : "sem aulas",
+          h("p", {}, h("span", { class: "phone-only" }, `${range}, `), real ? plural(real, "aula", "aulas") : "sem aulas",
             total > 0 && h("span", { class: "pc-only" }, ", ", h("strong", {}, `${total} sem chamada`)))),
         h("div", { class: "arrows" }, move("Semana anterior", -7, "‹"), h("strong", { class: "pc-only" }, range), move("Próxima semana", 7, "›")),
         h("div", { class: "days phone-only", css: { "--days": String(days.length) } }, days.map(dayButton))),

@@ -34,7 +34,7 @@ select date_trunc('week', coalesce(sqlc.narg('date')::date,
 select d.day::date as day, s.starts_at::text as starts_at, s.ends_at::text as ends_at, s.id as slot_id,
        c.id as course_id, c.subject, c.color, c.teacher_id,
        k.id as class_id, k.name as class_name, k.school_name,
-       l.id as lesson_id, l.topic, l.attendance_taken_at
+       l.id as lesson_id, l.topic, l.attendance_taken_at, l.cancelled_at, l.cancel_reason
   from generate_series(@monday::date::timestamp, @monday::date::timestamp + interval '6 days', interval '1 day') as d(day)
   join timetable_slots s on s.weekday = extract(isodow from d.day)
    and d.day::date >= s.valid_from and (s.valid_until is null or d.day::date <= s.valid_until)
@@ -50,7 +50,7 @@ select d.day::date as day, s.starts_at::text as starts_at, s.ends_at::text as en
 select l.held_on, l.starts_at::text as starts_at,
        c.id as course_id, c.subject, c.color, c.teacher_id,
        k.id as class_id, k.name as class_name, k.school_name,
-       l.id as lesson_id, l.topic, l.attendance_taken_at, l.periods
+       l.id as lesson_id, l.topic, l.attendance_taken_at, l.cancelled_at, l.cancel_reason, l.periods
   from lessons l
   join courses c on c.workspace_id = l.workspace_id and c.id = l.course_id
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
