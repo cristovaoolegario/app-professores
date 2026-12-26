@@ -144,6 +144,7 @@ textarea { display: block; padding: 10px 14px; resize: vertical; }
 .page > * { width: 100%; max-width: 560px; }
 .page form { display: flex; flex-direction: column; gap: 12px; }
 .page label { margin-bottom: -6px; }
+.install, .install div { display: flex; flex-direction: column; gap: 8px; }
 .page .button { align-self: flex-start; width: auto; }
 
 .initials {
