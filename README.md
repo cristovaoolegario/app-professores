@@ -11,7 +11,8 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `internal/api` — rotas HTTP, sessão e limite de tentativas
 - `internal/web` — as telas: HTML, CSS e módulos JavaScript servidos pelo próprio binário, sem Node nem passo de build; a letra Figtree vai junto, com a licença OFL
 - `internal/mail` — envio por SMTP
-- `cmd/api` — `serve`, `migrate` e `create-school`
+- `internal/backup` — cópias cifradas do banco e reposição
+- `cmd/api` — `serve`, `migrate`, `create-school`, `backup-key`, `backup` e `restore`
 - `e2e` — testes contra o binário real, Postgres e Mailpit, pela API e no navegador (Playwright)
 - `site` — apresentação e demonstração para o GitHub Pages; `cmd/site` monta-as numa pasta
 
@@ -38,7 +39,8 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 | Variável | Para quê | Se faltar |
 | --- | --- | --- |
 | `DATABASE_URL` | `serve`, como `app_user` | erro |
-| `ADMIN_DATABASE_URL` | `migrate` e `create-school`, como dono | erro |
+| `ADMIN_DATABASE_URL` | `migrate`, `create-school`, `backup` e `restore`, como dono | erro |
+| `BACKUP_PUBLIC_KEY` | `backup`: a chave pública que cifra as cópias | erro |
 | `APP_DB_PASSWORD` | `migrate` define a senha do `app_user` | não mexe na senha |
 | `APP_URL` | endereço público, usado nos links; com `https://` o cookie é `Secure` e o SMTP exige TLS | `http://localhost:8080` |
 | `ADDR` | onde o servidor ouve | `127.0.0.1:8080` |
@@ -49,6 +51,21 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 ### Login com Google
 
 Na Google Cloud Console, criar um cliente OAuth do tipo **Aplicação Web** com o URI de redirecionamento `<APP_URL>/auth/google/callback` (localmente, `http://localhost:8080/auth/google/callback`) e passar as duas variáveis ao `serve`. Os E2E usam uma Google falsa e não precisam de credenciais.
+
+## Cópias de segurança
+
+Precisam de `pg_dump` e `pg_restore` na mesma versão do servidor ou mais recente.
+
+```sh
+api backup-key -out copias.key                    # uma vez, fora do servidor; mostra BACKUP_PUBLIC_KEY
+api backup -dir /var/backups/app                  # no servidor, só com a chave pública
+api restore -file copia-….dump.age -key copias.key # num banco vazio, tudo ou nada
+APP_DB_PASSWORD=… api migrate                     # depois de repor: senha do app_user e migrações novas
+```
+
+A chave privada guarda-se fora do servidor, em dois lugares: quem entrar no servidor não abre as cópias, e quem a perder também não. Cada cópia nova apaga as que têm mais de 30 dias (`-days`), o prazo que o aviso de privacidade diz. Sessões e links de entrada não vão na cópia: depois de repor, toda a gente entra de novo.
+
+**Depois de repor, apagar outra vez** as contas e os alunos apagados desde essa cópia. Nada no banco reposto diz quais são: por enquanto, é preciso anotar os pedidos fora dele.
 
 ## Apresentação e demonstração
 
@@ -62,6 +79,7 @@ A demonstração são as telas de `internal/web`, com três módulos trocados pe
 bash scripts/test-go.sh                   # formatação, vet, testes e cobertura
 docker compose run --rm test-db           # isolamento no banco, numa base descartável
 go test -count=1 -tags e2e ./e2e          # E2E; precisa de db e mailpit de pé
+API_BIN=./api bash scripts/test-backup.sh  # cópia e reposição, com PGHOST, PGUSER e PGPASSWORD e o binário compilado
 docker compose down -v                    # apaga tudo
 ```
 
@@ -118,7 +136,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | --- | --- | --- |
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
-| banco | esquema e isolamento num Postgres 16 | qualquer teste |
+| banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16 | qualquer teste |
 | e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
@@ -164,7 +182,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Cobrança: contam as aulas com chamada feita, também com falta, a um valor por aula (não por hora-aula nem por aluno). Um pagamento guarda quanto se recebeu: se depois entrar outra aula nesse mês, vê-se o que falta. Não há pagamentos parciais.
 - Cada escola que não usa o app é um espaço só do professor, com regras, períodos e feriados próprios, e sem convites. As aulas particulares ficam noutro.
 - A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola.
-- Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair. As cópias de segurança, quando existirem, têm de ter prazo.
+- Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair.
 - O histórico de uma escola escrevem-no triggers no banco, na transação da mudança, e a aplicação não o altera. Guarda contas, não nomes: quem exclui a conta passa a "conta excluída", e de um aluno apagado não fica o nome. Ao fim de um ano, a mudança seguinte apaga o que passou do prazo.
 - O aviso de privacidade (`/privacidade`) descreve o que o código faz. Quem mudar os dados guardados, os prazos ou quem os vê, muda também `internal/web/privacidade.html` e a data.
 - Só os feriados nacionais vêm prontos; Carnaval e Corpus Christi são facultativos e ficam por escolher.
@@ -188,7 +206,8 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
 - ZAP e deploy (staging automático, produção manual), quando houver servidor
 - Histórico das correções de notas e chamadas: hoje só regista a equipe, as turmas e as regras
-- Aviso de privacidade: preencher responsável, contato, base legal, empresas que alojam e enviam e-mail e prazo das cópias; revisão jurídica; depois tirar "Rascunho"
-- Backup cifrado com restauro testado, plano de incidentes (LGPD)
+- Aviso de privacidade: preencher responsável, contato, base legal e empresas que alojam e enviam e-mail; revisão jurídica; depois tirar "Rascunho"
+- Cópias de segurança: agendar, guardar fora do servidor e apagar lá também ao fim de 30 dias, avisar se falharem; registo do que foi apagado, para repetir depois de repor
+- Plano de incidentes (LGPD)
 - Checklist OWASP ASVS nível 2
 - Sem internet só se faz a chamada: faltam as notas e o conteúdo da aula (a tabela `sync_mutations` ainda não se usa)

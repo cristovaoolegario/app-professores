@@ -5,3 +5,5 @@
 coverage.out
 /api
 /api.exe
+*.age
+*.dump
