@@ -4,6 +4,9 @@
 set -euo pipefail
 copia="$(realpath -e "${1:?uso: repor.sh COPIA CHAVE_PRIVADA}")"
 chave="$(realpath -e "${2:?uso: repor.sh COPIA CHAVE_PRIVADA}")"
+for f in "$copia" "$chave"; do
+  [ -r "$f" ] || { echo "Sem permissão para ler $f." >&2; exit 1; } # antes de parar o app
+done
 cd "$(dirname "$0")"
 
 sql() { docker compose exec -T db psql -XAtq -U postgres -d postgres -v ON_ERROR_STOP=1 -c "$1"; }

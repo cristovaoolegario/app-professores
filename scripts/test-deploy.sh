@@ -56,7 +56,7 @@ definir SMTP_ADDR correio:1025
 definir MAIL_FROM app@exemplo.com
 definir ALERT_EMAIL dono@exemplo.com
 BACKUP_PUBLIC_KEY=x docker compose build --quiet migrar
-docker run --rm --user 0 -v "$tmp:/s" app-professores api backup-key -out /s/copias.key >"$tmp/publica"
+docker run --rm --user "$(id -u)" -v "$tmp:/s" app-professores api backup-key -out /s/copias.key >"$tmp/publica"
 definir BACKUP_PUBLIC_KEY "$(sed -n 's/^BACKUP_PUBLIC_KEY=//p' "$tmp/publica")"
 ./instalar.sh
 
@@ -109,8 +109,9 @@ passo "repor"
 docker compose cp copias:/copias "$tmp/fora" >/dev/null
 copia="$(ls "$tmp"/fora/copia-* | tail -1)"
 docker compose exec -T db psql -Xq -U postgres -d app -c "update workspaces set name = 'Estragado'"
-docker run --rm --user 0 -v "$tmp:/s" app-professores api backup-key -out /s/outra.key >/dev/null
-if ./repor.sh "$copia" "$tmp/outra.key" >/dev/null 2>&1; then fail "repôs com a chave errada"; fi
+docker run --rm --user "$(id -u)" -v "$tmp:/s" app-professores api backup-key -out /s/outra.key >/dev/null
+if ./repor.sh "$copia" "$tmp/outra.key" >"$tmp/erro" 2>&1; then fail "repôs com a chave errada"; fi
+grep -q "não foi possível ler a cópia" "$tmp/erro" || fail "falhou por outro motivo: $(cat "$tmp/erro")"
 [ "$(contar)" = 0 ] && web -f -o /dev/null https://localhost/healthz || fail "a reposição falhada não deixou o banco de antes"
 ./repor.sh "$copia" "$tmp/copias.key"
 [ "$(contar)" = 1 ] || fail "os dados não voltaram"
