@@ -145,6 +145,7 @@ func (q *Queries) CourseTerms(ctx context.Context, schoolYear int32) ([]CourseTe
 const createAssessment = `-- name: CreateAssessment :one
 insert into assessments (id, workspace_id, course_id, class_id, term_id, kind, title, held_on, weight, max_score)
 values (coalesce($1::uuid, gen_random_uuid()), cur_ws(), $2, $3, $4, $5, $6, $7, $8, $9)
+on conflict do nothing -- o mesmo envio, repetido ao mesmo tempo, ou outra recuperação
 returning id, term_id, kind, title, held_on, weight, max_score
 `
 
@@ -511,7 +512,7 @@ const lockAssessment = `-- name: LockAssessment :one
 select id from assessments where workspace_id = cur_ws() and id = $1 for no key update
 `
 
-// Quem grava notas com base numa anterior espera pela vez. Só quem dá a matéria.
+// Quem grava notas ou muda a avaliação espera pela vez. Só quem dá a matéria.
 func (q *Queries) LockAssessment(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, lockAssessment, id)
 	var id_2 pgtype.UUID

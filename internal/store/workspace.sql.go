@@ -442,6 +442,7 @@ select coalesce(max(roll_number), 0)::int from enrollments
  where workspace_id = cur_ws() and class_id = $1
 `
 
+// Só depois de LockClass.
 func (q *Queries) LastRollNumber(ctx context.Context, classID pgtype.UUID) (int32, error) {
 	row := q.db.QueryRow(ctx, lastRollNumber, classID)
 	var column_1 int32
@@ -722,6 +723,16 @@ func (q *Queries) ListTerms(ctx context.Context) ([]ListTermsRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockClass = `-- name: LockClass :exec
+select 1 from classes where workspace_id = cur_ws() and id = $1 for no key update
+`
+
+// Quem dá números da chamada espera pela vez, senão dois alunos ficavam com o mesmo.
+func (q *Queries) LockClass(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, lockClass, id)
+	return err
 }
 
 const myRole = `-- name: MyRole :one

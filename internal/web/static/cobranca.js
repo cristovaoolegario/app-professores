@@ -52,14 +52,16 @@ export async function show(main, me, _setBadge, reload) {
     api("GET", `${space}/billing`), api("GET", `${space}/courses`), api("GET", `${space}/classes`),
   ]);
   const problem = h("p", { class: "alert", role: "alert" });
-  const run = (work) => async (event) => {
+  // Uma mudança de cada vez: pagar e desfazer ao mesmo tempo podiam chegar trocados.
+  const run = (work) => async () => {
     problem.textContent = "";
-    event.target.disabled = true;
+    const buttons = [...main.querySelectorAll(".bills button")];
+    buttons.forEach((b) => { b.disabled = true; });
     try {
       await work();
     } catch (e) {
       problem.textContent = e.status === 409 ? "As aulas deste mês mudaram. Abra a tela de novo para ver o total certo." : e.message;
-      event.target.disabled = false;
+      buttons.forEach((b) => { b.disabled = false; });
     }
   };
 

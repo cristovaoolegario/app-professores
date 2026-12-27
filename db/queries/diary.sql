@@ -45,6 +45,7 @@ select id, term_id, kind, title, held_on, weight, max_score from assessments
 -- O aparelho pode trazer o ID: assim lança notas nela antes de ela chegar aqui.
 insert into assessments (id, workspace_id, course_id, class_id, term_id, kind, title, held_on, weight, max_score)
 values (coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), cur_ws(), @course_id, @class_id, @term_id, @kind, @title, @held_on, @weight, @max_score)
+on conflict do nothing -- o mesmo envio, repetido ao mesmo tempo, ou outra recuperação
 returning id, term_id, kind, title, held_on, weight, max_score;
 
 -- name: GetAssessment :one
@@ -58,7 +59,7 @@ on conflict (workspace_id, assessment_id, student_id) do update set value = excl
 returning student_id, value, version;
 
 -- name: LockAssessment :one
--- Quem grava notas com base numa anterior espera pela vez. Só quem dá a matéria.
+-- Quem grava notas ou muda a avaliação espera pela vez. Só quem dá a matéria.
 select id from assessments where workspace_id = cur_ws() and id = @id for no key update;
 
 -- name: GetScore :one

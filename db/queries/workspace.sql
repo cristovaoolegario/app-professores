@@ -63,7 +63,12 @@ select s.id, s.name, e.roll_number, e.joined_on, e.left_on,
  where e.workspace_id = cur_ws() and e.class_id = @class_id
  order by e.roll_number;
 
+-- name: LockClass :exec
+-- Quem dá números da chamada espera pela vez, senão dois alunos ficavam com o mesmo.
+select 1 from classes where workspace_id = cur_ws() and id = @id for no key update;
+
 -- name: LastRollNumber :one
+-- Só depois de LockClass.
 select coalesce(max(roll_number), 0)::int from enrollments
  where workspace_id = cur_ws() and class_id = @class_id;
 
