@@ -9,6 +9,7 @@ import { roles } from "./invites.js";
 import { message } from "./materia.js";
 import { manages } from "./periodos.js";
 import { teacherSelect } from "./turma.js";
+import { place } from "./lugar.js";
 
 const help = {
   admin: "Faz tudo: também convida, muda papéis, muda as regras e apaga turmas.",
@@ -26,7 +27,7 @@ function roleField(value) {
 }
 
 export async function show(main, me, _setBadge, reload) {
-  const ws = me.workspaces.find((w) => w.id === location.pathname.split("/")[2]);
+  const ws = me.workspaces.find((w) => w.id === place.path.split("/")[2]);
   if (ws?.kind !== "school") {
     message(main, "Equipe", "Esta escola não existe ou já não faz parte dela.");
     return;
@@ -99,7 +100,7 @@ export async function show(main, me, _setBadge, reload) {
       await flush();
       if (waiting().some((e) => e.ws === ws.id)) throw new Error("Há chamadas desta escola por enviar. Envie-as antes de sair.");
       await api("DELETE", `${space}/members/${me.id}`);
-      location.assign("/ajustes");
+      place.go("/ajustes");
     },
   });
 

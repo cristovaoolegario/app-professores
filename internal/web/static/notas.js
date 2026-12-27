@@ -4,6 +4,7 @@ import { dialog } from "./dialog.js";
 import { fill, h } from "./dom.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 import { editTerms, manages, termWord } from "./periodos.js";
+import { place } from "./lugar.js";
 
 // As notas andam em centésimos (750 = 7,5), como na API.
 const decimal = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2, useGrouping: false });
@@ -21,8 +22,8 @@ export function read(text, max) {
 }
 
 export async function open(main, me) {
-  const [, , ws, , courseId] = location.pathname.split("/");
-  const query = new URLSearchParams(location.search);
+  const [, , ws, , courseId] = place.path.split("/");
+  const query = new URLSearchParams(place.search);
   const today = isoDate(new Date());
   const space = `/workspaces/${ws}`;
   const path = `${space}/courses/${courseId}`;
@@ -54,7 +55,7 @@ export async function open(main, me) {
     empty(`Ainda não há bimestres nem trimestres em ${group.school_year}. É preciso defini-los antes das notas.`,
       manages(workspace) && h("button", {
         class: "button primary define", type: "button",
-        onclick: () => editTerms({ workspace, year: group.school_year, onSaved: () => location.reload() }),
+        onclick: () => editTerms({ workspace, year: group.school_year, onSaved: () => place.reload() }),
       }, "Definir bimestres"));
     return;
   }
@@ -318,7 +319,7 @@ export async function open(main, me) {
       choose(t, a);
       const search = new URLSearchParams(term ? { periodo: term.number } : { periodo: "ano" });
       if (a) search.set("avaliacao", a);
-      history.replaceState(null, "", `?${search}`);
+      place.rename(`?${search}`);
       render();
     };
     const option = (t, text, label) => h("button", {

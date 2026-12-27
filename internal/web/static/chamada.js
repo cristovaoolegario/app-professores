@@ -5,6 +5,7 @@ import { fill, h } from "./dom.js";
 import { alone, deliver, note, register, showWaiting } from "./envio.js";
 import { drop, entryKey, keep, waitingFor } from "./guardado.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
+import { place } from "./lugar.js";
 
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
 
@@ -34,17 +35,17 @@ async function neighbor(space, courseId, day, time, step, today) {
 }
 
 export async function show(main, me) {
-  const [, , ws, , courseId] = location.pathname.split("/");
-  const query = new URLSearchParams(location.search);
+  const [, , ws, , courseId] = place.path.split("/");
+  const query = new URLSearchParams(place.search);
   const today = isoDate(new Date());
   const day = query.get("dia") ?? today;
   const time = query.get("hora") ?? "";
   const space = `/workspaces/${ws}`;
-  const open = (l) => `${location.pathname}?dia=${l.day}&hora=${l.starts_at.slice(0, 5)}`;
+  const open = (l) => `${place.path}?dia=${l.day}&hora=${l.starts_at.slice(0, 5)}`;
 
   if (!query.has("dia")) { // vem de outra tela da turma: abre a aula mais recente
     const latest = await neighbor(space, courseId, isoDate(addDays(new Date(), 1)), "", -1, today);
-    if (latest) location.replace(open(latest));
+    if (latest) place.replace(open(latest));
     else message(main, "Chamada", "Ainda não houve aulas desta matéria.");
     return;
   }
@@ -199,7 +200,7 @@ export async function show(main, me) {
           queued = true;
           stored = next;
           taken = true;
-          showWaiting(() => location.reload());
+          showWaiting(() => place.reload());
         }
         throw e;
       }
@@ -283,7 +284,7 @@ export async function show(main, me) {
     if (cancelled && taken) await api("DELETE", `${space}/lessons/${lessonId}/attendance`);
     await api("PATCH", `${space}/lessons/${lessonId}`, { cancelled, cancel_reason: reason });
     stored = marks; // nada por gravar: não pergunta ao sair
-    location.reload();
+    place.reload();
   }
 
   // Uma aula extra pode mudar de dia ou desaparecer; a do horário fica marcada como não dada.
@@ -298,8 +299,8 @@ export async function show(main, me) {
       me,
       choices: [{ space, course }],
       lesson: { ...registered, attendance_taken_at: taken },
-      onSaved: (d, t) => location.replace(open({ day: d, starts_at: t })),
-      onDeleted: () => location.replace(`/semana?data=${day}`),
+      onSaved: (d, t) => place.replace(open({ day: d, starts_at: t })),
+      onDeleted: () => place.replace(`/semana?data=${day}`),
     }));
   }
 
@@ -310,7 +311,7 @@ export async function show(main, me) {
       move.textContent = "";
       try {
         const l = await neighbor(space, courseId, day, lesson.starts_at.slice(0, 5), step, today);
-        if (l) location.assign(open(l));
+        if (l) place.go(open(l));
         else move.textContent = none;
       } catch (e) {
         move.textContent = e.message;

@@ -1,0 +1,33 @@
+/* Só na demonstração: a faixa do topo, o passeio e as vistas da apresentação. */
+.install { display: none !important; }
+.picture { scrollbar-width: none; }
+
+html:has(.demo) { scroll-padding-top: 58px; }
+.demo { padding-top: 44px; }
+.demo-bar { position: fixed; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 8px 0 16px; background: var(--ink); color: #fff; font-size: 15px; }
+.demo-bar p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-bar button, .demo-bar a { flex: none; display: flex; align-items: center; height: 44px; padding: 0 10px; border: 0; background: none; color: #fff; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+.tour-ring { position: fixed; z-index: 2; border: 4px solid #ffb800; border-radius: 16px; pointer-events: none; }
+.tour { position: fixed; z-index: 4; left: 12px; right: 12px; bottom: 12px; padding: 14px 16px 16px; border-radius: 16px; background: var(--yellow); color: var(--ink); box-shadow: 0 6px 24px rgb(22 32 58 / 0.28); }
+.tour.top { top: 56px; bottom: auto; }
+.tour header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 15px; }
+.tour h2 { font-size: 20px; line-height: 1.2; }
+.tour h2:focus { outline: none; }
+.tour-text { margin: 6px 0 14px; }
+.tour-close { margin: -6px -8px -6px 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tour-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.tour-buttons .button { flex: 1 1 auto; border-color: transparent; }
+.tour-buttons .button.primary { border-color: var(--blue); }
+
+.demo-notice { position: fixed; z-index: 5; left: 50%; top: 56px; translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); padding: 12px 18px; border-radius: 10px; background: var(--ink); color: #fff; }
+
+@media (max-width: 479px) {
+  .demo-bar span { display: none; }
+}
+@media (min-width: 900px) {
+  .demo { min-height: 100vh; }
+  .demo > nav { top: 44px; height: calc(100vh - 44px); }
+  .tour { left: auto; right: 24px; bottom: 24px; width: 360px; padding: 18px 20px 20px; }
+  .tour h2 { font-size: 22px; }
+}

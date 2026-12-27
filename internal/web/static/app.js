@@ -10,6 +10,7 @@ import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
 import * as semana from "./semana.js";
 import * as turmas from "./turmas.js";
+import { place, worker } from "./lugar.js";
 
 const screens = [
   [/^\/hoje$/, { title: "Hoje", show: hoje.show }],
@@ -39,12 +40,12 @@ function showPerson(me) {
   person.hidden = false;
 }
 
-const [, screen] = screens.find(([path]) => path.test(location.pathname));
+const [, screen] = screens.find(([path]) => path.test(place.path));
 document.title = `${screen.title} | Diário do professor`;
 // As telas de uma matéria e a cobrança ficam dentro de Turmas; a equipe, dentro de Ajustes.
-if (location.pathname.endsWith("/equipe")) nav.querySelector('a[href="/ajustes"]:not(.person)').setAttribute("aria-current", "true");
-else if (/^\/(espacos\/|cobranca)/.test(location.pathname)) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
-nav.querySelector(`a[href="${location.pathname}"]:not(.person)`)?.setAttribute("aria-current", "page");
+if (place.path.endsWith("/equipe")) nav.querySelector('a[href="/ajustes"]:not(.person)').setAttribute("aria-current", "true");
+else if (/^\/(espacos\/|cobranca)/.test(place.path)) nav.querySelector('a[href="/turmas"]').setAttribute("aria-current", "true");
+nav.querySelector(`a[href="${place.path}"]:not(.person)`)?.setAttribute("aria-current", "page");
 
 let started = false;
 
@@ -52,9 +53,9 @@ let started = false;
 async function ready(me) {
   if (started) return;
   started = true;
-  watch(document.getElementById("net"), () => location.reload());
+  watch(document.getElementById("net"), () => place.reload());
   try {
-    if (!await navigator.serviceWorker?.register("/sw.js")) return;
+    if (!worker || !await navigator.serviceWorker?.register(worker)) return;
     navigator.storage?.persist?.(); // pede para não apagar as chamadas por enviar
     await prepare(me);
   } catch (e) {
@@ -72,10 +73,10 @@ async function open() {
     console.error(e);
     main.replaceChildren(h("div", { class: "page" },
       h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet. Sem ela, só abrem Hoje, a Semana e as chamadas de hoje em diante ou por fazer."),
-      h("button", { class: "button primary", onclick: () => location.reload() }, "Tentar de novo")));
+      h("button", { class: "button primary", onclick: () => place.reload() }, "Tentar de novo")));
   }
 }
 open();
 
 // Ao voltar atrás, o navegador pode mostrar a página como estava.
-addEventListener("pageshow", (event) => event.persisted && location.reload());
+addEventListener("pageshow", (event) => event.persisted && place.reload());

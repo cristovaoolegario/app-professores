@@ -20,6 +20,9 @@ import (
 //go:embed static *.html sw.js
 var files embed.FS
 
+// Files são as telas, para montar a demonstração.
+func Files() fs.FS { return files }
+
 var pages = template.Must(template.ParseFS(files, "*.html"))
 
 // O que cada página pode carregar: só ficheiros nossos, sem código nem estilos

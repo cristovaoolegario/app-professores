@@ -1,4 +1,5 @@
 import { recall, remember, withWaiting } from "./guardado.js";
+import { place } from "./lugar.js";
 
 export class ApiError extends Error {
   constructor(message, status = 0) {
@@ -47,7 +48,7 @@ export async function api(method, path, body, { wait, ...options } = {}) {
   }
   setOffline(false);
   if (response.status === 401) {
-    location.replace("/entrar");
+    place.replace("/entrar");
     return new Promise(() => {}); // a página vai mudar
   }
   if (!response.ok) throw new ApiError("Não deu certo. Tente de novo.", response.status);
@@ -56,4 +57,8 @@ export async function api(method, path, body, { wait, ...options } = {}) {
     return withWaiting(path, data);
   }
   return data;
+}
+
+export async function signOut() {
+  if (!(await fetch("/auth/logout", { method: "POST" })).ok) throw new Error();
 }

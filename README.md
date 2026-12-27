@@ -14,6 +14,7 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `internal/backup` — cópias cifradas do banco e reposição
 - `cmd/api` — `serve`, `migrate`, `create-school`, `backup-key`, `backup` e `restore`
 - `e2e` — testes contra o binário real, Postgres e Mailpit, pela API e no navegador (Playwright)
+- `site` — apresentação e demonstração para o GitHub Pages; `cmd/site` monta-as numa pasta
 
 ## Rodar
 
@@ -65,6 +66,12 @@ APP_DB_PASSWORD=… api migrate                     # depois de repor: senha do 
 A chave privada guarda-se fora do servidor, em dois lugares: quem entrar no servidor não abre as cópias, e quem a perder também não. Cada cópia nova apaga as que têm mais de 30 dias (`-days`), o prazo que o aviso de privacidade diz. Sessões e links de entrada não vão na cópia: depois de repor, toda a gente entra de novo.
 
 **Depois de repor, apagar outra vez** as contas e os alunos apagados desde essa cópia. Nada no banco reposto diz quais são: por enquanto, é preciso anotar os pedidos fora dele.
+
+## Apresentação e demonstração
+
+`go run ./cmd/site PASTA` monta o site. O workflow `pages.yml` faz o mesmo e põe-no no GitHub Pages a cada mudança no `main`; no repositório, Settings, Pages, a origem tem de ser "GitHub Actions".
+
+A demonstração são as telas de `internal/web`, com três módulos trocados pelos de `site/demo`: `lugar.js` (endereços depois do `#`), `api.js` (responde no lugar do servidor) e `guardado.js`. Uma rota nova da API que uma tela use tem de entrar também em `site/demo/api.js`. As regras de notas e faltas estão repetidas em `regras.js`, e um E2E compara-as com `internal/rules`. Os dados são inventados, o relógio está parado numa terça de junho, e a CSP não deixa a página falar com ninguém.
 
 ## Testar
 
