@@ -201,24 +201,29 @@ func createAssessment(r *request) (any, error) {
 		ID: in.ID, CourseID: course.ID, ClassID: course.ClassID, TermID: in.TermID, Kind: in.Kind,
 		Title: title, HeldOn: in.HeldOn, Weight: or(in.Weight, 1), MaxScore: or(in.MaxScore, rules.Scale),
 	}
-	if in.ID.Valid {
-		now, err := r.q.GetAssessment(r.Context(), in.ID)
-		if err == nil && now.CourseID == course.ID {
-			return r.sentBefore(now, p)
-		}
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return nil, err
-		}
-	}
 	assessment, err := r.q.CreateAssessment(r.Context(), p)
+	if errors.Is(err, pgx.ErrNoRows) { // já há uma com este ID, ou outra recuperação
+		return r.sentBefore(p)
+	}
 	return created{assessment}, err
 }
 
 // sentBefore responde a um pedido repetido: a avaliação já cá está. Se entretanto a
 // mudaram, 412.
-func (r *request) sentBefore(now store.GetAssessmentRow, p store.CreateAssessmentParams) (any, error) {
-	if _, err := r.q.LockAssessment(r.Context(), now.ID); err != nil {
-		return nil, ownOnly(err)
+func (r *request) sentBefore(p store.CreateAssessmentParams) (any, error) {
+	_, err := r.q.LockAssessment(r.Context(), p.ID)
+	if errors.Is(err, pgx.ErrNoRows) { // é outra recuperação, ou de outro espaço
+		return nil, errAssessmentTaken
+	}
+	if err != nil {
+		return nil, err
+	}
+	now, err := r.q.GetAssessment(r.Context(), p.ID)
+	if err != nil {
+		return nil, err
+	}
+	if now.CourseID != p.CourseID {
+		return nil, errAssessmentTaken
 	}
 	sent := assessmentData{p.Kind, p.Title, p.HeldOn, p.Weight, p.MaxScore}
 	if now.TermID != p.TermID || !dataOf(now).same(sent) {
@@ -227,7 +232,10 @@ func (r *request) sentBefore(now store.GetAssessmentRow, p store.CreateAssessmen
 	return created{now}, nil
 }
 
-var errAssessmentChanged = apiError{http.StatusPreconditionFailed, "a avaliação mudou noutro aparelho"}
+var (
+	errAssessmentTaken   = apiError{http.StatusConflict, "já existe"}
+	errAssessmentChanged = apiError{http.StatusPreconditionFailed, "a avaliação mudou noutro aparelho"}
+)
 
 // assessmentData é o que se pode corrigir numa avaliação.
 type assessmentData struct {
@@ -292,6 +300,11 @@ func putScore(r *request) (any, error) {
 	if err := json.Unmarshal(in.Value, &value); err != nil {
 		return nil, invalid("value: null ou a nota em centésimos")
 	}
+	// Prende a avaliação até ao fim da transação: nem outra nota nem outro máximo
+	// entram a meio.
+	if _, err := r.q.LockAssessment(r.Context(), assessment.ID); err != nil {
+		return nil, ownOnly(err)
+	}
 	if len(in.Base) > 0 {
 		if err := json.Unmarshal(in.Base, &base); err != nil {
 			return nil, invalid("base: null ou a nota de antes")
@@ -310,11 +323,8 @@ func putScore(r *request) (any, error) {
 }
 
 // sameScore confirma que a nota ainda é base, ou já é a que se quer gravar (o
-// pedido repetiu-se). Prende a avaliação até ao fim da transação.
+// pedido repetiu-se). A avaliação já está presa.
 func (r *request) sameScore(assessment, student pgtype.UUID, base, value *int32) error {
-	if _, err := r.q.LockAssessment(r.Context(), assessment); err != nil {
-		return ownOnly(err)
-	}
 	var now *int32
 	saved, err := r.q.GetScore(r.Context(), store.GetScoreParams{AssessmentID: assessment, StudentID: student})
 	if err == nil {

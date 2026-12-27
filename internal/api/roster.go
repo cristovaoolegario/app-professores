@@ -143,6 +143,9 @@ func (r *request) enroll(class pgtype.UUID, names []string) error {
 	if len(names) == 0 || len(names) > maxStudentsPerList {
 		return invalid("names: de 1 a 200 alunos por lista")
 	}
+	if err := r.q.LockClass(r.Context(), class); err != nil {
+		return err
+	}
 	last, err := r.q.LastRollNumber(r.Context(), class)
 	if err != nil {
 		return err

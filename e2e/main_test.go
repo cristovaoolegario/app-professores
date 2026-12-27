@@ -87,7 +87,11 @@ func setup(m *testing.M) (code int, err error) {
 	if runtime.GOOS == "windows" {
 		apiBinary += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-o", apiBinary, "../cmd/api").CombinedOutput(); err != nil {
+	build := []string{"build", "-o", apiBinary}
+	if os.Getenv("E2E_RACE") != "" { // precisa de um compilador de C
+		build = append(build, "-race")
+	}
+	if out, err := exec.Command("go", append(build, "../cmd/api")...).CombinedOutput(); err != nil {
 		return 0, fmt.Errorf("go build: %w\n%s", err, out)
 	}
 
@@ -96,6 +100,14 @@ func setup(m *testing.M) (code int, err error) {
 		return 0, err
 	}
 	baseURL = "http://" + addr
+	if os.Getenv("E2E_SLOW") != "" {
+		network, err := slowNetwork(baseURL)
+		if err != nil {
+			return 0, err
+		}
+		defer network.Close()
+		baseURL = network.URL
+	}
 	google = newFakeGoogle()
 	defer google.Close()
 	app := *server
@@ -123,6 +135,10 @@ func setup(m *testing.M) (code int, err error) {
 	defer func() {
 		_ = serve.Process.Kill()
 		_ = serve.Wait()
+		if strings.Contains(log.String(), "WARNING: DATA RACE") {
+			fmt.Println("FALHOU: a API mexeu na mesma memória ao mesmo tempo (procure DATA RACE)")
+			code = 1
+		}
 		if code != 0 {
 			fmt.Printf("log da API:\n%s", log.String())
 		}
@@ -188,6 +204,12 @@ func newClient(t *testing.T) *client {
 
 // newEmail não usa "u": o acaso já escreveu "null" num, e jsLeak apanhou-o na tela.
 func newEmail() string { return randomName() + "@exemplo.com" }
+
+func randomID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // nunca falha
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
 
 func randomName() string { return strings.ReplaceAll(strings.ToLower(rand.Text()), "u", "8") }
 

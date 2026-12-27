@@ -34,14 +34,14 @@ func prepared(t *testing.T, s screen, c *client, when string) *tab {
 
 func (p *tab) ready() {
 	p.t.Helper()
-	ok, err := p.Evaluate(`async () => {
-		for (let i = 0; i < 150; i++) {
+	ok, err := p.Evaluate(`async (longest) => {
+		for (const start = performance.now(); performance.now() - start < longest;) {
 			const worker = (await navigator.serviceWorker.getRegistration())?.active;
 			if (localStorage.getItem("preparado") && worker?.state === "activated") return true;
 			await new Promise((r) => setTimeout(r, 100));
 		}
 		return false;
-	}`)
+	}`, (patience * 3 / 2).Milliseconds())
 	must(p.t, err)
 	if ok != true {
 		p.t.Fatal("não ficou pronto para abrir sem internet")

@@ -5,6 +5,7 @@ package e2e
 import (
 	"slices"
 	"testing"
+	"time"
 
 	pw "github.com/mxschmitt/playwright-go"
 )
@@ -164,8 +165,16 @@ func TestScreenBilling(t *testing.T) {
 			p.click("button", "Marcar como pago: Lia, Reforço")
 			p.sees(p.Locator(".groups > .alert"), "As aulas deste mês mudaram.")
 			p.open("/cobranca")
+			// Com a rede lenta, não se pode desfazer o que ainda está a ser enviado.
+			must(t, p.Route("**/payments/*", func(r pw.Route) {
+				time.Sleep(time.Second)
+				_ = r.Continue()
+			}))
 			p.click("button", "Marcar como pago: Lia, Reforço")
+			must(t, expectUI.Locator(p.role("button", "Desfazer pagamento: Lia, Reforço")).ToBeDisabled())
+			p.sees(row("Lia"), "Pago em 20/06")
 			p.sees(row("Lia"), "R$ 322,00")
+			must(t, p.Unroute("**/payments/*"))
 			p.click("button", "Desfazer pagamento: Lia, Reforço")
 			p.sees(row("Lia"), "Por receber")
 

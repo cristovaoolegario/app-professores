@@ -94,6 +94,13 @@ docker compose down -v                    # apaga tudo
 
 Na primeira vez, os E2E descarregam o Playwright e o Chromium (cerca de 200 MB, para a cache do utilizador).
 
+Para procurar corridas nos E2E há duas variáveis:
+
+- `E2E_RACE=1` compila a API com `-race` e falha se ela mexer na mesma memória ao mesmo tempo. Precisa de um compilador de C; o CI usa-a sempre.
+- `E2E_SLOW=250ms` atrasa ao acaso, até esse tempo, cada pedido e cada resposta das telas. Demora mais de quatro minutos e não corre no CI: usar depois de mexer nas telas, com `-timeout 20m`.
+
+Os testes de `e2e/race_test.go` fazem pedidos mesmo ao mesmo tempo: prendem a base, esperam que todos lá cheguem e soltam-na.
+
 No Windows sem Git Bash, `go test ./...` em vez do primeiro script. Depois de mudar `db/queries` ou `db/migrations`, correr `sqlc generate` (versão em `scripts/install-tools.sh`).
 
 ## API
@@ -146,7 +153,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16; instala o pacote de `deploy` de raiz | qualquer teste |
-| e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
+| e2e | com a API compilada com `-race`: login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador; pedidos simultâneos | qualquer teste, ou acesso simultâneo à mesma memória |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |

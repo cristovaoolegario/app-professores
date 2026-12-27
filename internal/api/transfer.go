@@ -47,6 +47,9 @@ func transferStudent(r *request) (any, error) {
 	if n == 0 {
 		return nil, apiError{http.StatusConflict, "o aluno já não está nesta turma"}
 	}
+	if err := r.q.LockClass(ctx, in.ClassID); err != nil {
+		return nil, err
+	}
 	last, err := r.q.LastRollNumber(ctx, in.ClassID)
 	if err != nil {
 		return nil, err

@@ -72,7 +72,15 @@ func stopBrowsers() {
 
 var jsLeak = regexp.MustCompile(`false|undefined|null|NaN|\[object`)
 
-var expectUI = pw.NewPlaywrightAssertions(10_000)
+// Com a rede lenta (E2E_SLOW), uma busca de muitas semanas demora mais.
+var patience = func() time.Duration {
+	if os.Getenv("E2E_SLOW") != "" {
+		return 40 * time.Second
+	}
+	return 10 * time.Second
+}()
+
+var expectUI = pw.NewPlaywrightAssertions(float64(patience.Milliseconds()))
 
 type screen struct {
 	name          string
