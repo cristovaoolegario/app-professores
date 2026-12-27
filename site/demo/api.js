@@ -214,7 +214,7 @@ const routes = [
     if (db.lessons.some((l) => l.course_id === course_id && l.held_on === body.held_on && l.starts_at === starts_at)) fail(409);
     return add(db.lessons, { ws, id: newId(), course_id, topic: null, content_taught: null, attendance_taken_at: null, cancelled_at: null, cancel_reason: null, version: 1, ...body, starts_at });
   }],
-  ["PATCH", "/lessons/:", (ws, [id], { cancelled, cancel_reason, ...body }) => {
+  ["PATCH", "/lessons/:", (ws, [id], { cancelled, cancel_reason, base: _base, ...body }) => {
     const lesson = Object.assign(find(db.lessons, ws, id), body);
     lesson.starts_at = clock(lesson.starts_at);
     if (cancelled !== undefined) Object.assign(lesson, { cancelled_at: cancelled ? nowText() : null, cancel_reason: cancelled ? cancel_reason ?? null : null });
@@ -235,7 +235,7 @@ const routes = [
   }],
   ["GET", "/courses/:/assessments", (ws, [id]) => own(db.assessments, ws).filter((a) => a.course_id === id).sort(by("held_on", "title"))],
   ["POST", "/courses/:/assessments", (ws, [course_id], body) => add(db.assessments, { ws, id: newId(), course_id, ...body })],
-  ["PATCH", "/assessments/:", (ws, [id], body) => {
+  ["PATCH", "/assessments/:", (ws, [id], { base: _base, ...body }) => {
     if (Object.entries(db.scores).some(([k, v]) => k.startsWith(`${id} `) && v > body.max_score)) fail(422);
     return Object.assign(find(db.assessments, ws, id), body);
   }],

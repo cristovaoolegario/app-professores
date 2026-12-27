@@ -143,12 +143,13 @@ func (q *Queries) CourseTerms(ctx context.Context, schoolYear int32) ([]CourseTe
 }
 
 const createAssessment = `-- name: CreateAssessment :one
-insert into assessments (workspace_id, course_id, class_id, term_id, kind, title, held_on, weight, max_score)
-values (cur_ws(), $1, $2, $3, $4, $5, $6, $7, $8)
+insert into assessments (id, workspace_id, course_id, class_id, term_id, kind, title, held_on, weight, max_score)
+values (coalesce($1::uuid, gen_random_uuid()), cur_ws(), $2, $3, $4, $5, $6, $7, $8, $9)
 returning id, term_id, kind, title, held_on, weight, max_score
 `
 
 type CreateAssessmentParams struct {
+	ID       pgtype.UUID    `json:"id"`
 	CourseID pgtype.UUID    `json:"course_id"`
 	ClassID  pgtype.UUID    `json:"class_id"`
 	TermID   pgtype.UUID    `json:"term_id"`
@@ -169,8 +170,10 @@ type CreateAssessmentRow struct {
 	MaxScore int32          `json:"max_score"`
 }
 
+// O aparelho pode trazer o ID: assim lança notas nela antes de ela chegar aqui.
 func (q *Queries) CreateAssessment(ctx context.Context, arg CreateAssessmentParams) (CreateAssessmentRow, error) {
 	row := q.db.QueryRow(ctx, createAssessment,
+		arg.ID,
 		arg.CourseID,
 		arg.ClassID,
 		arg.TermID,
@@ -292,19 +295,36 @@ func (q *Queries) DeleteScore(ctx context.Context, arg DeleteScoreParams) (int64
 }
 
 const getAssessment = `-- name: GetAssessment :one
-select id, class_id, course_id from assessments where workspace_id = cur_ws() and id = $1
+select id, class_id, course_id, term_id, kind, title, held_on, weight, max_score
+  from assessments where workspace_id = cur_ws() and id = $1
 `
 
 type GetAssessmentRow struct {
-	ID       pgtype.UUID `json:"id"`
-	ClassID  pgtype.UUID `json:"class_id"`
-	CourseID pgtype.UUID `json:"course_id"`
+	ID       pgtype.UUID    `json:"id"`
+	ClassID  pgtype.UUID    `json:"class_id"`
+	CourseID pgtype.UUID    `json:"course_id"`
+	TermID   pgtype.UUID    `json:"term_id"`
+	Kind     AssessmentKind `json:"kind"`
+	Title    string         `json:"title"`
+	HeldOn   pgtype.Date    `json:"held_on"`
+	Weight   int32          `json:"weight"`
+	MaxScore int32          `json:"max_score"`
 }
 
 func (q *Queries) GetAssessment(ctx context.Context, id pgtype.UUID) (GetAssessmentRow, error) {
 	row := q.db.QueryRow(ctx, getAssessment, id)
 	var i GetAssessmentRow
-	err := row.Scan(&i.ID, &i.ClassID, &i.CourseID)
+	err := row.Scan(
+		&i.ID,
+		&i.ClassID,
+		&i.CourseID,
+		&i.TermID,
+		&i.Kind,
+		&i.Title,
+		&i.HeldOn,
+		&i.Weight,
+		&i.MaxScore,
+	)
 	return i, err
 }
 
@@ -497,6 +517,18 @@ func (q *Queries) LockAssessment(ctx context.Context, id pgtype.UUID) (pgtype.UU
 	var id_2 pgtype.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const lockContent = `-- name: LockContent :one
+select coalesce(content_taught, '')::text as content_taught
+  from lessons where workspace_id = cur_ws() and id = $1 for update
+`
+
+func (q *Queries) LockContent(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockContent, id)
+	var content_taught string
+	err := row.Scan(&content_taught)
+	return content_taught, err
 }
 
 const lockLesson = `-- name: LockLesson :one

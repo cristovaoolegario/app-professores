@@ -176,6 +176,7 @@ func createAssessment(r *request) (any, error) {
 		return nil, err
 	}
 	var in struct {
+		ID       pgtype.UUID          `json:"id"` // opcional; repetir o pedido não cria outra
 		TermID   pgtype.UUID          `json:"term_id"`
 		Kind     store.AssessmentKind `json:"kind"`
 		Title    string               `json:"title"`
@@ -196,11 +197,55 @@ func createAssessment(r *request) (any, error) {
 	if err := r.termOfYear(in.TermID, course.SchoolYear); err != nil {
 		return nil, err
 	}
-	assessment, err := r.q.CreateAssessment(r.Context(), store.CreateAssessmentParams{
-		CourseID: course.ID, ClassID: course.ClassID, TermID: in.TermID, Kind: in.Kind,
+	p := store.CreateAssessmentParams{
+		ID: in.ID, CourseID: course.ID, ClassID: course.ClassID, TermID: in.TermID, Kind: in.Kind,
 		Title: title, HeldOn: in.HeldOn, Weight: or(in.Weight, 1), MaxScore: or(in.MaxScore, rules.Scale),
-	})
+	}
+	if in.ID.Valid {
+		now, err := r.q.GetAssessment(r.Context(), in.ID)
+		if err == nil && now.CourseID == course.ID {
+			return r.sentBefore(now, p)
+		}
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
+	assessment, err := r.q.CreateAssessment(r.Context(), p)
 	return created{assessment}, err
+}
+
+// sentBefore responde a um pedido repetido: a avaliação já cá está. Se entretanto a
+// mudaram, 412.
+func (r *request) sentBefore(now store.GetAssessmentRow, p store.CreateAssessmentParams) (any, error) {
+	if _, err := r.q.LockAssessment(r.Context(), now.ID); err != nil {
+		return nil, ownOnly(err)
+	}
+	sent := assessmentData{p.Kind, p.Title, p.HeldOn, p.Weight, p.MaxScore}
+	if now.TermID != p.TermID || !dataOf(now).same(sent) {
+		return nil, errAssessmentChanged
+	}
+	return created{now}, nil
+}
+
+var errAssessmentChanged = apiError{http.StatusPreconditionFailed, "a avaliação mudou noutro aparelho"}
+
+// assessmentData é o que se pode corrigir numa avaliação.
+type assessmentData struct {
+	Kind     store.AssessmentKind `json:"kind"`
+	Title    string               `json:"title"`
+	HeldOn   pgtype.Date          `json:"held_on"`
+	Weight   int32                `json:"weight"`
+	MaxScore int32                `json:"max_score"`
+}
+
+func dataOf(a store.GetAssessmentRow) assessmentData {
+	return assessmentData{a.Kind, a.Title, a.HeldOn, a.Weight, a.MaxScore}
+}
+
+func (a assessmentData) same(b assessmentData) bool {
+	date := a.HeldOn.Valid == b.HeldOn.Valid && a.HeldOn.Time.Equal(b.HeldOn.Time)
+	a.HeldOn, b.HeldOn = pgtype.Date{}, pgtype.Date{}
+	return date && a == b
 }
 
 // termOfYear exige um período do ano da turma, senão a nota nunca entraria na média.
@@ -309,7 +354,7 @@ func (r *request) scoreKey() (a store.GetAssessmentRow, student pgtype.UUID, err
 	return a, student, err
 }
 
-func or(v *int32, fallback int32) int32 {
+func or[T any](v *T, fallback T) T {
 	if v == nil {
 		return fallback
 	}

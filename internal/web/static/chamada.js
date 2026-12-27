@@ -2,8 +2,9 @@ import { api } from "./api.js";
 import { cancelLesson, editLesson } from "./aula.js";
 import { addDays, hour, isoDate, longDay, minutes, noClass, parse, periodLength } from "./dates.js";
 import { fill, h } from "./dom.js";
-import { alone, deliver, note, register, showWaiting } from "./envio.js";
-import { drop, entryKey, keep, waitingFor } from "./guardado.js";
+import { alone, deliver, note, register, sendContent, showWaiting } from "./envio.js";
+import { entryKey } from "./fila.js";
+import { drop, keep, waitingFor } from "./guardado.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 import { place } from "./lugar.js";
 
@@ -156,7 +157,6 @@ export async function show(main, me) {
     finish.disabled = saving;
     undoButton.disabled = saving;
     if (editButton) editButton.disabled = saving || queued || changed(); // mudar de página perdia as marcas
-    content.lock(queued);
     after.hidden = pending;
     undoButton.hidden = !undo;
     const text = pending ? "" : `${queued ? "Guardada neste aparelho, por enviar" : "Chamada feita"}: ${away ? absences : "ninguém faltou"}`;
@@ -238,28 +238,48 @@ export async function show(main, me) {
     update();
   });
 
-  // O conteúdo da aula grava-se sozinho, pouco depois de parar de escrever.
-  // keepalive: o pedido chega ao fim mesmo que a pessoa saia da página.
+  // O conteúdo da aula grava-se sozinho, pouco depois de parar de escrever: fica
+  // logo no aparelho e só sai de lá quando o servidor o aceita.
   function contentField() {
     const status = h("p", { class: "muted", role: "status" });
     const area = h("textarea", { id: "content", rows: "2", maxlength: "4000", disabled: !mine });
-    let last = area.value = registered?.content_taught ?? "";
+    const own = `${key}|conteudo`; // como em fila.js
+    let server = registered?.content_taught ?? null;
+    const waitingHere = mine ? waitingFor(own) : undefined;
+    let last = waitingHere ? waitingHere.content : server;
     let timer;
-    const store = async () => {
+    let busy = false;
+    area.value = last ?? "";
+    const report = () => {
+      const left = waitingFor(own);
+      status.textContent = !left ? "Salvo."
+        : left.problem ? "Precisa da sua atenção: toque em Ver, no topo." : "Guardado neste aparelho, por enviar.";
+    };
+    const keepNow = () => {
       clearTimeout(timer);
-      const value = area.value;
-      if (value === last || !lessonId) return;
-      const before = last;
+      const value = area.value.trim() || null;
+      if (value === last) return false;
+      const before = waitingFor(own);
+      try {
+        keep({ ...record(), names: undefined, content: value, base: before ? before.base : server, rev: crypto.randomUUID() });
+      } catch {
+        status.textContent = "Não há espaço neste aparelho para guardar.";
+        return false;
+      }
       last = value;
+      return true;
+    };
+    const store = async () => {
+      if (!keepNow() || busy) return;
+      busy = true;
       status.textContent = "Salvando…";
       try {
-        await api("PATCH", `${space}/lessons/${lessonId}`, { content_taught: value.trim() || null },
-          { keepalive: true });
-        status.textContent = "Salvo.";
-      } catch (e) {
-        last = before;
-        status.textContent = e.message;
+        while (waitingFor(own) && !waitingFor(own).problem) await sendContent(own);
+      } catch {
+        // Sem rede: fica na fila, e segue quando ela voltar.
       }
+      busy = false;
+      report();
     };
     area.addEventListener("input", () => {
       status.textContent = "";
@@ -267,13 +287,21 @@ export async function show(main, me) {
       timer = setTimeout(store, 1000);
     });
     area.addEventListener("change", store);
-    addEventListener("pagehide", store);
-    const lock = (on) => {
-      if (!mine || area.readOnly === on) return;
-      area.readOnly = on; // sem a aula no servidor não há onde o guardar
-      status.textContent = on ? "Escreva depois de a chamada ser enviada." : "";
-    };
-    return { lock, element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
+    // A fechar a página não há tempo para a fila: o pedido sai já, e repeti-lo não faz mal.
+    addEventListener("pagehide", () => {
+      if (!keepNow() || !lessonId) return;
+      const { content, base } = waitingFor(own);
+      api("PATCH", `${space}/lessons/${lessonId}`, { content_taught: content, base }, { keepalive: true }).catch(() => {});
+    });
+    addEventListener("enviada", ({ detail }) => {
+      if (detail.key !== own) return;
+      server = detail.base;
+      lessonId = detail.lesson_id;
+      if (!busy) report();
+    });
+    addEventListener("fila", () => { if (!busy && waitingFor(own)?.problem) report(); });
+    if (waitingHere) report();
+    return { element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
   }
 
   const headButton = (label, onclick) => h("button", { class: "button edit-lesson", type: "button", onclick }, label);

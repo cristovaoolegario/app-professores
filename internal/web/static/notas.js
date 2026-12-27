@@ -1,6 +1,7 @@
 import { api } from "./api.js";
-import { sendScore } from "./envio.js";
-import { entryKey, keep, waiting, waitingFor } from "./guardado.js";
+import { deliverAssessment, removeAssessment, sendScore, showWaiting } from "./envio.js";
+import { assessmentKey, entryKey, kindOf } from "./fila.js";
+import { keep, waiting, waitingFor } from "./guardado.js";
 import { isoDate, shortDay } from "./dates.js";
 import { dialog } from "./dialog.js";
 import { fill, h } from "./dom.js";
@@ -70,7 +71,7 @@ export async function open(main, me) {
   // que se quer fica logo guardado no aparelho e só sai de lá quando o servidor o aceita.
   const cells = new Map();
   const keyOf = (c) => entryKey({ ws, assessment: c.assessment, student: c.student });
-  let queue = new Map(); // as notas desta matéria por enviar
+  let queue = new Map(); // o que falta enviar das notas desta matéria
   const cell = (assessment, student) => {
     const key = `${assessment} ${student}`;
     if (!cells.has(key)) cells.set(key, { assessment, student, saved: null, wanted: null, text: "" });
@@ -81,7 +82,7 @@ export async function open(main, me) {
     c.saved = c.wanted = s.value;
     c.text = plain(s.value);
   }
-  for (const e of mine ? waiting() : []) {
+  for (const e of mine ? waiting().filter((x) => kindOf(x) === "score") : []) {
     if (!assessments.some((a) => a.id === e.assessment) || !students.some((s) => s.student_id === e.student)) continue;
     const c = cell(e.assessment, e.student);
     c.wanted = e.value;
@@ -188,11 +189,13 @@ export async function open(main, me) {
     settle();
   });
   addEventListener("enviada", ({ detail }) => {
+    if (detail.course !== courseId) return;
     const c = [...cells.values()].find((x) => keyOf(x) === detail.key);
-    if (!c) return;
-    c.saved = detail.value;
-    c.done = true;
-    if (c.busy) return; // store trata do resto
+    if (c) {
+      c.saved = detail.base;
+      c.done = true;
+      if (c.busy) return; // store trata do resto
+    }
     sent = true;
     settle();
   });
@@ -200,7 +203,7 @@ export async function open(main, me) {
   // As médias são do servidor: não contam o que ainda não lá chegou.
   const stale = (s) => queue.size > 0 && assessments.some((a) => {
     const c = cell(a.id, s.student_id);
-    return !c.busy && queue.has(keyOf(c));
+    return !c.busy && (queue.has(keyOf(c)) || (c.wanted !== null && queue.has(assessmentKey(ws, a.id))));
   });
 
   // As médias são sempre as do servidor. Se chegar uma resposta antiga, ignora-a.
@@ -234,7 +237,7 @@ export async function open(main, me) {
 
   function advice(s) {
     if (selected && read(cell(selected.id, s.student_id).text, selected.max_score) === undefined) return range(selected);
-    if (stale(s)) return "A nota está guardada neste aparelho. A média muda quando ela for enviada.";
+    if (stale(s)) return "Há mudanças guardadas neste aparelho. A média muda quando forem enviadas.";
     const current = average(s, term);
     if (current.average === null) return `Ainda sem notas neste ${word}.`;
     const before = terms.filter((t) => t.number < term.number && average(s, t).average !== null)
@@ -442,7 +445,9 @@ export async function open(main, me) {
 
     const error = h("p", { class: "alert", role: "alert" });
     const send = h("button", { class: "button primary" }, a ? "Salvar" : "Criar");
-    const used = a && [...cells.values()].some((c) => c.assessment === a.id && (c.saved !== null || c.wanted !== null));
+    const given = a ? [...cells.values()].filter((c) => c.assessment === a.id && (c.saved !== null || c.wanted !== null)) : [];
+    const used = given.length > 0;
+    const tooLow = "Não deu certo. Já há notas lançadas acima desse valor.";
     const run = async (work) => {
       error.textContent = "";
       send.disabled = true;
@@ -454,8 +459,7 @@ export async function open(main, me) {
         render();
         await refresh();
       } catch (e) {
-        error.textContent = e.status === 422 && used
-          ? "Não deu certo. Já há notas lançadas acima desse valor." : e.message;
+        error.textContent = e.status === 422 && used ? tooLow : e.message;
       }
       send.disabled = false;
     };
@@ -464,13 +468,24 @@ export async function open(main, me) {
       const top = read(max.el.value, 1_000_000);
       if (!title.el.value.trim()) error.textContent = "Escreva o nome da avaliação.";
       else if (!top) error.textContent = "Em “Vale até”, use um número maior que zero, como 10.";
+      else if (given.some((c) => c.wanted > top)) error.textContent = tooLow;
       else {
         const data = {
           title: title.el.value.trim(), held_on: day.el.value || null, max_score: top,
           kind: recovery.checked ? "recovery" : "regular", weight: Number(weight.el.value),
         };
-        run(async () => (a ? await api("PATCH", `${space}/assessments/${a.id}`, data)
-          : await api("POST", `${path}/assessments`, { ...data, term_id: term.id })).id);
+        run(async () => {
+          // O ID nasce aqui: pode lançar notas nela antes de a internet voltar.
+          const id = a?.id ?? crypto.randomUUID();
+          const before = waitingFor(assessmentKey(ws, id));
+          const { title, held_on, max_score, kind, weight } = a ?? {};
+          const clash = await deliverAssessment({
+            user: me.id, ws, course_id: courseId, assessment: id, term_id: term.id, data,
+            base: before ? before.base : a ? { title, held_on, max_score, kind, weight } : null, class_name: group.name, subject: course.subject,
+          });
+          if (clash) showWaiting(() => place.reload());
+          return id;
+        });
       }
     } },
     title.label, h("div", { class: "pair" }, day.label, weight.label, max.label),
@@ -478,7 +493,7 @@ export async function open(main, me) {
     error, send,
     a && (used ? h("p", { class: "muted" }, "Para apagar a avaliação, apague primeiro as notas dela.")
       : h("button", { class: "button danger", type: "button", onclick: () => run(async () => {
-        await api("DELETE", `${space}/assessments/${a.id}`);
+        await removeAssessment(ws, a.id);
       }) }, "Apagar avaliação")));
     const el = dialog(a ? "Editar avaliação" : `Nova avaliação do ${termName(term)}`, form);
     title.el.focus();

@@ -42,12 +42,14 @@ select id, term_id, kind, title, held_on, weight, max_score from assessments
  where workspace_id = cur_ws() and course_id = @course_id order by held_on nulls last, title;
 
 -- name: CreateAssessment :one
-insert into assessments (workspace_id, course_id, class_id, term_id, kind, title, held_on, weight, max_score)
-values (cur_ws(), @course_id, @class_id, @term_id, @kind, @title, @held_on, @weight, @max_score)
+-- O aparelho pode trazer o ID: assim lança notas nela antes de ela chegar aqui.
+insert into assessments (id, workspace_id, course_id, class_id, term_id, kind, title, held_on, weight, max_score)
+values (coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), cur_ws(), @course_id, @class_id, @term_id, @kind, @title, @held_on, @weight, @max_score)
 returning id, term_id, kind, title, held_on, weight, max_score;
 
 -- name: GetAssessment :one
-select id, class_id, course_id from assessments where workspace_id = cur_ws() and id = @id;
+select id, class_id, course_id, term_id, kind, title, held_on, weight, max_score
+  from assessments where workspace_id = cur_ws() and id = @id;
 
 -- name: SetScore :one
 insert into scores (workspace_id, assessment_id, class_id, student_id, value)
@@ -100,6 +102,10 @@ update lessons set
  where workspace_id = cur_ws() and id = @id
 returning id, course_id, held_on, starts_at::text as starts_at, periods, topic, content_taught,
           attendance_taken_at, cancelled_at, cancel_reason, version;
+
+-- name: LockContent :one
+select coalesce(content_taught, '')::text as content_taught
+  from lessons where workspace_id = cur_ws() and id = @id for update;
 
 -- name: DeleteLesson :execrows
 delete from lessons where workspace_id = cur_ws() and id = @id;

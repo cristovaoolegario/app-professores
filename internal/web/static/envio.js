@@ -1,18 +1,24 @@
-// Envia as chamadas e as notas feitas neste aparelho, logo ou quando a internet voltar.
+// Envia o que se fez neste aparelho, logo ou quando a internet voltar.
 import { api, ApiError, isOffline } from "./api.js";
-import { addDays, hour, isoDate, longDay, noClass } from "./dates.js";
+import { addDays, hour, isoDate, longDay, noClass, shortDay } from "./dates.js";
 import { dialog } from "./dialog.js";
 import { fill, h } from "./dom.js";
-import { drop, entryKey, keep, preparedKey, recall, remember, waiting, waitingFor } from "./guardado.js";
+import { assessmentKey, entryKey, kindOf, kinds, sorted } from "./fila.js";
+import { drop, keep, preparedKey, recall, remember, waiting, waitingFor } from "./guardado.js";
 
 const wait = 10_000; // são pedidos pequenos: se demora mais, fica na fila
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+const names = {
+  attendance: ["chamada", "chamadas"], content: ["conteúdo de aula", "conteúdos de aula"],
+  assessment: ["avaliação", "avaliações"], score: ["nota", "notas"],
+};
+
 // amount diz quantas são: "1 chamada e 3 notas".
 export function amount(entries) {
-  const scores = entries.filter((e) => e.assessment).length;
-  const lessons = entries.length - scores;
-  return [lessons > 0 && plural(lessons, "chamada", "chamadas"), scores > 0 && plural(scores, "nota", "notas")].filter(Boolean).join(" e ");
+  const parts = kinds.map((kind) => [entries.filter((e) => kindOf(e) === kind).length, ...names[kind]])
+    .filter(([n]) => n).map(([n, one, many]) => plural(n, one, many));
+  return [parts.slice(0, -1).join(", "), parts.at(-1)].filter(Boolean).join(" e ");
 }
 
 // Vale a pena tentar mais tarde: não chegou, ou o servidor é que falhou.
@@ -91,49 +97,122 @@ export async function deliver(entry) {
   });
 }
 
-// sendScore envia uma nota da fila, se ainda lá estiver. Cada nota espera só por
-// si própria: podem ir várias ao mesmo tempo. Sem rede dá erro e a nota fica; se o
-// servidor a recusar, fica à espera da pessoa. keepalive: o pedido chega ao fim
-// mesmo que se saia da página.
-export const sendScore = (key) => alone(async () => {
+// push envia uma entrada da fila, se ainda lá estiver. Cada uma espera só por si
+// própria: podem ir várias ao mesmo tempo. Sem rede dá erro e ela fica; se o servidor
+// a recusar, fica à espera da pessoa. work faz o pedido e acerta as cópias; devolve o
+// que o servidor passou a ter (base) e o que as telas precisam de saber.
+const push = (key, work) => alone(async () => {
   const entry = waitingFor(key);
   if (!entry || entry.problem) return;
-  const { ws, assessment, student, value, base, force } = entry;
+  let done;
   try {
-    await api("PUT", `/workspaces/${ws}/assessments/${assessment}/scores/${student}`, force ? { value } : { value, base }, { wait, keepalive: true });
+    done = await work(entry);
   } catch (e) {
     if (later(e)) throw e;
     const now = waitingFor(key);
     if (now?.rev === entry.rev) keep({ ...now, problem: e.status });
     return;
   }
-  await noteScore(entry);
   const now = waitingFor(key);
-  if (now && now.rev !== entry.rev) keep({ ...now, base: value }); // mudou-a entretanto
+  if (now && now.rev !== entry.rev) keep({ ...now, ...done }); // mudou-a entretanto
   else if (now) drop(key);
-  dispatchEvent(new CustomEvent("enviada", { detail: { key, value } }));
+  dispatchEvent(new CustomEvent("enviada", { detail: { key, course: entry.course_id, ...done } }));
 }, `envio ${key}`);
 
-// noteScore põe a nota na cópia das notas da matéria, uma de cada vez.
-const noteScore = ({ ws, course_id, assessment, student, value }) => alone(async () => {
-  const path = `/workspaces/${ws}/courses/${course_id}/scores`;
-  const rows = await recall(path);
-  if (!rows) return;
-  const others = rows.filter((r) => r.assessment_id !== assessment || r.student_id !== student);
-  await remember(path, value === null ? others : [...others, { assessment_id: assessment, student_id: student, value }]);
-}, "notas guardadas");
+// amend muda uma cópia guardada, uma alteração de cada vez.
+const amend = (path, change) => alone(async () => {
+  const data = await recall(path);
+  if (data) await remember(path, change(data));
+}, `cópia ${path}`);
+
+// isNew diz se a avaliação ainda só existe neste aparelho.
+const isNew = (ws, id) => waitingFor(assessmentKey(ws, id))?.base === null;
+
+// keepalive: o pedido chega ao fim mesmo que se saia da página.
+export const sendScore = (key) => push(key, async ({ ws, course_id, assessment, student, value, base, force }) => {
+  if (isNew(ws, assessment)) {
+    await sendAssessment(assessmentKey(ws, assessment));
+    if (isNew(ws, assessment)) throw new ApiError("A avaliação ainda está por enviar.");
+  }
+  await api("PUT", `/workspaces/${ws}/assessments/${assessment}/scores/${student}`, force ? { value } : { value, base }, { wait, keepalive: true });
+  await amend(`/workspaces/${ws}/courses/${course_id}/scores`, (rows) => {
+    const others = rows.filter((r) => r.assessment_id !== assessment || r.student_id !== student);
+    return value === null ? others : [...others, { assessment_id: assessment, student_id: student, value }];
+  });
+  return { base: value };
+});
+
+export const sendAssessment = (key) => push(key, async ({ ws, course_id, assessment, term_id, data, base, force }) => {
+  const space = `/workspaces/${ws}`;
+  const saved = base === null && !force
+    ? await api("POST", `${space}/courses/${course_id}/assessments`, { id: assessment, term_id, ...data }, { wait })
+    : await api("PATCH", `${space}/assessments/${assessment}`, force ? data : { ...data, base }, { wait });
+  await amend(`${space}/courses/${course_id}/assessments`, (all) => sorted([...all.filter((a) => a.id !== assessment), saved]));
+  return { base: data };
+});
+
+export const sendContent = (key) => push(key, async (entry) => {
+  const space = `/workspaces/${entry.ws}`;
+  const id = entry.lesson_id ?? await register(entry);
+  const saved = await api("PATCH", `${space}/lessons/${id}`,
+    { content_taught: entry.content, ...(entry.force ? {} : { base: entry.base }) }, { wait, keepalive: true });
+  await amend(`${space}/courses/${entry.course_id}/lessons`, (all) => [...all.filter((l) => l.id !== id), saved]);
+  return { base: entry.content, lesson_id: id };
+});
+
+const senders = { content: sendContent, assessment: sendAssessment, score: sendScore };
+
+// deliverAssessment guarda a avaliação e tenta enviá-la já. Devolve true se outro
+// aparelho a mudou. Se o servidor a recusar por outra razão, fica como estava.
+export async function deliverAssessment(entry) {
+  const key = entryKey(entry);
+  const before = waitingFor(key);
+  try {
+    keep({ ...entry, rev: crypto.randomUUID() });
+  } catch {
+    throw new Error("Não há espaço neste aparelho para guardar.");
+  }
+  try {
+    await sendAssessment(key);
+  } catch {
+    return false; // sem rede: fica na fila
+  }
+  const problem = waitingFor(key)?.problem;
+  if (!problem || problem === 412) return problem === 412;
+  if (before) keep(before);
+  else drop(key);
+  throw new ApiError(assessmentProblems[problem] ?? "Não deu certo. Tente de novo.", problem);
+}
+
+// discardAssessment tira da fila a avaliação e as notas dela.
+function discardAssessment(id) {
+  for (const e of waiting().filter((x) => x.assessment === id)) drop(entryKey(e));
+}
+
+// removeAssessment apaga-a. Se só existe neste aparelho, também sem internet.
+export const removeAssessment = (ws, id) => alone(async () => {
+  try {
+    await api("DELETE", `/workspaces/${ws}/assessments/${id}`, undefined, { wait });
+  } catch (e) {
+    if (!isNew(ws, id) || (!later(e) && e.status !== 404)) throw e;
+  }
+  discardAssessment(id);
+}, `envio ${assessmentKey(ws, id)}`);
 
 // flush envia o que está à espera. Para à primeira falha de rede.
 export const flush = () => alone(async () => {
-  for (const { problem, ...entry } of waiting()) {
-    if (problem) continue; // espera pela pessoa
-    try {
-      if (entry.assessment) await sendScore(entryKey(entry));
-      else await send(entry);
-    } catch (e) {
-      if (later(e)) return;
-      const now = waitingFor(entryKey(entry));
-      if (now) keep({ ...now, problem: e.status });
+  for (const kind of kinds) {
+    for (const { problem, ...entry } of waiting().filter((e) => kindOf(e) === kind)) {
+      // As que têm problemas esperam pela pessoa, e as notas de uma avaliação nova por ela.
+      if (problem || (kind === "score" && isNew(entry.ws, entry.assessment))) continue;
+      try {
+        if (senders[kind]) await senders[kind](entryKey(entry));
+        else await send(entry);
+      } catch (e) {
+        if (later(e)) return;
+        const now = waitingFor(entryKey(entry));
+        if (now) keep({ ...now, problem: e.status });
+      }
     }
   }
 });
@@ -167,13 +246,19 @@ export async function prepare(me) {
   if (!isOffline()) localStorage.setItem(preparedKey, String(Date.now()));
 }
 
-const problems = {
-  404: "A aula já não existe no servidor.", 403: "Já não dá esta matéria.", 409: "A aula está marcada como não dada.",
-  422: "Algum destes alunos já não está na turma.",
+const lessonProblems = { 404: "A aula já não existe no servidor.", 403: "Já não dá esta matéria.", 409: "A aula está marcada como não dada." };
+const assessmentProblems = {
+  404: "A avaliação já não existe no servidor.", 403: "Já não dá esta matéria.", 409: "Já há uma recuperação neste período.",
+  422: "Há notas lançadas acima do que ela vale agora, ou o período já não existe.",
 };
-const scoreProblems = {
-  404: "A avaliação já não existe no servidor.", 403: "Já não dá esta matéria.",
-  422: "A nota passa do que a avaliação vale agora, ou o aluno já não está na turma.",
+const problems = {
+  attendance: { ...lessonProblems, 412: "Foi mudada noutro aparelho. Escolha com qual fica.", 422: "Algum destes alunos já não está na turma." },
+  content: { ...lessonProblems, 412: "O texto foi mudado noutro aparelho. Escolha com qual fica." },
+  assessment: { ...assessmentProblems, 412: "Foi mudada noutro aparelho. Escolha com qual fica." },
+  score: {
+    404: "A avaliação já não existe no servidor.", 403: "Já não dá esta matéria.", 412: "Foi mudada noutro aparelho. Escolha com qual fica.",
+    422: "A nota passa do que a avaliação vale agora, ou o aluno já não está na turma.",
+  },
 };
 const grade = (value) => (value === null || value === undefined ? "sem nota" : (value / 100).toLocaleString("pt-BR", { minimumFractionDigits: 1 }));
 
@@ -181,8 +266,45 @@ function marksText(marks, names) {
   const away = Object.entries(marks).map(([id, mark]) => `${names[id] ?? "outro aluno"}${mark === "justified" ? " (justificada)" : ""}`);
   return away.length ? `faltou: ${away.join(", ")}` : "ninguém faltou";
 }
+const contentText = (text) => (text ? `“${text}”` : "sem nada escrito");
+const assessmentText = (a) => [a.title, a.held_on ? shortDay(a.held_on) : "sem data", a.kind === "recovery" ? "recuperação" : `peso ${a.weight}`,
+  `vale ${grade(a.max_score)}`].join(", ");
 
-// showWaiting lista as chamadas e as notas por enviar, e deixa resolver as que o servidor recusou.
+// heading, here e there dizem do que se trata, o que está neste aparelho e o que está no servidor.
+const heading = (e) => {
+  const what = { assessment: () => e.data.title, score: () => `${e.title}, ${e.name}` }[kindOf(e)] ?? (() => `${longDay(e.day)}, ${hour(e.starts_at)}`);
+  return `${e.class_name}, ${e.subject}, ${what()}${kindOf(e) === "content" ? ", o que foi dado" : ""}`;
+};
+const here = (e) => ({
+  attendance: () => marksText(e.marks, e.names), content: () => contentText(e.content),
+  assessment: () => assessmentText(e.data), score: () => grade(e.value),
+})[kindOf(e)]();
+
+async function there(e) {
+  const space = `/workspaces/${e.ws}`;
+  const course = `${space}/courses/${e.course_id}`;
+  switch (kindOf(e)) {
+    case "score": {
+      const all = await api("GET", `${course}/scores`);
+      return grade(all.find((r) => r.assessment_id === e.assessment && r.student_id === e.student)?.value);
+    }
+    case "assessment": {
+      await api("GET", `${course}/assessments`); // a resposta traz a deste aparelho; a cópia não
+      return assessmentText((await recall(`${course}/assessments`)).find((a) => a.id === e.assessment));
+    }
+    case "content": {
+      const all = await api("GET", `${course}/lessons`);
+      return contentText(all.find((l) => l.held_on === e.day && l.starts_at.startsWith(e.starts_at.slice(0, 5))).content_taught);
+    }
+    default: {
+      const { items } = await api("GET", `${space}/week?date=${e.day}`);
+      const l = items.find((x) => entryKey({ ...x, ws: e.ws }) === entryKey(e));
+      return l?.saved_at ? marksText((await api("GET", `${space}/lessons/${l.lesson_id}/attendance`)).marks, e.names) : "por fazer";
+    }
+  }
+}
+
+// showWaiting lista o que falta enviar, e deixa resolver o que o servidor recusou.
 export async function showWaiting(onDone) {
   const list = h("ul", { class: "people" });
   const error = h("p", { class: "alert", role: "alert" });
@@ -201,43 +323,37 @@ export async function showWaiting(onDone) {
   };
   const again = (entry, force) => attempt(async () => {
     const { problem: _old, ...clean } = entry;
-    if (entry.assessment) {
+    const push = senders[kindOf(entry)];
+    if (push) {
       keep({ ...clean, force, rev: crypto.randomUUID() });
-      await sendScore(entryKey(entry)).catch(() => {});
+      await push(entryKey(entry)).catch(() => {});
       if (!waitingFor(entryKey(entry))) return;
-      if (waitingFor(entryKey(entry)).problem) throw new Error("O servidor voltou a não aceitar esta nota.");
+      if (waitingFor(entryKey(entry)).problem) throw new Error("O servidor voltou a não aceitar.");
     } else if (await deliver({ ...clean, force })) return;
     throw new Error("Sem conexão. Fica guardada neste aparelho.");
   });
   // As notas sem problemas vão juntas, uma linha por avaliação.
   const calm = new Map();
-  for (const e of waiting().filter((e) => e.assessment && !e.problem)) calm.set(e.assessment, [...(calm.get(e.assessment) ?? []), e]);
+  for (const e of waiting().filter((e) => kindOf(e) === "score" && !e.problem)) calm.set(e.assessment, [...(calm.get(e.assessment) ?? []), e]);
   const scores = [...calm.values()].map((all) => h("li", {}, h("div", { class: "waiting" },
     h("span", { class: "what" }, h("strong", {}, `${all[0].class_name}, ${all[0].subject}, ${all[0].title}`),
       h("small", {}, `Neste aparelho, ${all.map((e) => `${e.name}: ${grade(e.value)}`).join("; ")}.`)))));
-  const rows = await Promise.all(waiting().filter((e) => !e.assessment || e.problem).map(async (e) => {
-    const title = e.assessment ? `${e.class_name}, ${e.subject}, ${e.title}, ${e.name}`
-      : `${e.class_name}, ${e.subject}, ${longDay(e.day)}, ${hour(e.starts_at)}`;
+  const rows = await Promise.all(waiting().filter((e) => kindOf(e) !== "score" || e.problem).map(async (e) => {
+    const title = heading(e);
     const button = (text, kind, onclick) => h("button", { class: kind, type: "button", "aria-label": `${text}: ${title}`, onclick }, text);
-    const discard = (text) => button(text, "button danger", attempt(async () => drop(entryKey(e))));
-    let other = "não foi possível ver";
-    if (e.problem === 412) {
-      try {
-        if (e.assessment) {
-          const all = await api("GET", `/workspaces/${e.ws}/courses/${e.course_id}/scores`);
-          other = grade(all.find((r) => r.assessment_id === e.assessment && r.student_id === e.student)?.value);
-        } else {
-          const { items } = await api("GET", `/workspaces/${e.ws}/week?date=${e.day}`);
-          const l = items.find((x) => entryKey({ ...x, ws: e.ws }) === entryKey(e));
-          other = l?.saved_at ? marksText((await api("GET", `/workspaces/${e.ws}/lessons/${l.lesson_id}/attendance`)).marks, e.names) : "por fazer";
-        }
-      } catch { /* sem rede escolhe-se na mesma, ou mais tarde */ }
-    }
+    const clash = e.problem === 412;
+    // Sem a avaliação, as notas dela que estão aqui não têm para onde ir.
+    const whole = kindOf(e) === "assessment" && !clash;
+    const lost = whole && e.problem ? waiting().filter((x) => x.assessment === e.assessment && x.student).length : 0;
+    const discard = (text) => button(text, "button danger", attempt(async () => (whole ? discardAssessment(e.assessment) : drop(entryKey(e)))));
+    // Sem rede escolhe-se na mesma, ou mais tarde.
+    const other = clash && await there(e).catch(() => "não foi possível ver");
     return h("li", {}, h("div", { class: "waiting" },
-      h("span", { class: "what" }, h("strong", {}, title), h("small", {}, `Neste aparelho, ${e.assessment ? grade(e.value) : marksText(e.marks, e.names)}.`),
-        e.problem === 412 && h("small", {}, `No outro, ${other}.`),
-        e.problem && h("small", { class: "clash" }, e.problem === 412 ? "Foi mudada noutro aparelho. Escolha com qual fica." : (e.assessment ? scoreProblems : problems)[e.problem] ?? "O servidor não aceitou.")),
-      h("div", { class: "data-buttons" }, e.problem === 412 ? [button("Ficar com esta", "button primary", again(e, true)), discard("Ficar com a outra")]
+      h("span", { class: "what" }, h("strong", {}, title), h("small", {}, `Neste aparelho, ${here(e)}.`),
+        clash && h("small", {}, `No outro, ${other}.`),
+        e.problem && h("small", { class: "clash" }, problems[kindOf(e)][e.problem] ?? "O servidor não aceitou."),
+        lost > 0 && h("small", {}, `Se a apagar, ${plural(lost, "nota dela por enviar também se perde", "notas dela por enviar também se perdem")}.`)),
+      h("div", { class: "data-buttons" }, clash ? [button("Ficar com esta", "button primary", again(e, true)), discard("Ficar com a outra")]
         : e.problem && [button("Tentar de novo", "button", again(e)), discard("Apagar deste aparelho")])));
   }));
   fill(list, rows, scores);

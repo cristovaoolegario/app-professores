@@ -1,12 +1,13 @@
 // O que fica neste aparelho para funcionar sem internet: cópias do que a API
-// respondeu, para ler, e as chamadas e notas por enviar. Tem nomes de alunos:
+// respondeu, para ler, e o que falta enviar. Tem nomes de alunos:
 // guarda só o que Hoje, Semana, a chamada e as notas usam, por pouco tempo e de uma
 // pessoa. As notas, só as das matérias que ela dá: quem coordena não as leva consigo.
 import { addDays, isoDate, parse } from "./dates.js";
+import { entryKey, kindOf, sorted } from "./fila.js";
 
 const cacheName = "dados";
 const longest = 14 * 24 * 60 * 60_000; // cópias mais velhas do que isto não servem
-const queueKey = "chamadas"; // e notas; o nome ficou de antes delas
+const queueKey = "chamadas"; // e o resto que falta enviar; o nome ficou de antes
 const ownerKey = "dono";
 export const preparedKey = "preparado"; // quando se guardou tudo o que a chamada e as notas precisam
 
@@ -79,7 +80,7 @@ export async function forget() {
   await globalThis.caches?.delete(cacheName);
 }
 
-// --- Chamadas e notas por enviar. Em localStorage, que grava logo, mesmo a sair da página.
+// --- O que falta enviar (fila.js). Em localStorage, que grava logo, mesmo a sair da página.
 
 function read() {
   try {
@@ -94,11 +95,8 @@ function write(all) {
   dispatchEvent(new Event("fila"));
 }
 
-// Uma nota tem assessment e student; o resto são chamadas.
-export const entryKey = (e) => (e.assessment ? [e.ws, e.assessment, e.student] : [e.ws, e.course_id, e.day, e.starts_at.slice(0, 5)]).join("|");
-
-// waiting devolve as chamadas e as notas por enviar de quem está a usar o app. As de outra
-// pessoa ficam à espera de que ela volte a entrar.
+// waiting devolve o que falta enviar de quem está a usar o app. O de outra pessoa
+// fica à espera de que ela volte a entrar.
 export const waiting = () => Object.values(read()).filter((e) => e.user === localStorage.getItem(ownerKey));
 export const waitingFor = (key) => waiting().find((e) => entryKey(e) === key);
 
@@ -115,11 +113,18 @@ export function drop(key) {
 export function withWaiting(path, data) {
   const pending = path.match(/^\/workspaces\/([^/]+)\/pending\?/)?.[1];
   if (pending) {
-    const added = (a) => waiting().filter((e) => e.assessment === a.id && e.base === null && e.value !== null).length;
+    const added = (a) => waiting().filter((e) => kindOf(e) === "score" && e.assessment === a.id && e.base === null && e.value !== null).length;
     return { ...data, assessments: data.assessments.map((a) => ({ ...a, missing: a.missing - added(a) })).filter((a) => a.missing > 0) };
   }
+  const [, space, course] = path.match(/^\/workspaces\/([^/]+)\/courses\/([^/]+)\/assessments$/) ?? [];
+  if (course) {
+    const mine = waiting().filter((e) => kindOf(e) === "assessment" && e.ws === space && e.course_id === course);
+    if (!mine.length) return data;
+    const others = data.filter((a) => !mine.some((e) => e.assessment === a.id));
+    return sorted([...others, ...mine.map((e) => ({ id: e.assessment, term_id: e.term_id, ...e.data }))]);
+  }
   const ws = path.match(/^\/workspaces\/([^/]+)\/week\?/)?.[1];
-  const own = ws ? waiting().filter((e) => e.ws === ws && !e.assessment) : [];
+  const own = ws ? waiting().filter((e) => e.ws === ws && kindOf(e) === "attendance") : [];
   if (!own.length) return data;
   return { ...data, items: data.items.map((l) => {
     const e = own.find((x) => entryKey(x) === entryKey({ ...l, ws }));
