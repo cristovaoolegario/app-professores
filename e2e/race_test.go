@@ -267,3 +267,16 @@ func TestRaceLogin(t *testing.T) {
 		t.Errorf("sessões: %d, estados %v", n, got)
 	}
 }
+
+// Dois aparelhos escrevem o primeiro plano da mesma aula: fica um, e o outro sabe.
+func TestRacePlan(t *testing.T) {
+	m := newMarina(t)
+	other := gradebook{client: m.client}.other()
+	path := m.planPath("2027-06-08", "07:30")
+	wantStatus(t, together(t, "lesson_plans",
+		m.status("PUT", path, with(fractions(), "theme", "Um")), other.status("PUT", path, with(fractions(), "theme", "Dois"))), 200, 412)
+	rev := m.plans()[0].Rev
+	wantStatus(t, together(t, "lesson_plans",
+		m.status("PUT", path, with(with(fractions(), "theme", "Três"), "base", rev)),
+		other.status("PUT", path, with(with(fractions(), "theme", "Quatro"), "base", rev))), 200, 412)
+}

@@ -119,7 +119,7 @@ export async function show(main, me, _setBadge, reload) {
     }),
     group.archived_at && h("p", { class: "notice" }, "Esta turma está arquivada."),
     h("div", { class: "actions" },
-      h("a", { class: "button phone-only", href: "chamada" }, "Chamada"), h("a", { class: "button phone-only", href: "notas" }, "Notas"),
+      ["Chamada", "Notas", "Aulas"].map((name) => h("a", { class: "button phone-only", href: `/espacos/${ws}/materias/${courseId}/${name.toLowerCase()}` }, name)),
       canManage && h("button", { class: "button", type: "button", onclick: () => editCourse({ workspace, course, group, onSaved: reload }) }, "Editar turma")),
     h("div", { class: "columns" },
       h("section", { class: "card", "aria-labelledby": "students-title" },

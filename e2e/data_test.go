@@ -68,6 +68,9 @@ func TestExport(t *testing.T) {
 	call[[]obj](c, "POST", ws+"/days-off", []obj{{"name": "Recesso", "starts_on": "2025-07-05", "ends_on": "2025-07-20"}}, 201)
 	call[obj](c, "PATCH", d.lesson, obj{"content_taught": "Frações;\n\"meios\""}, 200)
 
+	call[obj](c, "PUT", d.course+"/plans/2027-06-08/07:30", obj{"theme": "Frações", "bring": "Livro",
+		"steps": []obj{{"title": "Retomada", "minutes": 10, "text": "Corrigir"}, {"title": "Prova", "minutes": 40}}}, 200)
+
 	files := c.export()
 	const dir = "Escola- A-B/"
 	has(t, files, "conta.csv", c.me().Name+"|"+c.email)
@@ -79,6 +82,7 @@ func TestExport(t *testing.T) {
 	for name, want := range map[string]string{
 		"alunos.csv": "'=1+1", // texto, não fórmula
 		"aulas.csv":  "Frações;\n\"meios\"|Chamada feita", "faltas.csv": "Aluno Um|Falta|1", "notas.csv": "|Aluno Um|8,00",
+		"planos.csv": "|08/06/2027|07:30|Frações|10 min: Retomada (Corrigir)\n40 min: Prova|Livro",
 	} {
 		if !strings.Contains(strings.Join(files[dir+name], "\n"), want) {
 			t.Errorf("%s: falta %q em %q", name, want, files[dir+name])

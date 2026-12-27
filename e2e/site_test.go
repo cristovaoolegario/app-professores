@@ -174,7 +174,8 @@ func TestDemoFits(t *testing.T) {
 		must(t, expectUI.Locator(live.Locator(".demo-bar")).ToHaveCount(0))
 		fits("apresentação")
 		for i, path := range []string{"/hoje", "/semana", "/turmas", "/turmas?arquivadas", "/cobranca", "/ajustes", "/espacos/colegio/equipe",
-			class + "chamada", class + "notas", class + "notas?periodo=ano", class + "alunos"} {
+			class + "chamada", class + "notas", class + "notas?periodo=ano", class + "alunos", class + "aulas",
+			class + "plano?dia=2027-06-08&hora=10:20", class + "plano?dia=2027-06-08&hora=10:20&editar", class + "plano?dia=2027-06-15&hora=10:20"} {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path) // outra query: abre a página de novo
 			must(t, expectUI.Locator(p.Locator("main h1").First()).ToBeVisible())
 			fits(path)

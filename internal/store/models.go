@@ -6,6 +6,7 @@ package store
 
 import (
 	"database/sql/driver"
+	"encoding/json"
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -331,6 +332,17 @@ type Lesson struct {
 	Version           int32              `json:"version"`
 	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
 	CancelReason      *string            `json:"cancel_reason"`
+}
+
+type LessonPlan struct {
+	WorkspaceID pgtype.UUID     `json:"workspace_id"`
+	CourseID    pgtype.UUID     `json:"course_id"`
+	HeldOn      pgtype.Date     `json:"held_on"`
+	StartsAt    pgtype.Time     `json:"starts_at"`
+	Theme       string          `json:"theme"`
+	Steps       json.RawMessage `json:"steps"`
+	Bring       string          `json:"bring"`
+	Rev         pgtype.UUID     `json:"rev"`
 }
 
 type LessonPrice struct {

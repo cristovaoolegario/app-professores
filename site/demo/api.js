@@ -20,7 +20,7 @@ const key = "demo-dados";
 function load() {
   try {
     const saved = !picture && JSON.parse(sessionStorage.getItem(key));
-    if (saved) return saved;
+    if (saved?.plans) return saved;
   } catch { /* começa de novo */ }
   return newYear();
 }
@@ -59,6 +59,16 @@ const removeWhere = (list, test) => {
   for (let i = list.length - 1; i >= 0; i--) if (test(list[i])) list.splice(i, 1);
 };
 
+const planAt = (course_id, day, starts_at) => db.plans.find((p) => p.course_id === course_id && p.day === day && p.starts_at === starts_at);
+const planOf = (...at) => {
+  const plan = planAt(...at);
+  return plan ? pick(plan, "theme", "steps", "bring", "rev") : null;
+};
+// movePlans leva os planos atrás da aula ou do horário que mudou, como os gatilhos do banco.
+function movePlans(plans, day, starts_at) {
+  for (const p of plans) if (!planAt(p.course_id, day(p), starts_at)) Object.assign(p, { day: day(p), starts_at });
+}
+
 const archivedIs = (query) => (k) => Boolean(k.archived_at) === (query.get("archived") === "true");
 const active = (classId) => db.students.filter((s) => s.class_id === classId && !s.left_on);
 const classOf = (course) => db.classes.find((k) => k.id === course.class_id);
@@ -81,15 +91,15 @@ function week(ws, date) {
       const lesson = db.lessons.find((l) => l.course_id === s.course_id && l.held_on === d && l.starts_at === s.starts_at);
       if (lesson) used.add(lesson.id);
       const holiday = !lesson && own(db.daysOff, ws).find((o) => d >= o.starts_on && d <= o.ends_on);
-      items.push({ day: d, starts_at: s.starts_at, ends_at: s.ends_at, periods: null, slot_id: s.id, ...info(s.course_id), ...state(lesson), day_off: holiday ? holiday.name : null });
+      items.push({ day: d, starts_at: s.starts_at, ends_at: s.ends_at, periods: null, slot_id: s.id, ...info(s.course_id), ...state(lesson), day_off: holiday ? holiday.name : null, plan: planOf(s.course_id, d, s.starts_at) });
     }
   }
   const [from, to] = [isoDate(monday), isoDate(addDays(monday, 6))];
   for (const l of own(db.lessons, ws)) {
     if (l.held_on < from || l.held_on > to || used.has(l.id)) continue;
-    items.push({ day: l.held_on, starts_at: l.starts_at, ends_at: null, periods: l.periods, slot_id: null, ...info(l.course_id), ...state(l), day_off: null });
+    items.push({ day: l.held_on, starts_at: l.starts_at, ends_at: null, periods: l.periods, slot_id: null, ...info(l.course_id), ...state(l), day_off: null, plan: planOf(l.course_id, l.held_on, l.starts_at) });
   }
-  return { monday: from, items: items.sort(by("day", "starts_at", "class_name", "subject")) };
+  return { monday: from, items: items.sort(by("day", "starts_at", "class_name", "subject")), makes_plans: db.plans.length > 0 };
 }
 
 function absencesOf(ws, course, student) {
@@ -178,7 +188,13 @@ const routes = [
   ["GET", "/pending", (ws, _, __, query) => pending(ws, query.get("date") ?? today())],
   ["GET", "/billing", (ws) => billing(ws)],
   ["GET", "/timetable", (ws) => own(db.slots, ws).sort(by("weekday", "starts_at"))],
-  ["PUT", "/timetable/:", (ws, [id], body) => Object.assign(find(db.slots, ws, id), body, { starts_at: clock(body.starts_at), ends_at: clock(body.ends_at), valid_from: body.valid_from ?? today(), valid_until: body.valid_until ?? null })],
+  ["PUT", "/timetable/:", (ws, [id], body) => {
+    const slot = find(db.slots, ws, id);
+    const plans = db.plans.filter((p) => p.course_id === slot.course_id && p.starts_at === slot.starts_at && (parse(p.day).getDay() || 7) === slot.weekday
+      && !db.lessons.some((l) => l.course_id === p.course_id && l.held_on === p.day && l.starts_at === p.starts_at));
+    movePlans(plans, (p) => isoDate(addDays(parse(p.day), body.weekday - slot.weekday)), clock(body.starts_at));
+    return Object.assign(slot, body, { starts_at: clock(body.starts_at), ends_at: clock(body.ends_at), valid_from: body.valid_from ?? today(), valid_until: body.valid_until ?? null });
+  }],
   ["DELETE", "/timetable/:", (ws, [id]) => removeWhere(db.slots, (s) => s.id === id)],
   ["POST", "/courses/:/timetable", (ws, [course_id], body) => add(db.slots, { ws, id: newId(), course_id, weekday: body.weekday, starts_at: clock(body.starts_at), ends_at: clock(body.ends_at), valid_from: body.valid_from ?? today(), valid_until: body.valid_until ?? null })],
   ["GET", "/terms", (ws) => own(db.terms, ws).sort(by("school_year", "number"))],
@@ -215,11 +231,22 @@ const routes = [
     return add(db.lessons, { ws, id: newId(), course_id, topic: null, content_taught: null, attendance_taken_at: null, cancelled_at: null, cancel_reason: null, version: 1, ...body, starts_at });
   }],
   ["PATCH", "/lessons/:", (ws, [id], { cancelled, cancel_reason, base: _base, ...body }) => {
-    const lesson = Object.assign(find(db.lessons, ws, id), body);
+    const lesson = find(db.lessons, ws, id);
+    const plan = planAt(lesson.course_id, lesson.held_on, lesson.starts_at);
+    Object.assign(lesson, body);
     lesson.starts_at = clock(lesson.starts_at);
+    if (plan) movePlans([plan], () => lesson.held_on, lesson.starts_at);
     if (cancelled !== undefined) Object.assign(lesson, { cancelled_at: cancelled ? nowText() : null, cancel_reason: cancelled ? cancel_reason ?? null : null });
     return lesson;
   }],
+  ["GET", "/courses/:/plans", (ws, [id]) => db.plans.filter((p) => p.course_id === id).sort(by("day", "starts_at"))
+    .map((p) => ({ ...p, has_lesson: week(ws, p.day).items.some((l) => l.course_id === id && l.day === p.day && l.starts_at === p.starts_at && !l.cancelled_at && !l.day_off) }))],
+  ["PUT", "/courses/:/plans/:/:", (ws, [course_id, day, time], { base, ...body }) => {
+    const old = planAt(course_id, day, clock(time));
+    if (old && old.rev !== base) fail(412);
+    return Object.assign(old ?? add(db.plans, { ws, course_id, day, starts_at: clock(time) }), body, { rev: newId() });
+  }],
+  ["DELETE", "/courses/:/plans/:/:", (ws, [course_id, day, time]) => removeWhere(db.plans, (p) => p === planAt(course_id, day, clock(time)))],
   ["DELETE", "/lessons/:", (ws, [id]) => {
     removeWhere(db.lessons, (l) => l.id === id);
     delete db.marks[id];

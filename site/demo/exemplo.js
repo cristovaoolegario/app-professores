@@ -36,6 +36,21 @@ const groups = [
   { ws: "particular", id: "lia", name: "Lia P.", subject: "Matemática", planned: 0, slots: [[3, "16:30", "17:20"]], topics: ["Vestibulinho"], students: ["Lia P."], price: 9500 },
 ];
 
+// Os planos já escritos. As outras aulas da semana aparecem sem plano.
+const plans = [
+  ["colegio", "7a-matematica", "2027-06-08", "10:20", "Equações com frações", "Balança de pratos, fichas e o livro.",
+    [10, "Retomada", "Corrigir no quadro os exercícios 3 e 4 da aula passada."],
+    [40, "Balança de pratos", "Em duplas, equilibrar as fichas e escrever a equação de cada pesagem."],
+    [40, "Exercícios", "Livro, página 84, do 1 ao 5. Passar nas mesas."],
+    [10, "Bilhete de saída", "Cada um resolve uma equação e entrega ao sair."]],
+  ["colegio", "7a-matematica", "2027-06-10", "07:30", "Problemas com equações", "Lista impressa.",
+    [15, "Retomada", "Os erros mais comuns do bilhete de saída."], [60, "Problemas em grupo", "Quatro problemas, um por mesa, e trocar."], [25, "Correção", ""]],
+  ["colegio", "8b-matematica", "2027-06-11", "09:30", "Quadrado da soma", "Papel quadriculado e tesouras.",
+    [20, "Áreas no papel", "Recortar o quadrado de lado a + b."], [50, "Da figura à conta", "Escrever cada área e somar."], [30, "Exercícios", "Lista 6, do 1 ao 8."]],
+  ["bairro", "6c-ciencias", "2027-06-08", "14:00", "Quem come quem", "Cartas dos animais.",
+    [15, "Conversa", "O que comeram hoje e de onde veio."], [50, "Jogo das cartas", "Montar três cadeias por grupo."], [35, "Registro", "Desenhar uma cadeia no caderno."]],
+];
+
 const isoWeekday = (iso) => parse(iso).getDay() || 7;
 
 // newYear monta o ano até à hora da demonstração, no feitio das tabelas do banco.
@@ -50,7 +65,8 @@ export function newYear() {
     members: [{ ws: "colegio", id: "marina", name: "Marina Alves", email: "marina@exemplo.com", role: "teacher" },
       { ws: "colegio", id: "rosa", name: "Rosa Figueira", email: "", role: "admin" }, { ws: "colegio", id: "paulo", name: "Paulo Neves", email: "", role: "coordinator" },
       { ws: "colegio", id: "telma", name: "Telma Viana", email: "", role: "teacher" }],
-    classes: [], courses: [], students: [], slots: [], terms: [], daysOff: [], lessons: [], marks: {}, assessments: [], scores: {}, prices: [], payments: [],
+    classes: [], courses: [], students: [], slots: [], terms: [], daysOff: [], lessons: [], marks: {}, assessments: [], scores: {}, prices: [], payments: [], plans: plans.map(([ws, course_id, day, from, theme, bring, ...steps], i) => ({
+      ws, course_id, day, starts_at: `${from}:00`, theme, bring, rev: `plano-${i}`, steps: steps.map(([minutes, title, text]) => ({ title, minutes, text })) })),
   };
   for (const ws of ["colegio", "bairro"]) {
     bimesters.forEach(([starts_on, ends_on], i) => db.terms.push({ ws, id: `${ws}-${i + 1}`, school_year: 2027, number: i + 1, starts_on, ends_on }));

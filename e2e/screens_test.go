@@ -15,7 +15,7 @@ import (
 func TestScreensOverHTTP(t *testing.T) {
 	t.Parallel()
 	c := newClient(t)
-	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes", "/espacos/x/materias/y/chamada", "/espacos/x/materias/y/alunos"} {
+	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes", "/espacos/x/materias/y/chamada", "/espacos/x/materias/y/alunos", "/espacos/x/materias/y/aulas", "/espacos/x/materias/y/plano"} {
 		if to := c.get(path, 303); to != "/entrar" {
 			t.Errorf("%s sem sessão levou a %q", path, to)
 		}
@@ -324,10 +324,12 @@ func TestScreensFit(t *testing.T) {
 	course := id(call[obj](m.client, "POST", m.personal+"/courses", obj{"class_id": long, "subject": "Matemática e suas Tecnologias"}, 201))
 	call[obj](m.client, "POST", m.personal+"/courses/"+course+"/timetable",
 		obj{"weekday": 2, "starts_at": "07:00", "ends_at": "07:25", "valid_from": "2027-06-08"}, 201)
+	m.plan("2027-06-08", "07:30", obj{"theme": "Frações equivalentes e comparação de quantidades desiguais", "bring": "Tiras",
+		"steps": []obj{{"title": "Retomada", "minutes": 10, "text": "Corrigir"}, {"title": "Tiras", "minutes": 100, "text": ""}}})
 	for _, width := range []int{320, 390, 768, 900, 1100, 1440} {
 		p := newTab(t, screen{"", width, 800}, m.client)
 		p.at("2027-06-08 06:30")
-		for _, path := range []string{"/hoje", "/ajustes", team(m.school), "/semana", "/turmas", "/turmas?arquivadas", "/cobranca?mes=2027-06", m.screen("alunos"), m.tuesday(), m.screen("notas"), m.screen("notas") + "?periodo=ano"} {
+		for _, path := range []string{"/hoje", "/ajustes", team(m.school), "/semana", "/turmas", "/turmas?arquivadas", "/cobranca?mes=2027-06", m.screen("alunos"), m.tuesday(), m.screen("aulas"), m.screen("plano?dia=2027-06-08&hora=07:30"), m.screen("plano?dia=2027-06-08&hora=07:30&editar"), m.screen("notas"), m.screen("notas") + "?periodo=ano"} {
 			p.open(path)
 			must(t, expectUI.Locator(p.GetByRole("heading").First()).ToBeVisible())
 			over, err := p.Evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

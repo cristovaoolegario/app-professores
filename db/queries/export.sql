@@ -87,3 +87,12 @@ select array[k.name, c.subject, to_char(p.valid_from, 'DD/MM/YYYY'), replace(to_
   join courses c on c.workspace_id = p.workspace_id and c.id = p.course_id
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
  where p.workspace_id = cur_ws() order by k.name, c.subject, c.id, p.valid_from;
+
+-- name: ExportPlans :many
+select array[k.name, k.school_year::text, c.subject, to_char(p.held_on, 'DD/MM/YYYY'), to_char(p.starts_at, 'HH24:MI'), p.theme,
+             coalesce((select string_agg((s->>'minutes') || ' min: ' || (s->>'title') || case when s->>'text' = '' then '' else ' (' || (s->>'text') || ')' end, E'\n' order by n)
+                         from jsonb_array_elements(p.steps) with ordinality as e(s, n)), ''), p.bring]::text[] as line
+  from lesson_plans p
+  join courses c on c.workspace_id = p.workspace_id and c.id = p.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where p.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, p.held_on, p.starts_at;
