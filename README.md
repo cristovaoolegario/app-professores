@@ -167,6 +167,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Coordenação gere o cadastro e lê os diários; só o professor da matéria escreve chamada e notas.
 - Só o admin apaga turmas, matérias, matrículas e alunos; o normal é arquivar.
 - Numa escola, o professor não cadastra alunos: é a coordenação.
+- A lista de alunos cola-se ou abre-se de um CSV. O navegador lê o arquivo e só envia os nomes que a pessoa confirma; os números da chamada seguem a ordem da lista. Excel (`.xlsx`) não se lê: pede-se para salvar como CSV.
 - Médias com uma casa decimal, meio para cima; a aprovação compara o valor arredondado.
 - Nota por lançar fica fora da média; zero lançado conta.
 - "Média com a recuperação" nunca baixa a nota.
