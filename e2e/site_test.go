@@ -128,6 +128,7 @@ func TestDemoFree(t *testing.T) {
 	p.sees(p.Locator("main"), "Beto Teste")
 	_, err := p.GoBack()
 	must(t, err)
+	p.sees(p.Locator("h1"), "Turmas") // a página anterior também dizia 9º D
 	p.sees(p.Locator("main"), "9º D")
 	_, err = p.Reload()
 	must(t, err)

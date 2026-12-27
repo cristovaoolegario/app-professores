@@ -24,7 +24,7 @@ export async function show(main, me, _setBadge, reload) {
   const timetable = slots.filter((s) => s.course_id === course.id && (!s.valid_until || s.valid_until >= today));
 
   const add = () => {
-    const names = namesField("Pode colar a lista de uma planilha. Entram no fim da chamada.");
+    const names = namesField("Cole a lista de uma planilha, ou abra um arquivo CSV. Entram no fim da chamada, por esta ordem.", active.map((s) => s.name));
     formDialog("Adicionar alunos", {
       body: names.element,
       action: "Adicionar",

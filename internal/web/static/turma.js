@@ -5,21 +5,53 @@ import { field, formDialog, input, select } from "./dialog.js";
 import { h } from "./dom.js";
 import { createSchool, repeated } from "./escolas.js";
 import { manages } from "./periodos.js";
+import { readFile, sameName } from "./planilha.js";
 import { place } from "./lugar.js";
 
 // readNames lê uma lista colada: um nome por linha, com ou sem número à frente.
 export const readNames = (text) => text.split(/\r?\n/)
   .map((line) => line.replace(/^\s*\d+\s*[.ºª)\-–]*\s*/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
 
-// namesField mostra quantos nomes a lista tem, para conferir antes de enviar.
-export function namesField(help) {
+// namesField é a lista de alunos, colada ou tirada de um CSV. Mostra quantos são, e
+// quais já estão na turma, para conferir antes de enviar.
+export function namesField(help, present = []) {
   const area = h("textarea", { rows: "6" });
   const count = h("p", { class: "muted", role: "status" });
-  area.addEventListener("input", () => {
-    const n = readNames(area.value).length;
-    count.textContent = n ? (n === 1 ? "1 aluno" : `${n} alunos`) : "";
+  const repeated = h("p", { class: "alert" });
+  const check = () => {
+    const names = readNames(area.value);
+    count.textContent = names.length ? (names.length === 1 ? "1 aluno" : `${names.length} alunos`) : "";
+    const again = names.filter((n) => present.some((p) => sameName(p, n)));
+    const some = again.slice(0, 3).join(", ") + (again.length > 3 ? ` e mais ${again.length - 3}` : "");
+    repeated.textContent = again.length ? `Já na turma: ${some}. Se não forem outras pessoas, tire da lista.` : "";
+  };
+  area.addEventListener("input", check);
+
+  const problem = h("p", { class: "alert", role: "alert" });
+  const which = h("div");
+  const file = h("input", { type: "file", accept: ".csv,.tsv,.txt,text/csv,text/plain", hidden: true, "aria-label": "Arquivo CSV" });
+  file.addEventListener("change", async () => {
+    const [chosen] = file.files;
+    file.value = ""; // para poder escolher outra vez o mesmo
+    if (!chosen) return;
+    problem.textContent = "";
+    which.replaceChildren();
+    try {
+      const { columns, best } = await readFile(chosen);
+      const column = select(columns.map((c, i) => [String(i), `${c.title}: ${c.values[0]}…`]), String(best));
+      const use = () => {
+        area.value = columns[column.value].values.join("\n");
+        check();
+      };
+      column.addEventListener("change", use);
+      if (columns.length > 1) which.replaceChildren(field("Coluna com os nomes", column));
+      use();
+    } catch (e) {
+      problem.textContent = e.message;
+    }
   });
-  return { area, element: h("div", {}, field("Alunos, um por linha", area, help), count) };
+  const pick = h("button", { class: "button", type: "button", onclick: () => file.click() }, "Abrir arquivo CSV");
+  return { area, element: h("div", { class: "group" }, field("Alunos, um por linha", area, help), count, repeated, h("div", {}, pick, file), problem, which) };
 }
 
 export async function teacherSelect(space, value) {
@@ -53,7 +85,7 @@ export async function createCourse({ me, workspace, classId }) {
   const schoolYear = input({ type: "number", min: "2000", max: "2100", required: true, inputmode: "numeric" }, year);
   const subject = input({ required: true, maxlength: "80", placeholder: "Matemática" });
   const planned = optionalCount();
-  const names = namesField("Pode colar a lista de uma planilha. Numa aula particular, deixe vazio: o aluno é o nome acima.");
+  const names = namesField("Cole a lista de uma planilha, ou abra um arquivo CSV. Ficam numerados por esta ordem. Numa aula particular, deixe vazio: o aluno é o nome acima.");
   const teacher = h("div");
   const existingField = field("Turma", existing);
   const schoolField = field("Nome da escola", school, "Fica só sua, com regras e bimestres próprios. Se a escola usa este app, espere o convite dela.");
