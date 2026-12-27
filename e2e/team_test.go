@@ -98,6 +98,8 @@ func TestScreenTeamInvite(t *testing.T) {
 			g := newTab(t, s, guest)
 			g.open("/hoje")
 			g.click("button", "Aceitar convite")
+			// O título já dizia "Nenhuma aula hoje" antes de aceitar: o convite é que desaparece.
+			must(t, expectUI.Locator(g.role("heading", "Convite de Colégio Exemplo")).ToHaveCount(0))
 			g.heading("Nenhuma aula hoje")
 			p.open(team(ws))
 			p.sees(people, "Rui Nunes")
