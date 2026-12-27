@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { isoDate, shortDay } from "./dates.js";
 import { field, formDialog, input, select } from "./dialog.js";
-import { fill, h } from "./dom.js";
+import { fill, h, icon } from "./dom.js";
 import { flush } from "./envio.js";
 import { waiting } from "./guardado.js";
 import { historySection } from "./historico.js";
@@ -139,7 +139,7 @@ export async function show(main, me, _setBadge, reload) {
   };
 
   fill(main, h("div", { class: "page team" },
-    h("a", { href: "/ajustes" }, "‹ Ajustes"),
+    h("a", { class: "back-link", href: "/ajustes" }, icon("previous"), "Ajustes"),
     h("div", {}, h("h1", {}, "Equipe"), h("p", { class: "muted" }, ws.name)),
     status,
     orphans.length > 0 && h("section", { "aria-label": "Matérias sem professor" }, h("h2", {}, "Matérias sem professor"),

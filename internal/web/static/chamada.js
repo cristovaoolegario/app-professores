@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { cancelLesson, editLesson } from "./aula.js";
 import { addDays, hour, isoDate, longDay, minutes, noClass, parse, periodLength } from "./dates.js";
-import { fill, h } from "./dom.js";
+import { fill, h, icon } from "./dom.js";
 import { alone, deliver, note, register, sendContent, showWaiting } from "./envio.js";
 import { entryKey } from "./fila.js";
 import { drop, keep, waitingFor } from "./guardado.js";
@@ -11,14 +11,6 @@ import { place } from "./lugar.js";
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const icon = (path) => {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  svg.append(document.createElementNS(svg.namespaceURI, "path"));
-  svg.firstChild.setAttribute("d", path);
-  return svg;
-};
 
 // neighbor procura a aula desta matéria antes (-1) ou depois (1) desta.
 async function neighbor(space, courseId, day, time, step, today) {
@@ -333,7 +325,7 @@ export async function show(main, me) {
   }
 
   const move = h("p", { class: "move", role: "status" });
-  const arrow = (label, path, step, none) => h("button", {
+  const arrow = (label, drawing, step, none) => h("button", {
     class: "arrow", type: "button", "aria-label": label,
     onclick: async () => {
       move.textContent = "";
@@ -345,7 +337,7 @@ export async function show(main, me) {
         move.textContent = e.message;
       }
     },
-  }, icon(path));
+  }, icon(drawing));
 
   let hint = "Todos começam presentes. Toque em quem faltou.";
   if (off) hint = "Esta aula não pede chamada nem conta faltas.";
@@ -360,11 +352,11 @@ export async function show(main, me) {
       school: schoolName(lesson.school_name, settings), students: students.filter((s) => !s.left_on).length,
     }),
     h("div", { class: "lesson" },
-      arrow("Aula anterior", "M15 5l-7 7 7 7", -1, "Não há aula antes desta."),
+      arrow("Aula anterior", "previous", -1, "Não há aula antes desta."),
       h("div", {}, h("h2", {}, `${day === today ? "Hoje" : longDay(day)}, ${span}`),
         off && h("p", { class: "off" }, off),
         h("p", {}, `${[course.subject, registered?.topic].filter(Boolean).join(": ")}, vale ${plural(periods, "hora-aula", "horas-aula")}`), editButton),
-      arrow("Próxima aula", "M9 5l7 7-7 7", 1, "Esta é a aula mais recente."), move),
+      arrow("Próxima aula", "next", 1, "Esta é a aula mais recente."), move),
     h("p", { class: "hint" }, hint),
     !off && h("ul", { class: "students", "aria-label": "Alunos" }, rows.map((r) => r.row)),
     h("footer", {}, !off && summaryText, error, finish, after)));

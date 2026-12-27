@@ -3,7 +3,7 @@ import { addDays, endMinutes, hour, isoDate, longDay, minutes, noClass, nowMinut
 import { editLesson } from "./aula.js";
 import { clashNotice, weekClashes } from "./choque.js";
 import { dialog } from "./dialog.js";
-import { classColors, fill, h } from "./dom.js";
+import { classColors, fill, h, icon } from "./dom.js";
 import { schoolName } from "./materia.js";
 import { dayName, editSlot } from "./turma.js";
 import { place } from "./lugar.js";
@@ -94,7 +94,7 @@ function grid({ days, lessons, colors }, state, today, clashing) {
       .filter(Boolean).join(", ");
     return h("li", { css: { top: px(start(l) - first * 60), height: px(height), left: `${(100 * lane) / width}%`, width: `${100 / width}%` } },
       h("a", { class: `slot ${kind}`, tint: colors.get(l.class_id), href: l.link, "aria-label": label, title: label },
-        h("span", { class: "top" }, h("strong", {}, l.class_name), h("span", {}, hour(l.starts_at)), kind === "taken" && h("span", { "aria-hidden": "true" }, "✓")),
+        h("span", { class: "top" }, h("strong", {}, l.class_name), h("span", {}, hour(l.starts_at)), kind === "taken" && icon("check")),
         height >= 80 && h("span", {}, l.school),
         h("span", { class: height >= 80 && "topic" }, ["todo", "off"].includes(kind) ? note : clash ? "Choque" : title)));
   };
@@ -233,7 +233,7 @@ export async function show(main, me) {
         h("div", { class: "title" }, h("h1", {}, "Semana"),
           h("p", {}, h("span", { class: "phone-only" }, `${range}, `), real ? plural(real, "aula", "aulas") : "sem aulas",
             total > 0 && h("span", { class: "pc-only" }, ", ", h("strong", {}, `${total} sem chamada`)))),
-        h("div", { class: "arrows" }, move("Semana anterior", -7, "‹"), h("strong", { class: "pc-only" }, range), move("Próxima semana", 7, "›")),
+        h("div", { class: "arrows" }, move("Semana anterior", -7, icon("previous")), h("strong", { class: "pc-only" }, range), move("Próxima semana", 7, icon("next"))),
         h("div", { class: "days phone-only", css: { "--days": String(days.length) } }, days.map(dayButton))),
       clashNotice(pairs),
       dayList(data, state, day, today, clashing),

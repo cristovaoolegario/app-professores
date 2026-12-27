@@ -13,7 +13,7 @@ html:has(.demo) { scroll-padding-top: 58px; }
 .tour.top { top: 56px; bottom: auto; }
 .tour header { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 15px; }
 .tour h2 { font-size: 20px; line-height: 1.2; }
-.tour h2:focus { outline: none; }
+.tour h2:focus { outline: none; box-shadow: none; }
 .tour-text { margin: 6px 0 14px; }
 .tour-close { margin: -6px -8px -6px 0; min-height: 44px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .tour-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

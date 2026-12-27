@@ -1,7 +1,7 @@
 import { api } from "./api.js";
 import { addDays, isoDate, parse, shortDay } from "./dates.js";
 import { field, formDialog, input } from "./dialog.js";
-import { fill, h } from "./dom.js";
+import { fill, h, icon } from "./dom.js";
 import { plain, read } from "./notas.js";
 import { place } from "./lugar.js";
 
@@ -109,7 +109,7 @@ export async function show(main, me, _setBadge, reload) {
   fill(main, h("div", { class: "groups billing" },
     h("header", { class: "groups-head" },
       h("div", {}, h("h1", {}, "Cobrança"), h("p", {}, "Aulas particulares")),
-      h("div", { class: "arrows" }, go("Mês anterior", addDays(first, -1), "‹"), h("strong", {}, monthName(month)), go("Próximo mês", addDays(first, 31), "›"))),
+      h("div", { class: "arrows" }, go("Mês anterior", addDays(first, -1), icon("previous")), h("strong", {}, monthName(month)), go("Próximo mês", addDays(first, 31), icon("next")))),
     problem,
     late.length > 0 && h("section", { class: "clashes", "aria-label": "De meses anteriores" }, h("h2", {}, "Por receber de meses anteriores"),
       h("ul", {}, late.map((m) => h("li", {}, h("a", { href: `/cobranca?mes=${m.month.slice(0, 7)}` }, `${m.class_name}, ${m.subject}, ${monthName(m.month)}: ${money(owed(m))}`))))),

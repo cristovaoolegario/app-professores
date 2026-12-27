@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h } from "./dom.js";
+import { h, icon } from "./dom.js";
 import { place } from "./lugar.js";
 
 // courseHead é o topo das telas de uma matéria: turma, escola e separadores.
@@ -11,7 +11,7 @@ export function courseHead({ screen, name, subject, school, students }) {
   };
   const back = screen === "Alunos" ? "Turmas" : "Hoje";
   return h("header", { class: "course" },
-    h("a", { class: "back", href: `/${back.toLowerCase()}`, "aria-label": `Voltar para ${back}` }, "‹"),
+    h("a", { class: "back", href: `/${back.toLowerCase()}`, "aria-label": `Voltar para ${back}` }, icon("previous")),
     h("h1", {}, h("span", { class: "phone-only" }, `${screen}: `), name),
     h("p", {}, h("strong", {}, `${subject}, ${school}`), h("br"), students === 1 ? "1 aluno" : `${students} alunos`),
     h("nav", { "aria-label": "Turma" }, tab("Chamada", `${base}/chamada`), tab("Notas", `${base}/notas`), tab("Alunos", `${base}/alunos`)));

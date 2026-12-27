@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -96,6 +97,8 @@ func TestDemoTour(t *testing.T) {
 			must(t, expectUI.Locator(p.Locator(".tour")).ToBeHidden())
 			p.click("link", "Sair")
 			p.heading("Todas as suas turmas num diário só")
+			must(t, p.Locator(".opening").GetByRole("link", pw.LocatorGetByRoleOptions{Name: "Fazer o passeio guiado"}).Click())
+			p.step("1 de 7") // o botão recomeça-o, mesmo depois de sair dele
 			mu.Lock()
 			defer mu.Unlock()
 			if len(away) > 0 {
@@ -175,6 +178,53 @@ func TestDemoFits(t *testing.T) {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path) // outra query: abre a página de novo
 			must(t, expectUI.Locator(p.Locator("main h1").First()).ToBeVisible())
 			fits(path)
+			if path == class+"notas" { // o nome não encolhe até uma letra por linha
+				name, err := p.Locator("tbody th").First().BoundingBox()
+				must(t, err)
+				if name.Width < 100 {
+					t.Errorf("notas a %d px: a coluna do nome tem %.0f px", width, name.Width)
+				}
+			}
+		}
+	}
+}
+
+// No celular, em pé e deitado, o rodapé fixo não tapa quem tem o foco do
+// teclado, e deitado deixa a maior parte da tela para a lista.
+func TestDemoFooterKeepsFocus(t *testing.T) {
+	t.Parallel()
+	u := siteURL(t)
+	class := "/espacos/colegio/materias/"
+	for _, s := range []screen{{"em pé", 360, 640}, {"deitado", 740, 360}} {
+		p := newTab(t, s, nil)
+		for i, path := range []string{
+			class + "7a-matematica/chamada?dia=2027-06-08&hora=10:20", // por fazer
+			class + "8b-matematica/chamada?dia=2027-06-08&hora=07:30", // feita
+			class + "8b-matematica/notas",
+		} {
+			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path)
+			must(t, expectUI.Locator(p.Locator("main footer")).ToBeVisible())
+			result, err := p.Evaluate(`() => {
+				const footer = document.querySelector("main footer");
+				const fixed = getComputedStyle(footer).position === "sticky";
+				const fields = [...document.querySelectorAll(".student, td.score input")].filter((f) => f.checkVisibility());
+				const covered = fields.filter((f) => {
+					f.focus();
+					return f.getBoundingClientRect().bottom > (fixed ? footer.getBoundingClientRect().top : innerHeight) + 1;
+				});
+				return [fields.length, covered.length, fixed ? footer.offsetHeight / innerHeight : 0].join(" ");
+			}`)
+			must(t, err)
+			var fields, covered int
+			var share float64
+			_, err = fmt.Sscan(result.(string), &fields, &covered, &share)
+			must(t, err)
+			if fields == 0 || covered > 0 {
+				t.Errorf("%s, %s: %d de %d tapados pelo rodapé", path, s.name, covered, fields)
+			}
+			if s.name == "deitado" && share > 0.3 {
+				t.Errorf("%s, deitado: o rodapé ocupa %.0f%% da tela", path, share*100)
+			}
 		}
 	}
 }
