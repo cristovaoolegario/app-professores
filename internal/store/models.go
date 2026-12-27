@@ -139,6 +139,50 @@ func (ns NullMemberRole) Value() (driver.Value, error) {
 	return string(ns.MemberRole), nil
 }
 
+type NoteKind string
+
+const (
+	NoteKindWell       NoteKind = "well"
+	NoteKindDifficulty NoteKind = "difficulty"
+	NoteKindTalk       NoteKind = "talk"
+	NoteKindOther      NoteKind = "other"
+)
+
+func (e *NoteKind) Scan(src any) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = NoteKind(s)
+	case string:
+		*e = NoteKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for NoteKind: %T", src)
+	}
+	return nil
+}
+
+type NullNoteKind struct {
+	NoteKind NoteKind `json:"note_kind"`
+	Valid    bool     `json:"valid"` // Valid is true if NoteKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullNoteKind) Scan(value any) error {
+	if value == nil {
+		ns.NoteKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.NoteKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullNoteKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.NoteKind), nil
+}
+
 type RecoveryRule string
 
 const (
@@ -397,6 +441,18 @@ type Student struct {
 	WorkspaceID pgtype.UUID        `json:"workspace_id"`
 	Name        string             `json:"name"`
 	Code        int32              `json:"code"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+type StudentNote struct {
+	ID          pgtype.UUID        `json:"id"`
+	WorkspaceID pgtype.UUID        `json:"workspace_id"`
+	StudentID   pgtype.UUID        `json:"student_id"`
+	AuthorID    pgtype.UUID        `json:"author_id"`
+	HeldOn      pgtype.Date        `json:"held_on"`
+	Kind        NoteKind           `json:"kind"`
+	Body        string             `json:"body"`
+	Rev         pgtype.UUID        `json:"rev"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
 }
 

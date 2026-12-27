@@ -88,8 +88,33 @@ func deleteCourse(r *request) (any, error) { return r.adminRemove(r.q.DeleteCour
 func deleteInvite(r *request) (any, error) { return r.adminRemove(r.q.DeleteInvite) }
 func deleteSlot(r *request) (any, error)   { return r.remove(r.q.DeleteSlot) }
 
-// deleteStudent apaga o aluno e o diário dele. Com ?unused=true, só se ainda não
-// tiver notas nem faltas, em nenhuma matéria: serve para corrigir a lista.
+// studentRecords diz ao admin o que se perde ao apagar um aluno. Das anotações dos
+// professores, só que existem.
+func studentRecords(r *request) (any, error) {
+	if err := r.admin(); err != nil {
+		return nil, err
+	}
+	id, err := r.student()
+	if err != nil {
+		return nil, err
+	}
+	return r.records(id)
+}
+
+type records struct {
+	Diary bool `json:"diary"` // notas ou faltas
+	Notes bool `json:"notes"` // anotações de professores
+}
+
+func (r *request) records(student pgtype.UUID) (out records, err error) {
+	if out.Diary, err = r.q.StudentHasDiary(r.Context(), student); err == nil {
+		out.Notes, err = r.q.StudentHasNotes(r.Context(), student)
+	}
+	return out, err
+}
+
+// deleteStudent apaga o aluno, o diário dele e as anotações. Com ?unused=true, só se
+// ainda não tiver nada disso, em nenhuma matéria: serve para corrigir a lista.
 func deleteStudent(r *request) (any, error) {
 	if err := r.admin(); err != nil {
 		return nil, err
@@ -99,12 +124,12 @@ func deleteStudent(r *request) (any, error) {
 		return nil, err
 	}
 	if r.URL.Query().Get("unused") == "true" {
-		used, err := r.q.StudentHasDiary(r.Context(), id)
+		has, err := r.records(id)
 		if err != nil {
 			return nil, err
 		}
-		if used {
-			return nil, apiError{http.StatusConflict, "o aluno já tem notas ou faltas"}
+		if has.Diary || has.Notes {
+			return nil, apiError{http.StatusConflict, "o aluno já tem notas, faltas ou anotações"}
 		}
 	}
 	return r.remove(r.q.DeleteStudent)

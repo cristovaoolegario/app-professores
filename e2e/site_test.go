@@ -174,7 +174,7 @@ func TestDemoFits(t *testing.T) {
 		must(t, expectUI.Locator(live.Locator(".demo-bar")).ToHaveCount(0))
 		fits("apresentação")
 		for i, path := range []string{"/hoje", "/semana", "/turmas", "/turmas?arquivadas", "/cobranca", "/ajustes", "/espacos/colegio/equipe",
-			class + "chamada", class + "notas", class + "notas?periodo=ano", class + "alunos", class + "aulas",
+			class + "chamada", class + "notas", class + "notas?periodo=ano", class + "alunos", class + "alunos/7a-3", class + "aulas",
 			class + "plano?dia=2027-06-08&hora=10:20", class + "plano?dia=2027-06-08&hora=10:20&editar", class + "plano?dia=2027-06-15&hora=10:20"} {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path) // outra query: abre a página de novo
 			must(t, expectUI.Locator(p.Locator("main h1").First()).ToBeVisible())
@@ -202,13 +202,14 @@ func TestDemoFooterKeepsFocus(t *testing.T) {
 			class + "7a-matematica/chamada?dia=2027-06-08&hora=10:20", // por fazer
 			class + "8b-matematica/chamada?dia=2027-06-08&hora=07:30", // feita
 			class + "8b-matematica/notas",
+			class + "7a-matematica/alunos/7a-3",
 		} {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path)
 			must(t, expectUI.Locator(p.Locator("main footer")).ToBeVisible())
 			result, err := p.Evaluate(`() => {
 				const footer = document.querySelector("main footer");
 				const fixed = getComputedStyle(footer).position === "sticky";
-				const fields = [...document.querySelectorAll(".student, td.score input")].filter((f) => f.checkVisibility());
+				const fields = [...document.querySelectorAll(".student, td.score input, .notes .link")].filter((f) => f.checkVisibility());
 				const covered = fields.filter((f) => {
 					f.focus();
 					return f.getBoundingClientRect().bottom > (fixed ? footer.getBoundingClientRect().top : innerHeight) + 1;

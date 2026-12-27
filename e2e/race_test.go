@@ -280,3 +280,29 @@ func TestRacePlan(t *testing.T) {
 		m.status("PUT", path, with(with(fractions(), "theme", "Três"), "base", rev)),
 		other.status("PUT", path, with(with(fractions(), "theme", "Quatro"), "base", rev))), 200, 412)
 }
+
+// Dois aparelhos mudam a mesma anotação: só um grava, o outro fica a saber.
+func TestRaceNote(t *testing.T) {
+	m := newMarina(t)
+	path := m.notesOf("Caio Ferraz")
+	note := path + "/" + m.note(path, "2027-06-08", "well", "Antes")
+	in := func(body string) obj {
+		return obj{"held_on": "2027-06-08", "kind": "well", "body": body, "base": m.notes(path)[0].Rev}
+	}
+	other := gradebook{client: m.client}.other()
+	wantStatus(t, together(t, "student_notes", m.status("PUT", note, in("Um")), other.status("PUT", note, in("Outro"))), 200, 412)
+}
+
+// Uma anotação escrita enquanto o admin apaga o aluno não fica para trás.
+func TestRaceNoteDeletedStudent(t *testing.T) {
+	m := newMarina(t)
+	path := m.notesOf("Caio Ferraz")
+	student := strings.Split(path, "/")[5]
+	wantStatus(t, during(t, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), "delete from students where id = $1", student)
+		return err
+	}, m.status("PUT", path+"/"+randomID(), obj{"held_on": "2027-06-08", "kind": "well", "body": "Tarde"})), 422)
+	if n := countRows(t, "select count(*) from student_notes where student_id = $1", student); n != 0 {
+		t.Errorf("ficaram %d anotações", n)
+	}
+}

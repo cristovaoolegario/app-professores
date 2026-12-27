@@ -199,7 +199,7 @@ func TestScreenData(t *testing.T) {
 
 			// Apagar um aluno com notas pede um segundo toque.
 			p.open("/espacos/" + strings.TrimPrefix(d.ws, "/api/workspaces/") + "/materias/" + strings.TrimPrefix(d.course, d.ws+"/courses/") + "/alunos")
-			p.click("button", "Editar Aluno Um")
+			p.editStudent("Aluno Um")
 			p.click("button", "Apagar aluno")
 			p.sees(p.Locator("dialog[open]").GetByRole("alert"), "não dá para desfazer")
 			if len(call[[]obj](c, "GET", d.class+"/students", nil, 200)) != 2 {

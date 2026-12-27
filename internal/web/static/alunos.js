@@ -1,6 +1,8 @@
+import { history, nearLimit, standing } from "./aluno.js";
+import { noteCount } from "./anotar.js";
 import { api } from "./api.js";
 import { hour, isoDate, shortDay } from "./dates.js";
-import { field, formDialog, input, select } from "./dialog.js";
+import { formDialog } from "./dialog.js";
 import { fill, h } from "./dom.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 import { manages } from "./periodos.js";
@@ -16,11 +18,16 @@ export async function show(main, me, _setBadge, reload) {
     message(main, "Alunos", "Esta turma não existe, ou não tem acesso a ela.");
     return;
   }
-  const [students, slots] = await Promise.all([api("GET", `${space}/classes/${group.id}/students`), api("GET", `${space}/timetable`)]);
+  const mine = course.teacher_id === me.id;
+  const path = `${space}/courses/${courseId}`;
+  const [students, slots, summary, terms, settings, counts] = await Promise.all([
+    api("GET", `${space}/classes/${group.id}/students`), api("GET", `${space}/timetable`), api("GET", `${path}/summary`),
+    api("GET", `${space}/terms`), api("GET", space), mine ? api("GET", `${path}/notes`) : [],
+  ]);
   const today = isoDate(new Date());
   const active = students.filter((s) => !s.left_on);
   const canManage = manages(workspace);
-  const canSchedule = canManage || course.teacher_id === me.id;
+  const canSchedule = canManage || mine;
   const timetable = slots.filter((s) => s.course_id === course.id && (!s.valid_until || s.valid_until >= today));
 
   const add = () => {
@@ -36,72 +43,36 @@ export async function show(main, me, _setBadge, reload) {
     });
   };
 
-  const move = (s, targets) => {
-    const label = (k) => (k.school_name === group.school_name ? k.name : `${k.name}, ${schoolName(k.school_name, workspace)}`);
-    const which = select([["", "Escolha a turma"], ...targets.map((k) => [k.id, label(k)])]);
-    which.required = true;
-    const date = input({ type: "date", required: true, max: today }, today);
-    formDialog(`Mudar ${s.name} de turma`, {
-      body: [field("Turma nova", which), field("A partir de", date, "Nesse dia já conta na turma nova."),
-        h("p", { class: "muted" }, `As notas e as faltas ficam guardadas em ${group.name}. Na turma nova, começa sem notas e sem faltas.`)],
-      action: "Mudar de turma",
-      send: async () => {
-        await api("POST", `${space}/classes/${group.id}/students/${s.id}/transfer`, { class_id: which.value, moved_on: date.value });
-        await reload();
-      },
-    });
+  const read = standing(terms, group.school_year, settings);
+  const latest = read.terms.at(-1);
+  const rows = students.map((s) => {
+    const result = summary.find((r) => r.student_id === s.id);
+    return { ...s, result, absences: result?.absences ?? { counted: 0, limit: 0 }, notes: counts.find((c) => c.student_id === s.id)?.notes ?? 0,
+      href: `${place.path}/${s.id}`, history: history(s) };
+  });
+
+  // No celular, uma linha por aluno, toda ela para tocar.
+  const line = (s) => {
+    const average = latest && read.average(s.result, latest);
+    const { counted } = s.absences;
+    const missed = counted === 1 ? "1 falta" : counted ? `${counted} faltas` : latest ? "sem faltas" : "Sem faltas";
+    return h("li", { class: s.left_on && "left" }, h("a", { href: s.href },
+      h("span", { class: "number" }, String(s.roll_number)),
+      h("span", { class: "what" }, h("strong", {}, s.name),
+        h("small", {}, latest && (average === null ? "Sem notas, " : ["Média ", read.grade(average), ", "]), h("span", { class: nearLimit(s.absences) && "near" }, missed)),
+        s.history && h("small", {}, s.history)),
+      s.notes > 0 && h("small", { class: "count" }, noteCount(s.notes))));
   };
 
-  // history conta por onde o aluno passou.
-  const history = (s) => {
-    if (s.left_on) return s.to_class ? `Passou para ${s.to_class} em ${shortDay(s.left_on)}` : `Saiu em ${shortDay(s.left_on)}`;
-    return s.transferred && `Veio de ${s.from_class ?? "outra turma"} em ${shortDay(s.joined_on)}`;
-  };
-
-  const edit = (s) => {
-    const name = input({ required: true, maxlength: "100" }, s.name);
-    const number = input({ type: "number", min: "1", max: "999", required: true, inputmode: "numeric" }, s.roll_number);
-    const left = input({ type: "date" }, s.left_on);
-    let sure = false;
-    const el = formDialog("Editar aluno", {
-      body: [field("Nome", name), field("Número da chamada", number),
-        s.to_class ? h("p", { class: "muted" }, `${history(s)}. Para voltar, mude-o de turma a partir de ${s.to_class}.`)
-          : field("Saiu da turma em", left, "Vazio se continua na turma. As notas e as faltas dele ficam guardadas.")],
-      action: "Salvar",
-      messages: { 409: "Já há um aluno com esse número." },
-      send: async () => {
-        await api("PATCH", `${space}/classes/${group.id}/students/${s.id}`, { roll_number: Number(number.value), left_on: s.to_class ? undefined : left.value || null });
-        if (name.value.trim() !== s.name) await api("PATCH", `${space}/students/${s.id}`, { name: name.value });
-        await reload();
-      },
-      extra: (run) => [!s.left_on && h("button", { class: "button", type: "button", onclick: async () => {
-        let targets;
-        await run(async () => {
-          targets = (await api("GET", `${space}/classes`)).filter((k) => k.id !== group.id && k.school_year === group.school_year);
-          if (!targets.length) throw new Error(`Não há outra turma de ${group.school_year}. Crie-a primeiro, em Turmas.`);
-        });
-        if (!el.open) move(s, targets);
-      } }, "Mudar de turma"), workspace.role === "admin" && h("button", { class: "button danger", type: "button", onclick: (event) => run(async () => {
-        try {
-          await api("DELETE", `${space}/students/${s.id}${sure ? "" : "?unused=true"}`);
-        } catch (e) {
-          if (e.status !== 409) throw e;
-          sure = true; // só o segundo toque apaga as notas e as faltas
-          event.target.textContent = "Apagar com as notas e as faltas";
-          throw new Error("Este aluno já tem notas ou faltas. Se só saiu da turma, preencha a data. Apagar tira tudo dele, em todas as turmas, e não dá para desfazer.");
-        }
-        await reload();
-      }) }, "Apagar aluno")],
-    });
-  };
-
-  const row = (s) => {
-    const text = [h("span", { class: "number" }, String(s.roll_number)),
-      h("span", { class: "what" }, h("strong", {}, s.name), history(s) && h("small", {}, history(s)))];
-    return h("li", { class: s.left_on && "left" }, canManage
-      ? h("button", { type: "button", "aria-label": `Editar ${s.name}`, onclick: () => edit(s) }, text, h("span", { class: "go" }, "Editar"))
-      : h("div", {}, text));
-  };
+  const cells = (s) => h("tr", { class: s.left_on && "left" }, h("td", { class: "number" }, String(s.roll_number)),
+    h("th", { scope: "row" }, h("a", { href: s.href }, s.name), s.history && h("small", {}, s.history)),
+    read.terms.map((t) => h("td", {}, read.grade(read.average(s.result, t)))),
+    h("td", {}, !s.absences.counted ? h("span", { class: "muted" }, "Nenhuma")
+      : nearLimit(s.absences) ? h("span", { class: "near" }, `${s.absences.counted} de ${s.absences.limit}`) : String(s.absences.counted)),
+    mine && h("td", {}, s.notes > 0 && h("strong", {}, String(s.notes))));
+  const table = () => h("table", { class: "pc-only" }, h("thead", {}, h("tr", {},
+    h("th", { scope: "col", class: "number" }, "Nº"), h("th", { scope: "col" }, "Aluno"), read.terms.map((t) => h("th", { scope: "col" }, t.name)),
+    h("th", { scope: "col" }, "Faltas"), mine && h("th", { scope: "col" }, "Anotações"))), h("tbody", {}, rows.map(cells)));
 
   const slotRow = (s) => {
     const text = `${dayName(s.weekday)}, ${hour(s.starts_at)} às ${hour(s.ends_at)}`;
@@ -115,16 +86,16 @@ export async function show(main, me, _setBadge, reload) {
 
   fill(main, h("div", { class: "roster" },
     courseHead({
-      screen: "Alunos", name: group.name, subject: course.subject, school: schoolName(group.school_name, workspace), students: active.length,
+      screen: "Alunos", name: group.name, subject: course.subject, school: schoolName(group.school_name, workspace), students: active.length, tabs: true,
     }),
     group.archived_at && h("p", { class: "notice" }, "Esta turma está arquivada."),
-    h("div", { class: "actions" },
-      ["Chamada", "Notas", "Aulas"].map((name) => h("a", { class: "button phone-only", href: `/espacos/${ws}/materias/${courseId}/${name.toLowerCase()}` }, name)),
-      canManage && h("button", { class: "button", type: "button", onclick: () => editCourse({ workspace, course, group, onSaved: reload }) }, "Editar turma")),
+    canManage && h("div", { class: "actions" }, h("button", { class: "button", type: "button", onclick: () => editCourse({ workspace, course, group, onSaved: reload }) }, "Editar turma")),
+    h("p", { class: "hint phone-only" }, [active.length === 1 ? "1 aluno." : `${active.length} alunos.`,
+      latest && `Médias do ${latest.name}.`, mine && "Só você vê as anotações."].filter(Boolean).join(" ")),
     h("div", { class: "columns" },
-      h("section", { class: "card", "aria-labelledby": "students-title" },
-        h("header", {}, h("h2", { id: "students-title" }, "Alunos"), h("span", {}, String(active.length))),
-        students.length ? h("ul", { class: "people" }, students.map(row)) : h("p", { class: "muted" }, "Ainda não há alunos."),
+      h("section", { class: "card students-card", "aria-labelledby": "students-title" },
+        h("header", { class: "pc-only" }, h("h2", { id: "students-title" }, "Alunos"), mine && h("span", {}, "Só você vê as anotações")),
+        students.length ? [h("ul", { class: "people phone-only" }, rows.map(line)), table()] : h("p", { class: "muted" }, "Ainda não há alunos."),
         canManage && h("button", { class: "button", type: "button", onclick: add }, "Adicionar alunos")),
       h("section", { class: "card", "aria-labelledby": "slots-title" },
         h("header", {}, h("h2", { id: "slots-title" }, "Horário")),
