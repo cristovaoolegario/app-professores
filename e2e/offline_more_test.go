@@ -232,6 +232,7 @@ func TestOfflineAssessmentConflict(t *testing.T) {
 		p.editAssessment(desktop, "Trabalho")
 		p.fill("Nome", "Trabalho A")
 		p.click("button", "Salvar")
+		must(t, expectUI.Locator(p.Locator("dialog[open]")).ToHaveCount(0)) // a tentativa sem rede acabou
 		p.sees(p.Locator("#net"), "1 avaliação por enviar.")
 		call[obj](g.client, "PATCH", g.space+"/assessments/"+g.work, obj{"title": "Trabalho B", "weight": 4}, 200)
 
