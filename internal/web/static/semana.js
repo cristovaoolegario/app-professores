@@ -6,6 +6,7 @@ import { dialog } from "./dialog.js";
 import { classColors, fill, h } from "./dom.js";
 import { schoolName } from "./materia.js";
 import { dayName, editSlot } from "./turma.js";
+import { place } from "./lugar.js";
 
 const hourHeight = 66; // pixels de uma hora na grelha
 const shortest = 45; // minutos: menos do que isto não dá para ler nem tocar
@@ -17,7 +18,7 @@ const px = (mins) => `${Math.round((mins * hourHeight) / 60)}px`;
 
 // O dia pedido no endereço, ou hoje.
 function askedDay() {
-  const asked = new URLSearchParams(location.search).get("data") ?? "";
+  const asked = new URLSearchParams(place.search).get("data") ?? "";
   const day = /^\d{4}-\d{2}-\d{2}$/.test(asked) ? isoDate(parse(asked)) : "";
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : isoDate(new Date());
 }
@@ -208,7 +209,7 @@ export async function show(main, me) {
 
     const pick = (d) => {
       day = d;
-      history.replaceState(null, "", `/semana?data=${d}`); // voltar da chamada traz ao mesmo dia
+      place.rename(`/semana?data=${d}`); // voltar da chamada traz ao mesmo dia
       draw();
       main.querySelector('.days [aria-pressed="true"]').focus();
     };
@@ -247,7 +248,7 @@ export async function show(main, me) {
   }
   async function goTo(d) {
     day = d;
-    history.replaceState(null, "", `/semana?data=${d}`);
+    place.rename(`/semana?data=${d}`);
     await refresh();
   }
   draw();

@@ -1,5 +1,6 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { place } from "./lugar.js";
 
 export const roles = { admin: "Administração", coordinator: "Coordenação", teacher: "Professor ou professora" };
 
@@ -11,7 +12,7 @@ export function inviteNotices(invites) {
       event.target.disabled = true;
       try {
         await api("POST", `/invites/${invite.id}/accept`);
-        location.reload();
+        place.reload();
       } catch (e) {
         error.textContent = e.message;
         event.target.disabled = false;

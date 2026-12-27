@@ -5,9 +5,10 @@ import { fill, h } from "./dom.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
 import { manages } from "./periodos.js";
 import { dayName, editCourse, editSlot, namesField, readNames } from "./turma.js";
+import { place } from "./lugar.js";
 
 export async function show(main, me, _setBadge, reload) {
-  const [, , ws, , courseId] = location.pathname.split("/");
+  const [, , ws, , courseId] = place.path.split("/");
   const space = `/workspaces/${ws}`;
   const workspace = me.workspaces.find((w) => w.id === ws);
   const { course, group } = workspace ? await findCourse(space, courseId) : {};

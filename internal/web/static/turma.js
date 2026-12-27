@@ -5,6 +5,7 @@ import { field, formDialog, input, select } from "./dialog.js";
 import { h } from "./dom.js";
 import { createSchool, repeated } from "./escolas.js";
 import { manages } from "./periodos.js";
+import { place } from "./lugar.js";
 
 // readNames lê uma lista colada: um nome por linha, com ou sem número à frente.
 export const readNames = (text) => text.split(/\r?\n/)
@@ -110,7 +111,7 @@ export async function createCourse({ me, workspace, classId }) {
           students: !students.length && w.kind === "personal" ? [name.value] : students,
         })).course_id;
       }
-      location.assign(`/espacos/${w.id}/materias/${id}/alunos`);
+      place.go(`/espacos/${w.id}/materias/${id}/alunos`);
     },
   });
 }
@@ -141,7 +142,7 @@ export async function editCourse({ workspace, course, group, onSaved }) {
       ? h("button", { class: "button", type: "button", onclick: () => run(async () => { await archive(false); onSaved(); }) }, "Reabrir turma")
       : h("button", { class: "button danger", type: "button", onclick: () => run(async () => {
         await archive(true);
-        location.assign("/turmas");
+        place.go("/turmas");
       }) }, "Arquivar turma"),
     !group.archived_at && h("p", { class: "muted" }, "Arquivar tira a turma das listas, com todas as matérias. Nada se perde, e pode reabri-la.")],
   });

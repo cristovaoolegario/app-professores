@@ -2,7 +2,10 @@
 
 package e2e
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // O aviso lê-se sem conta, antes de entrar, e também a partir dos Ajustes.
 func TestScreenPrivacy(t *testing.T) {
@@ -73,9 +76,10 @@ func TestOfflineOldCopies(t *testing.T) {
 		t.Fatalf("semanas guardadas: %v", got)
 	}
 	p.at("2027-06-29 07:10")
-	p.open("/ajustes") // só pede /me: não guarda semanas novas
+	p.open("/ajustes") // basta pedir /me
 	must(t, expectUI.Locator(p.GetByLabel("O seu nome")).ToBeVisible())
-	if got := size(); got.(string) != "" && got != "2027-06-21 2027-06-28 2027-07-05" {
+	// As semanas novas podem ainda estar a chegar: só interessa que as antigas saíram.
+	if got := size().(string); strings.Contains(got, "2027-05-31") || strings.Contains(got, "2027-06-07") || strings.Contains(got, "2027-06-14") {
 		t.Errorf("ficaram semanas antigas: %v", got)
 	}
 }

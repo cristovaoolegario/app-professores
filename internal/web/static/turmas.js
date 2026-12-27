@@ -6,6 +6,7 @@ import { spaceName } from "./escolas.js";
 import { schoolName } from "./materia.js";
 import { editTerms, manages, termWord } from "./periodos.js";
 import { createCourse } from "./turma.js";
+import { place } from "./lugar.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const capital = (s) => s[0].toUpperCase() + s.slice(1);
@@ -105,7 +106,7 @@ async function archived(main, me, reload) {
 }
 
 export async function open(main, me, _setBadge, reload) {
-  if (new URLSearchParams(location.search).has("arquivadas")) {
+  if (new URLSearchParams(place.search).has("arquivadas")) {
     await archived(main, me, reload);
     return;
   }

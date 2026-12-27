@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	pw "github.com/mxschmitt/playwright-go"
 )
@@ -180,6 +181,13 @@ func TestScreenScoresPhone(t *testing.T) {
 	must(t, davi.Fill("9"))
 	p.click("link", "Voltar para Hoje")
 	p.atPath("/hoje")
+	// O pedido segue com a página já a mudar: pode chegar depois da leitura seguinte.
+	for i := 0; i < 50 && g.saved(g.exam, 3) != 900; i++ {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if v := g.saved(g.exam, 3); v != 900 {
+		t.Fatalf("a última nota perdeu-se: %d", v)
+	}
 	p.open(g.screen + "?avaliacao=" + g.work)
 	must(t, expectUI.Locator(p.Locator(".assessments [aria-pressed=true]")).ToContainText("Trabalho"))
 	must(t, p.Locator(".assessments button", pw.PageLocatorOptions{HasText: "Prova bimestral"}).Click())
