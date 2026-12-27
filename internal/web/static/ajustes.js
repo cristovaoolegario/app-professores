@@ -1,4 +1,4 @@
-import { api } from "./api.js";
+import { api, signOut } from "./api.js";
 import { dataSection } from "./dados.js";
 import { fill, h } from "./dom.js";
 import { flush } from "./envio.js";
@@ -6,6 +6,7 @@ import { addSchool, editRules, rulesText, spaceName } from "./escolas.js";
 import { forget, waiting } from "./guardado.js";
 import { installSection } from "./instalar.js";
 import { inviteNotices, roles } from "./invites.js";
+import { place } from "./lugar.js";
 
 export async function show(main, me, _setBadge, reload) {
   const status = h("p", { role: "status" });
@@ -39,9 +40,9 @@ export async function show(main, me, _setBadge, reload) {
       button.textContent = "Sair mesmo assim";
     } else {
       try {
-        if (!(await fetch("/auth/logout", { method: "POST" })).ok) throw new Error();
+        await signOut();
         await forget();
-        location.replace("/entrar");
+        place.replace("/entrar");
         return;
       } catch {
         exit.textContent = "Para sair é preciso internet.";

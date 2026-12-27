@@ -1,12 +1,13 @@
 import { api } from "./api.js";
 import { h } from "./dom.js";
+import { place } from "./lugar.js";
 
 // courseHead é o topo das telas de uma matéria: turma, escola e separadores.
 export function courseHead({ screen, name, subject, school, students }) {
-  const base = location.pathname.replace(/\/[^/]+$/, "");
+  const base = place.path.replace(/\/[^/]+$/, "");
   const tab = (title, path) => {
     const current = title === screen;
-    return h("a", { href: current ? location.pathname + location.search : path, "aria-current": current && "page" }, title);
+    return h("a", { href: current ? place.path + place.search : path, "aria-current": current && "page" }, title);
   };
   const back = screen === "Alunos" ? "Turmas" : "Hoje";
   return h("header", { class: "course" },

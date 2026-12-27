@@ -3,6 +3,7 @@ import { addDays, isoDate, parse, shortDay } from "./dates.js";
 import { field, formDialog, input } from "./dialog.js";
 import { fill, h } from "./dom.js";
 import { plain, read } from "./notas.js";
+import { place } from "./lugar.js";
 
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const money = (cents) => currency.format(cents / 100);
@@ -15,7 +16,7 @@ const firstOf = (d) => `${isoDate(d).slice(0, 7)}-01`;
 const owed = (m) => m.total - m.paid;
 
 function askedMonth() {
-  const asked = new URLSearchParams(location.search).get("mes") ?? "";
+  const asked = new URLSearchParams(place.search).get("mes") ?? "";
   return /^20\d{2}-(0[1-9]|1[0-2])$/.test(asked) ? `${asked}-01` : firstOf(new Date());
 }
 

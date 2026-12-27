@@ -144,8 +144,10 @@ func newTabWith(t *testing.T, s screen, c *client, workers *pw.ServiceWorkerPoli
 	t.Cleanup(func() {
 		mu.Lock()
 		defer mu.Unlock()
-		if len(problems) > 0 && !p.allowErrors {
-			t.Errorf("erros na página:\n%s", strings.Join(problems, "\n"))
+		if text := "erros na página:\n" + strings.Join(problems, "\n"); len(problems) > 0 && !p.allowErrors {
+			t.Error(text)
+		} else if len(problems) > 0 && t.Failed() {
+			t.Log(text) // podem explicar a falha
 		}
 	})
 	return p

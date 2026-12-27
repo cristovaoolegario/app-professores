@@ -13,6 +13,7 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `internal/mail` — envio por SMTP
 - `cmd/api` — `serve`, `migrate` e `create-school`
 - `e2e` — testes contra o binário real, Postgres e Mailpit, pela API e no navegador (Playwright)
+- `site` — apresentação e demonstração para o GitHub Pages; `cmd/site` monta-as numa pasta
 
 ## Rodar
 
@@ -48,6 +49,12 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 ### Login com Google
 
 Na Google Cloud Console, criar um cliente OAuth do tipo **Aplicação Web** com o URI de redirecionamento `<APP_URL>/auth/google/callback` (localmente, `http://localhost:8080/auth/google/callback`) e passar as duas variáveis ao `serve`. Os E2E usam uma Google falsa e não precisam de credenciais.
+
+## Apresentação e demonstração
+
+`go run ./cmd/site PASTA` monta o site. O workflow `pages.yml` faz o mesmo e põe-no no GitHub Pages a cada mudança no `main`; no repositório, Settings, Pages, a origem tem de ser "GitHub Actions".
+
+A demonstração são as telas de `internal/web`, com três módulos trocados pelos de `site/demo`: `lugar.js` (endereços depois do `#`), `api.js` (responde no lugar do servidor) e `guardado.js`. Uma rota nova da API que uma tela use tem de entrar também em `site/demo/api.js`. As regras de notas e faltas estão repetidas em `regras.js`, e um E2E compara-as com `internal/rules`. Os dados são inventados, o relógio está parado numa terça de junho, e a CSP não deixa a página falar com ninguém.
 
 ## Testar
 

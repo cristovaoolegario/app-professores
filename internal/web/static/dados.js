@@ -2,6 +2,7 @@ import { api } from "./api.js";
 import { forget } from "./guardado.js";
 import { field, formDialog, input } from "./dialog.js";
 import { h } from "./dom.js";
+import { place } from "./lugar.js";
 
 function deleteAccount(me) {
   const email = input({ type: "email", required: true, autocomplete: "off" });
@@ -19,7 +20,7 @@ function deleteAccount(me) {
     send: async () => {
       await api("DELETE", "/me", { email: email.value });
       await forget();
-      location.replace("/entrar");
+      place.replace("/entrar");
     },
   });
   el.querySelector(".primary").classList.add("danger");
