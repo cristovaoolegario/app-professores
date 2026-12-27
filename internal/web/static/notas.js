@@ -1,4 +1,6 @@
 import { api } from "./api.js";
+import { sendScore } from "./envio.js";
+import { entryKey, keep, waiting, waitingFor } from "./guardado.js";
 import { isoDate, shortDay } from "./dates.js";
 import { dialog } from "./dialog.js";
 import { fill, h } from "./dom.js";
@@ -64,8 +66,11 @@ export async function open(main, me) {
     return;
   }
 
-  // Uma célula por avaliação e aluno: o que está no servidor e o que se quer lá.
+  // Uma célula por avaliação e aluno: o que está no servidor e o que se quer lá. O
+  // que se quer fica logo guardado no aparelho e só sai de lá quando o servidor o aceita.
   const cells = new Map();
+  const keyOf = (c) => entryKey({ ws, assessment: c.assessment, student: c.student });
+  let queue = new Map(); // as notas desta matéria por enviar
   const cell = (assessment, student) => {
     const key = `${assessment} ${student}`;
     if (!cells.has(key)) cells.set(key, { assessment, student, saved: null, wanted: null, text: "" });
@@ -75,6 +80,12 @@ export async function open(main, me) {
     const c = cell(s.assessment_id, s.student_id);
     c.saved = c.wanted = s.value;
     c.text = plain(s.value);
+  }
+  for (const e of mine ? waiting() : []) {
+    if (!assessments.some((a) => a.id === e.assessment) || !students.some((s) => s.student_id === e.student)) continue;
+    const c = cell(e.assessment, e.student);
+    c.wanted = e.value;
+    c.text = e.value === null ? "" : plain(e.value);
   }
 
   const due = (a) => a.kind === "regular" && a.held_on && a.held_on <= today;
@@ -121,39 +132,76 @@ export async function open(main, me) {
     const failed = all.filter((c) => c.failed).length;
     const busy = all.some((c) => c.busy);
     trouble.hidden = !failed;
-    const text = failed ? `${plural(failed, "nota por salvar", "notas por salvar")}. Verifique a internet.` : "";
+    const text = failed ? `${plural(failed, "nota por salvar", "notas por salvar")}. Não há espaço neste aparelho para guardar.` : "";
     if (problem.textContent !== text) problem.textContent = text;
-    status.textContent = busy ? "Salvando…" : !failed && all.some((c) => c.done) ? "Salvo." : "";
+    status.textContent = busy ? "Salvando…" : queue.size ? "Guardado neste aparelho, por enviar." : !failed && all.some((c) => c.done) ? "Salvo." : "";
   }
 
-  // store põe no servidor o último valor da célula, um pedido de cada vez.
-  // keepalive: o pedido chega ao fim mesmo que a pessoa saia da página.
+  // store guarda no aparelho o último valor da célula e tenta enviá-lo já.
   async function store(c) {
-    if (c.busy) return;
-    c.busy = true;
+    const key = keyOf(c);
+    const before = waitingFor(key);
+    if (!before && c.wanted === c.saved) return;
+    const a = assessments.find((x) => x.id === c.assessment);
     c.failed = false;
-    report();
-    const url = `${space}/assessments/${c.assessment}/scores/${c.student}`;
     try {
-      while (c.saved !== c.wanted) {
-        const value = c.wanted;
-        if (value !== null) await api("PUT", url, { value }, { keepalive: true });
-        else {
-          await api("DELETE", url, undefined, { keepalive: true }).catch((e) => {
-            if (e.status !== 404) throw e; // 404: já não havia nota
-          });
-        }
-        c.saved = value;
-        c.done = true;
-      }
+      keep({
+        user: me.id, ws, course_id: courseId, assessment: c.assessment, student: c.student,
+        value: c.wanted, base: before ? before.base : c.saved, rev: crypto.randomUUID(),
+        class_name: group.name, subject: course.subject, title: a.title, name: students.find((s) => s.student_id === c.student).name,
+      });
     } catch {
       c.failed = true;
+    }
+    if (c.busy || c.failed) {
+      report();
+      return;
+    }
+    c.busy = true;
+    report();
+    try {
+      while (waitingFor(key) && !waitingFor(key).problem) await sendScore(key);
+    } catch {
+      // Sem rede: fica na fila, e segue quando ela voltar.
     }
     c.busy = false;
     report();
     update();
     if (![...cells.values()].some((x) => x.busy)) await refresh();
   }
+
+  function readQueue() {
+    queue = new Map(waiting().filter((e) => e.assessment && e.course_id === courseId).map((e) => [entryKey(e), e]));
+  }
+  readQueue();
+  // Depois da última que segue pela fila, as médias mudam. As recusadas não contam.
+  let sent = false;
+  function settle() {
+    if (!sent || [...queue.values()].some((e) => !e.problem)) return;
+    sent = false;
+    refresh();
+  }
+  addEventListener("fila", () => {
+    readQueue();
+    report();
+    update();
+    settle();
+  });
+  addEventListener("enviada", ({ detail }) => {
+    const c = [...cells.values()].find((x) => keyOf(x) === detail.key);
+    if (!c) return;
+    c.saved = detail.value;
+    c.done = true;
+    if (c.busy) return; // store trata do resto
+    sent = true;
+    settle();
+  });
+
+  // As médias são do servidor: não contam o que ainda não lá chegou.
+  const stale = (s) => queue.size > 0 && assessments.some((a) => {
+    const c = cell(a.id, s.student_id);
+    return !c.busy && queue.has(keyOf(c));
+  });
 
   // As médias são sempre as do servidor. Se chegar uma resposta antiga, ignora-a.
   let request = 0;
@@ -176,6 +224,7 @@ export async function open(main, me) {
   const tone = (value) => (value === null || value === undefined ? "" : value >= pass ? "good" : "bad");
 
   function situation(s) {
+    if (stale(s)) return "Média por atualizar";
     const { average: now, remaining, needed, reachable, passed } = s.forecast;
     if (now === null) return "Sem notas ainda";
     if (!remaining) return passed ? `Fecha com ${show(now)}` : `Fica com ${show(now)}, abaixo de ${show(pass)}`;
@@ -185,6 +234,7 @@ export async function open(main, me) {
 
   function advice(s) {
     if (selected && read(cell(selected.id, s.student_id).text, selected.max_score) === undefined) return range(selected);
+    if (stale(s)) return "A nota está guardada neste aparelho. A média muda quando ela for enviada.";
     const current = average(s, term);
     if (current.average === null) return `Ainda sem notas neste ${word}.`;
     const before = terms.filter((t) => t.number < term.number && average(s, t).average !== null)
@@ -269,8 +319,8 @@ export async function open(main, me) {
   function table(list) {
     const columns = list.map(() => []);
     const only = (a) => (a === selected ? "score" : "score other"); // no celular só se vê a escolhida
-    const averageCell = (value, partial) => live(h("td", { class: "average" }), (el) => {
-      fill(el, h("strong", { class: tone(value()) }, grade(value())), partial() && h("small", {}, "parcial"));
+    const averageCell = (s, value, partial) => live(h("td", { class: "average" }), (el) => {
+      fill(el, h("strong", { class: tone(value()) }, grade(value())), stale(s) ? h("small", {}, "por atualizar") : partial() && h("small", {}, "parcial"));
     });
     const rows = students.map((s) => {
       const left = Boolean(s.left_on);
@@ -279,9 +329,9 @@ export async function open(main, me) {
         h("th", { scope: "row" }, s.name, left && h("small", {}, "Saiu da turma"),
           !term && !left && live(h("small", { class: "phone-only" }), (el) => { el.textContent = situation(s); })),
         list.map((a, i) => h("td", { class: only(a) }, left ? cell(a.id, s.student_id).text || "–" : input(a, s, columns[i]))),
-        !term && terms.map((t) => averageCell(() => average(s, t).average, () => average(s, t).average !== null && average(s, t).pending > 0))
+        !term && terms.map((t) => averageCell(s, () => average(s, t).average, () => average(s, t).average !== null && average(s, t).pending > 0))
           .map((td) => { td.classList.add("pc-only"); return td; }),
-        term && averageCell(() => average(s, term).average, () => average(s, term).average !== null && average(s, term).pending > 0),
+        term && averageCell(s, () => average(s, term).average, () => average(s, term).average !== null && average(s, term).pending > 0),
         h("td", { class: term ? "average pc-only" : "average" }, live(h("strong"), (el) => {
           el.textContent = grade(s.forecast.average);
           el.className = tone(s.forecast.average);
@@ -440,7 +490,7 @@ export async function open(main, me) {
       ...(term ? [[`Média do ${termName(term)}`, (s) => number(average(s, term).average)]]
         : terms.map((t) => [`Média do ${termName(t)}`, (s) => number(average(s, t).average)])),
       ["Média do ano até agora", (s) => number(s.forecast.average)],
-      ...(term ? inTerm().map((a) => [a.title, (s) => number(cell(a.id, s.student_id).saved)]) : []),
+      ...(term ? inTerm().map((a) => [a.title, (s) => number(cell(a.id, s.student_id).wanted)]) : []),
     ];
     const what = h("select", { id: "copy-what" }, options.map(([name], i) => h("option", { value: String(i) }, name)));
     if (!term) what.value = String(options.length - 1);
@@ -468,7 +518,8 @@ export async function open(main, me) {
     write();
     dialog("Copiar notas", h("div", {}, h("label", { for: "copy-what" }, "O que copiar"), what),
       h("div", {}, h("label", { for: "copy-how" }, "Como"), how),
-      h("p", { class: "muted" }, "Na ordem da chamada. Quem saiu fica sem nota, para não desalinhar."), text, button);
+      h("p", { class: "muted" }, "Na ordem da chamada. Quem saiu fica sem nota, para não desalinhar."),
+      active.some(stale) && h("p", { class: "alert" }, "Há notas por enviar: as médias ainda não as contam."), text, button);
   }
 
   render();

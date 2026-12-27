@@ -334,7 +334,7 @@ func TestScreenCopyScores(t *testing.T) {
 	p.value(text, "Alice Moreira\t7,5\nBeatriz Nunes\t\nCaio Ferraz\t\nDavi Rocha\t6,0")
 }
 
-// Sem rede: avisa, guarda o que foi digitado e envia quando se pede.
+// Sem rede: as notas ficam no aparelho, também ao sair, e seguem quando ela volta.
 func TestScreenScoresRetry(t *testing.T) {
 	t.Parallel()
 	g := newGradebook(t)
@@ -348,22 +348,19 @@ func TestScreenScoresRetry(t *testing.T) {
 		must(t, f.Fill(value))
 		must(t, f.Blur())
 	}
-	p.sees(p.GetByRole("alert"), "2 notas por salvar. Verifique a internet.")
-	asked := make(chan string, 1)
-	p.OnDialog(func(d pw.Dialog) {
-		asked <- d.Type()
-		_ = d.Dismiss()
-	})
-	p.click("link", "Voltar para Hoje") // pede confirmação; ao recusar, fica
-	select {
-	case <-asked:
-	default:
-		t.Error("saiu sem avisar das notas por salvar")
-	}
-	must(t, p.Unroute("**/scores/*"))
-	p.click("button", "Tentar de novo")
-	p.sees(p.Locator(".save-status"), "Salvo.")
+	p.sees(p.Locator(".save-status"), "Guardado neste aparelho, por enviar.")
+	p.sees(p.Locator("#net"), "2 notas por enviar.")
 	p.hidden(p.role("button", "Tentar de novo"))
+	p.OnDialog(func(d pw.Dialog) {
+		t.Error("perguntou ao sair, e nada se perdia")
+		_ = d.Accept()
+	})
+	p.click("link", "Voltar para Hoje")
+	p.atPath("/hoje")
+	p.sees(p.Locator("#net"), "2 notas por enviar.")
+	must(t, p.Unroute("**/scores/*"))
+	p.back()
+	p.hidden(p.Locator("#net"))
 	if a, b := g.saved(g.exam, 1), g.saved(g.exam, 3); a != 800 || b != 700 {
 		t.Errorf("notas: %d e %d", a, b)
 	}
