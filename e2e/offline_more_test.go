@@ -285,7 +285,10 @@ func TestOfflineAssessmentRefused(t *testing.T) {
 	box := p.Locator("dialog[open]")
 	p.sees(box, "Já há uma recuperação neste período.")
 	p.sees(box, "Se a apagar, 1 nota dela por enviar também se perde.")
-	if v := g.saved(g.exam, 1); v != 800 { // as outras seguem
+	// As outras seguem, mas o aviso aparece antes: espera que a nota saia da fila.
+	_, err := p.WaitForFunction(`() => !localStorage.getItem("chamadas").includes("Prova bimestral")`, nil)
+	must(t, err)
+	if v := g.saved(g.exam, 1); v != 800 {
 		t.Errorf("a nota da prova ficou %d", v)
 	}
 	p.click("button", "Apagar deste aparelho: 7º A, Matemática, Recuperação")
