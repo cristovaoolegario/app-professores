@@ -33,6 +33,8 @@ const usage = `uso: api <comando>
   create-school -name NOME -admin EMAIL  cria uma escola e convida o admin
   backup-key -out FICHEIRO               cria o par de chaves das cópias de segurança
   backup -dir PASTA [-days 30]           faz uma cópia cifrada e apaga as mais antigas
+  backup -dir PASTA -daily 03:30         fica a correr e faz uma por dia
+  backup-check -dir PASTA                falha se não houver uma cópia recente
   restore -file COPIA -key FICHEIRO      repõe uma cópia num banco vazio`
 
 func main() {
@@ -60,6 +62,8 @@ func run(ctx context.Context, args []string) error {
 		return backupKey(args[1:])
 	case "backup":
 		return createBackup(ctx, args[1:])
+	case "backup-check":
+		return checkBackup(args[1:])
 	case "restore":
 		return restoreBackup(ctx, args[1:])
 	}
@@ -135,6 +139,7 @@ func serve(ctx context.Context) error {
 		return err
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	cfg.BehindProxy = os.Getenv("BEHIND_PROXY") == "true"
 	cfg.Privacy = web.PrivacyPage{Responsible: os.Getenv("PRIVACY_RESPONSIBLE"), Contact: os.Getenv("PRIVACY_CONTACT")}
 	if cfg.Privacy.Responsible == "" || cfg.Privacy.Contact == "" {
 		log.Warn("aviso de privacidade por preencher: PRIVACY_RESPONSIBLE e PRIVACY_CONTACT")

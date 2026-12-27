@@ -72,6 +72,8 @@ jobs:
         env:
           API_BIN: ${{ runner.temp }}/api
         run: bash scripts/test-backup.sh
+      - name: pacote de instalação
+        run: bash scripts/test-deploy.sh
 
   e2e:
     runs-on: ubuntu-24.04
