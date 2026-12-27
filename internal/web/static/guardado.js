@@ -1,18 +1,19 @@
 // O que fica neste aparelho para funcionar sem internet: cópias do que a API
-// respondeu, para ler, e as chamadas por enviar. Tem nomes de alunos: guarda só
-// o que Hoje, Semana e a chamada usam, sem notas, por pouco tempo e de uma pessoa.
+// respondeu, para ler, e as chamadas e notas por enviar. Tem nomes de alunos:
+// guarda só o que Hoje, Semana, a chamada e as notas usam, por pouco tempo e de uma
+// pessoa. As notas, só as das matérias que ela dá: quem coordena não as leva consigo.
 import { addDays, isoDate, parse } from "./dates.js";
 
 const cacheName = "dados";
 const longest = 14 * 24 * 60 * 60_000; // cópias mais velhas do que isto não servem
-const queueKey = "chamadas";
+const queueKey = "chamadas"; // e notas; o nome ficou de antes delas
 const ownerKey = "dono";
-export const preparedKey = "preparado"; // quando se guardou tudo o que a chamada precisa
+export const preparedKey = "preparado"; // quando se guardou tudo o que a chamada e as notas precisam
 
 const part = "/workspaces/[^/]+";
 const kept = [
-  "/me", part, `${part}/(courses|classes)`, `${part}/week\\?date=.*`, `${part}/pending\\?date=.*`,
-  `${part}/classes/[^/]+/students`, `${part}/courses/[^/]+/(summary|lessons)`, `${part}/lessons/[^/]+/attendance`,
+  "/me", part, `${part}/(courses|classes|terms)`, `${part}/week\\?date=.*`, `${part}/pending\\?date=.*`,
+  `${part}/classes/[^/]+/students`, `${part}/courses/[^/]+/(summary|lessons|assessments|scores)`, `${part}/lessons/[^/]+/attendance`,
 ].map((p) => new RegExp(`^${p}$`));
 
 const store = () => globalThis.caches?.open(cacheName); // só existe em HTTPS e em localhost
@@ -22,12 +23,22 @@ const mondayOf = (iso) => isoDate(addDays(parse(iso), -((parse(iso).getDay() + 6
 // A semana é a mesma em qualquer dia dela; o que está parado, o último que se viu.
 const keyOf = (path) => `/guardado${path.replace(/week\?date=(.*)$/, (_, d) => `week/${mondayOf(d)}`).replace(/pending\?.*$/, "pending")}`;
 
+// teaches diz se é esta pessoa que dá a matéria do endereço.
+async function teaches(path) {
+  const [, space, id] = path.match(/^(\/workspaces\/[^/]+)\/courses\/([^/]+)\//);
+  const course = (await recall(`${space}/courses`))?.find((c) => c.id === id);
+  return Boolean(course) && course.teacher_id === localStorage.getItem(ownerKey);
+}
+
 // remember guarda uma resposta. Falhar não importa: só faz falta sem internet.
 export async function remember(path, data) {
   if (!kept.some((k) => k.test(path))) return;
   try {
     if (path === "/me") await own(data);
-    const body = path.endsWith("/summary") ? data.map(({ student_id, absences }) => ({ student_id, absences })) : data;
+    const grades = /\/(summary|scores)$/.test(path);
+    const taught = grades && await teaches(path);
+    if (path.endsWith("/scores") && !taught) return;
+    const body = grades && !taught ? data.map(({ student_id, absences }) => ({ student_id, absences })) : data;
     await (await store())?.put(keyOf(path), new Response(JSON.stringify(body), { headers: { "X-Guardado": String(Date.now()) } }));
   } catch (e) {
     console.warn("guardar", e);
@@ -68,7 +79,7 @@ export async function forget() {
   await globalThis.caches?.delete(cacheName);
 }
 
-// --- Chamadas por enviar. Em localStorage, que grava logo, mesmo a sair da página.
+// --- Chamadas e notas por enviar. Em localStorage, que grava logo, mesmo a sair da página.
 
 function read() {
   try {
@@ -83,9 +94,10 @@ function write(all) {
   dispatchEvent(new Event("fila"));
 }
 
-export const entryKey = (e) => [e.ws, e.course_id, e.day, e.starts_at.slice(0, 5)].join("|");
+// Uma nota tem assessment e student; o resto são chamadas.
+export const entryKey = (e) => (e.assessment ? [e.ws, e.assessment, e.student] : [e.ws, e.course_id, e.day, e.starts_at.slice(0, 5)]).join("|");
 
-// waiting devolve as chamadas por enviar de quem está a usar o app. As de outra
+// waiting devolve as chamadas e as notas por enviar de quem está a usar o app. As de outra
 // pessoa ficam à espera de que ela volte a entrar.
 export const waiting = () => Object.values(read()).filter((e) => e.user === localStorage.getItem(ownerKey));
 export const waitingFor = (key) => waiting().find((e) => entryKey(e) === key);
@@ -99,10 +111,15 @@ export function drop(key) {
   write(rest);
 }
 
-// withWaiting mostra como feitas as chamadas que ainda não chegaram ao servidor.
+// withWaiting mostra como feito o que ainda não chegou ao servidor.
 export function withWaiting(path, data) {
+  const pending = path.match(/^\/workspaces\/([^/]+)\/pending\?/)?.[1];
+  if (pending) {
+    const added = (a) => waiting().filter((e) => e.assessment === a.id && e.base === null && e.value !== null).length;
+    return { ...data, assessments: data.assessments.map((a) => ({ ...a, missing: a.missing - added(a) })).filter((a) => a.missing > 0) };
+  }
   const ws = path.match(/^\/workspaces\/([^/]+)\/week\?/)?.[1];
-  const own = ws ? waiting().filter((e) => e.ws === ws) : [];
+  const own = ws ? waiting().filter((e) => e.ws === ws && !e.assessment) : [];
   if (!own.length) return data;
   return { ...data, items: data.items.map((l) => {
     const e = own.find((x) => entryKey(x) === entryKey({ ...l, ws }));

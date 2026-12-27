@@ -55,6 +55,14 @@ values (cur_ws(), @assessment_id, @class_id, @student_id, @value)
 on conflict (workspace_id, assessment_id, student_id) do update set value = excluded.value
 returning student_id, value, version;
 
+-- name: LockAssessment :one
+-- Quem grava notas com base numa anterior espera pela vez. Só quem dá a matéria.
+select id from assessments where workspace_id = cur_ws() and id = @id for no key update;
+
+-- name: GetScore :one
+select value from scores
+ where workspace_id = cur_ws() and assessment_id = @assessment_id and student_id = @student_id;
+
 -- name: DeleteScore :execrows
 delete from scores
  where workspace_id = cur_ws() and assessment_id = @assessment_id and student_id = @student_id;

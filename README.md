@@ -135,7 +135,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas; `forecast` conta também os períodos em curso |
 | `…/courses/{id}/scores` | GET: as notas lançadas |
 | `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira), DELETE (desfaz: volta a estar por fazer) |
-| `…/assessments/{id}/scores/{aluno}` | PUT, DELETE |
+| `…/assessments/{id}/scores/{aluno}` | PUT, DELETE; no PUT, `value` `null` é por lançar, e com `base` dá 412 se a nota já for outra |
 
 ## Pipeline
 
@@ -182,8 +182,8 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
 - Duas aulas de um professor à mesma hora são só um aviso, que se confirma: a tela junta os espaços dele. Quem coordena só vê choques dentro da escola; a API nunca conta o que o professor faz fora dela.
 - O app instala-se pelo navegador (`app.webmanifest`). Precisa de HTTPS, também para o service worker (`sw.js`). Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
-- Sem internet abrem Hoje, a Semana e a chamada. O service worker guarda só as telas; os dados (com nomes, sem notas) guarda-os a página, até 14 dias, de uma pessoa só, e apagam-se ao sair. As chamadas por enviar ficam em `localStorage` e seguem com o app aberto, porque nem todos os navegadores enviam com ele fechado.
-- Ao enviar, a chamada leva `base`, o que o aparelho julgava estar guardado. Se já for outra, o servidor responde 412 e a pessoa escolhe com qual fica.
+- Sem internet abrem Hoje, a Semana, a chamada e as notas. O service worker guarda só as telas; os dados (com nomes, e as notas só das matérias que a pessoa dá) guarda-os a página, até 14 dias, de uma pessoa só, e apagam-se ao sair. As chamadas e as notas por enviar ficam em `localStorage` e seguem com o app aberto, porque nem todos os navegadores enviam com ele fechado.
+- Ao enviar, a chamada e cada nota levam `base`, o que o aparelho julgava estar guardado. Se já for outra, o servidor responde 412 e a pessoa escolhe com qual fica.
 - No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
 - Aula extra (reposição, troca) é uma aula sem horário: o fim calcula-se pelas horas-aula, a 50 minutos cada. Muda-se ou apaga-se na chamada dela.
 - Os dias sem aula valem para o espaço todo; numa escola, marca-os a coordenação. Uma aula já registada nesse dia vale mais do que o feriado.
@@ -218,4 +218,4 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Cópias de segurança: guardar fora do servidor sem ser à mão, e apagar lá também ao fim de 30 dias; registo do que foi apagado, para repetir depois de repor
 - Plano de incidentes (LGPD)
 - Checklist OWASP ASVS nível 2
-- Sem internet só se faz a chamada: faltam as notas e o conteúdo da aula (a tabela `sync_mutations` ainda não se usa)
+- Sem internet faz-se a chamada e lançam-se notas; faltam o conteúdo da aula e criar avaliações (a tabela `sync_mutations` ainda não se usa)

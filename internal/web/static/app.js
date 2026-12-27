@@ -56,7 +56,7 @@ async function ready(me) {
   watch(document.getElementById("net"), () => place.reload());
   try {
     if (!worker || !await navigator.serviceWorker?.register(worker)) return;
-    navigator.storage?.persist?.(); // pede para não apagar as chamadas por enviar
+    navigator.storage?.persist?.(); // pede para não apagar o que está por enviar
     await prepare(me);
   } catch (e) {
     console.warn("preparar", e); // com internet, tudo continua a funcionar
@@ -72,7 +72,7 @@ async function open() {
   } catch (e) {
     console.error(e);
     main.replaceChildren(h("div", { class: "page" },
-      h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet. Sem ela, só abrem Hoje, a Semana e as chamadas de hoje em diante ou por fazer."),
+      h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet. Sem ela, só abrem Hoje, a Semana, as notas e as chamadas de hoje em diante ou por fazer."),
       h("button", { class: "button primary", onclick: () => place.reload() }, "Tentar de novo")));
   }
 }

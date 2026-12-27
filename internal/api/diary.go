@@ -232,17 +232,56 @@ func putScore(r *request) (any, error) {
 		return nil, err
 	}
 	var in struct {
-		Value *int32 `json:"value"` // centésimos
+		Value json.RawMessage `json:"value"` // centésimos; null = por lançar
+		// O que quem envia julgava estar guardado. Se já for outra nota, 412:
+		// alguém a mudou noutro aparelho. Omitido: grava sempre.
+		Base json.RawMessage `json:"base"`
 	}
 	if err := r.decode(&in); err != nil {
 		return nil, err
 	}
-	if in.Value == nil {
-		return nil, invalid("value: obrigatório")
+	if len(in.Value) == 0 {
+		return nil, invalid("value: obrigatório; null se estiver por lançar")
+	}
+	var value, base *int32
+	if err := json.Unmarshal(in.Value, &value); err != nil {
+		return nil, invalid("value: null ou a nota em centésimos")
+	}
+	if len(in.Base) > 0 {
+		if err := json.Unmarshal(in.Base, &base); err != nil {
+			return nil, invalid("base: null ou a nota de antes")
+		}
+		if err := r.sameScore(assessment.ID, student, base, value); err != nil {
+			return nil, err
+		}
+	}
+	if value == nil {
+		_, err := r.q.DeleteScore(r.Context(), store.DeleteScoreParams{AssessmentID: assessment.ID, StudentID: student})
+		return nil, err
 	}
 	return r.q.SetScore(r.Context(), store.SetScoreParams{
-		AssessmentID: assessment.ID, ClassID: assessment.ClassID, StudentID: student, Value: *in.Value,
+		AssessmentID: assessment.ID, ClassID: assessment.ClassID, StudentID: student, Value: *value,
 	})
+}
+
+// sameScore confirma que a nota ainda é base, ou já é a que se quer gravar (o
+// pedido repetiu-se). Prende a avaliação até ao fim da transação.
+func (r *request) sameScore(assessment, student pgtype.UUID, base, value *int32) error {
+	if _, err := r.q.LockAssessment(r.Context(), assessment); err != nil {
+		return ownOnly(err)
+	}
+	var now *int32
+	saved, err := r.q.GetScore(r.Context(), store.GetScoreParams{AssessmentID: assessment, StudentID: student})
+	if err == nil {
+		now = &saved
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	same := func(a, b *int32) bool { return a == b || a != nil && b != nil && *a == *b }
+	if same(now, base) || same(now, value) {
+		return nil
+	}
+	return apiError{http.StatusPreconditionFailed, "a nota mudou noutro aparelho"}
 }
 
 // deleteScore volta a nota a "por lançar", que é diferente de zero.

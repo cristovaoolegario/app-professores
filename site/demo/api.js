@@ -242,8 +242,10 @@ const routes = [
   ["DELETE", "/assessments/:", (ws, [id]) => removeWhere(db.assessments, (a) => a.id === id)],
   ["GET", "/courses/:/scores", (ws, [id]) => db.assessments.filter((a) => a.course_id === id).flatMap((a) => db.students
     .filter((s) => db.scores[`${a.id} ${s.id}`] !== undefined).map((s) => ({ assessment_id: a.id, student_id: s.id, value: db.scores[`${a.id} ${s.id}`] })))],
-  ["PUT", "/assessments/:/scores/:", (ws, [a, s], { value }) => { db.scores[`${a} ${s}`] = value; }],
-  ["DELETE", "/assessments/:/scores/:", (ws, [a, s]) => { delete db.scores[`${a} ${s}`]; }],
+  ["PUT", "/assessments/:/scores/:", (ws, [a, s], { value }) => {
+    if (value === null) delete db.scores[`${a} ${s}`];
+    else db.scores[`${a} ${s}`] = value;
+  }],
   ["PUT", "/courses/:/prices/:", (ws, [course_id, valid_from], { cents }) => {
     removeWhere(db.prices, (p) => p.course_id === course_id && p.valid_from === valid_from);
     add(db.prices, { ws, course_id, valid_from, cents });

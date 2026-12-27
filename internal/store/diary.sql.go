@@ -344,6 +344,23 @@ func (q *Queries) GetLesson(ctx context.Context, id pgtype.UUID) (pgtype.UUID, e
 	return id_2, err
 }
 
+const getScore = `-- name: GetScore :one
+select value from scores
+ where workspace_id = cur_ws() and assessment_id = $1 and student_id = $2
+`
+
+type GetScoreParams struct {
+	AssessmentID pgtype.UUID `json:"assessment_id"`
+	StudentID    pgtype.UUID `json:"student_id"`
+}
+
+func (q *Queries) GetScore(ctx context.Context, arg GetScoreParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getScore, arg.AssessmentID, arg.StudentID)
+	var value int32
+	err := row.Scan(&value)
+	return value, err
+}
+
 const listAssessments = `-- name: ListAssessments :many
 select id, term_id, kind, title, held_on, weight, max_score from assessments
  where workspace_id = cur_ws() and course_id = $1 order by held_on nulls last, title
@@ -468,6 +485,18 @@ func (q *Queries) ListLessons(ctx context.Context, courseID pgtype.UUID) ([]List
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockAssessment = `-- name: LockAssessment :one
+select id from assessments where workspace_id = cur_ws() and id = $1 for no key update
+`
+
+// Quem grava notas com base numa anterior espera pela vez. Só quem dá a matéria.
+func (q *Queries) LockAssessment(ctx context.Context, id pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAssessment, id)
+	var id_2 pgtype.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockLesson = `-- name: LockLesson :one
