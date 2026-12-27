@@ -286,6 +286,9 @@ func patchLesson(r *request) (any, error) {
 		ContentTaught optional[*string] `json:"content_taught"`
 		Cancelled     *bool             `json:"cancelled"`
 		CancelReason  *string           `json:"cancel_reason"` // só conta junto com cancelled
+		// O conteúdo que quem envia julgava estar guardado. Se já for outro, 412.
+		// Omitido: grava sempre.
+		Base optional[*string] `json:"base"`
 	}
 	if err := r.decode(&in); err != nil {
 		return nil, err
@@ -296,8 +299,20 @@ func patchLesson(r *request) (any, error) {
 	if c := in.ContentTaught.value; c != nil && len(*c) > maxContentTaught {
 		return nil, invalid("content_taught: texto longo demais")
 	}
+	if in.Base.set && !in.ContentTaught.set {
+		return nil, invalid("base: só com content_taught")
+	}
 	if _, err := r.q.GetLesson(r.Context(), id); err != nil {
 		return nil, err
+	}
+	if in.Base.set {
+		now, err := r.q.LockContent(r.Context(), id)
+		if err != nil {
+			return nil, ownOnly(err)
+		}
+		if now != or(in.Base.value, "") && now != or(in.ContentTaught.value, "") {
+			return nil, apiError{http.StatusPreconditionFailed, "o conteúdo mudou noutro aparelho"}
+		}
 	}
 	lesson, err := r.q.UpdateLesson(r.Context(), store.UpdateLessonParams{
 		ID: id, HeldOn: in.HeldOn, StartsAt: in.StartsAt, Periods: in.Periods,
@@ -335,6 +350,9 @@ func patchAssessment(r *request) (any, error) {
 		HeldOn   optional[pgtype.Date] `json:"held_on"`
 		Weight   *int32                `json:"weight"`
 		MaxScore *int32                `json:"max_score"`
+		// O que quem envia julgava estar guardado. Se já for outra coisa, 412.
+		// Omitido: grava sempre.
+		Base *assessmentData `json:"base"`
 	}
 	if err := r.decode(&in); err != nil {
 		return nil, err
@@ -353,6 +371,22 @@ func patchAssessment(r *request) (any, error) {
 		}
 		if err := r.termOfYear(in.TermID, course.SchoolYear); err != nil {
 			return nil, err
+		}
+	}
+	if in.Base != nil {
+		if _, err := r.q.LockAssessment(r.Context(), id); err != nil {
+			return nil, ownOnly(err)
+		}
+		if assessment, err = r.q.GetAssessment(r.Context(), id); err != nil {
+			return nil, err
+		}
+		now := dataOf(assessment)
+		wanted := assessmentData{or(in.Kind, now.Kind), or(in.Title, now.Title), now.HeldOn, or(in.Weight, now.Weight), or(in.MaxScore, now.MaxScore)}
+		if in.HeldOn.set {
+			wanted.HeldOn = in.HeldOn.value
+		}
+		if !now.same(*in.Base) && !now.same(wanted) {
+			return nil, errAssessmentChanged
 		}
 	}
 	updated, err := r.q.UpdateAssessment(r.Context(), store.UpdateAssessmentParams{

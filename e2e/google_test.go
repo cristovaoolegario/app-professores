@@ -120,7 +120,7 @@ func (c *client) google(claims obj, want int) {
 	c.get(c.startGoogle(claims), want)
 }
 
-func newGmail() string { return strings.ToLower(rand.Text()) + "@gmail.com" }
+func newGmail() string { return randomName() + "@gmail.com" }
 
 func TestGoogleLogin(t *testing.T) {
 	t.Parallel()

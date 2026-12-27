@@ -69,7 +69,7 @@ func TestOfflineAttendance(t *testing.T) {
 			p.click("button", "Caio Ferraz, presente")
 			p.click("button", "Terminar: 1 falta")
 			p.sees(p.Locator(".done"), "Guardada neste aparelho, por enviar: 1 falta")
-			p.sees(p.Locator(".content"), "Escreva depois de a chamada ser enviada.")
+			p.hidden(p.GetByText("Escreva depois"))
 			p.sees(bar, "1 chamada por enviar.")
 			if l, _ := m.lessonOn("2027-06-08"); l != nil {
 				t.Fatal("chegou ao servidor sem rede")

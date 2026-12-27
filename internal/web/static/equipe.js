@@ -98,7 +98,7 @@ export async function show(main, me, _setBadge, reload) {
     messages: { 409: alone },
     send: async () => {
       await flush();
-      if (waiting().some((e) => e.ws === ws.id)) throw new Error("Há chamadas ou notas desta escola por enviar. Envie-as antes de sair.");
+      if (waiting().some((e) => e.ws === ws.id)) throw new Error("Há trabalho desta escola por enviar. Envie-o antes de sair.");
       await api("DELETE", `${space}/members/${me.id}`);
       place.go("/ajustes");
     },

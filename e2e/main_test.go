@@ -186,7 +186,10 @@ func newClient(t *testing.T) *client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
-func newEmail() string { return strings.ToLower(rand.Text()) + "@exemplo.com" }
+// newEmail não usa "u": o acaso já escreveu "null" num, e jsLeak apanhou-o na tela.
+func newEmail() string { return randomName() + "@exemplo.com" }
+
+func randomName() string { return strings.ReplaceAll(strings.ToLower(rand.Text()), "u", "8") }
 
 func signIn(t *testing.T, email string) *client {
 	t.Helper()
