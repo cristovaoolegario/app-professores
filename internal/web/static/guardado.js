@@ -14,7 +14,7 @@ export const preparedKey = "preparado"; // quando se guardou tudo o que a chamad
 const part = "/workspaces/[^/]+";
 const kept = [
   "/me", part, `${part}/(courses|classes|terms)`, `${part}/week\\?date=.*`, `${part}/pending\\?date=.*`,
-  `${part}/classes/[^/]+/students`, `${part}/courses/[^/]+/(summary|lessons|assessments|scores)`, `${part}/lessons/[^/]+/attendance`,
+  `${part}/classes/[^/]+/students`, `${part}/courses/[^/]+/(summary|lessons|plans|assessments|scores)`, `${part}/lessons/[^/]+/attendance`,
 ].map((p) => new RegExp(`^${p}$`));
 
 const store = () => globalThis.caches?.open(cacheName); // só existe em HTTPS e em localhost

@@ -59,7 +59,8 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /privacidade", web.Privacy(cfg.Privacy))
 	for _, path := range []string{"/hoje", "/semana", "/turmas", "/cobranca", "/ajustes",
 		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas",
-		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/equipe"} {
+		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/materias/{id}/aulas",
+		"/espacos/{ws}/materias/{id}/plano", "/espacos/{ws}/equipe"} {
 		mux.HandleFunc("GET "+path, s.screen)
 	}
 	mux.HandleFunc("POST /auth/link", limit(s.requestLink))
@@ -108,6 +109,9 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("DELETE "+ws+"/timetable/{id}", s.workspace(deleteSlot))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/lessons", s.workspace(listLessons))
 	mux.HandleFunc("POST "+ws+"/courses/{id}/lessons", s.workspace(createLesson))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/plans", s.workspace(listPlans))
+	mux.HandleFunc("PUT "+ws+"/courses/{id}/plans/{day}/{time}", s.workspace(putPlan))
+	mux.HandleFunc("DELETE "+ws+"/courses/{id}/plans/{day}/{time}", s.workspace(deletePlan))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/assessments", s.workspace(listAssessments))
 	mux.HandleFunc("POST "+ws+"/courses/{id}/assessments", s.workspace(createAssessment))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/summary", s.workspace(courseSummary))

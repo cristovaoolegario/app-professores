@@ -6,6 +6,7 @@ import { alone, deliver, note, register, sendContent, showWaiting } from "./envi
 import { entryKey } from "./fila.js";
 import { drop, keep, waitingFor } from "./guardado.js";
 import { courseHead, findCourse, message, schoolName } from "./materia.js";
+import { query as at, unplanned } from "./planos.js";
 import { place } from "./lugar.js";
 
 const searchWeeks = 10; // até onde as setas procuram outra aula (passa por cima das férias)
@@ -293,9 +294,20 @@ export async function show(main, me) {
     });
     addEventListener("fila", () => { if (!busy && waitingFor(own)?.problem) report(); });
     if (waitingHere) report();
-    return { element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, status) };
+    // Muitas vezes deu-se o que estava planejado: basta um toque.
+    const theme = mine && lesson.plan?.theme;
+    const offer = theme && h("button", { class: "link", type: "button", onclick: () => {
+      area.value = theme;
+      area.dispatchEvent(new Event("input"));
+      area.focus();
+    } }, `Usar o tema do plano: ${theme}`);
+    const showOffer = () => { if (offer) offer.hidden = area.value.trim() !== ""; };
+    area.addEventListener("input", showOffer);
+    showOffer();
+    return { element: h("div", { class: "content" }, h("label", { for: "content" }, "Escrever o que foi dado"), area, offer, status) };
   }
 
+  const planning = mine && (lesson.plan ? "Abrir o plano" : week.makes_plans && unplanned(lesson, new Date()) && "Planejar");
   const headButton = (label, onclick) => h("button", { class: "button edit-lesson", type: "button", onclick }, label);
 
   // Depois de mudar a aula, a página abre de novo com o que ficou no servidor.
@@ -355,7 +367,8 @@ export async function show(main, me) {
       arrow("Aula anterior", "previous", -1, "Não há aula antes desta."),
       h("div", {}, h("h2", {}, `${day === today ? "Hoje" : longDay(day)}, ${span}`),
         off && h("p", { class: "off" }, off),
-        h("p", {}, `${[course.subject, registered?.topic].filter(Boolean).join(": ")}, vale ${plural(periods, "hora-aula", "horas-aula")}`), editButton),
+        h("p", {}, `${[course.subject, lesson.plan?.theme ?? registered?.topic].filter(Boolean).join(": ")}, vale ${plural(periods, "hora-aula", "horas-aula")}`),
+        h("p", { class: "lesson-buttons" }, planning && h("a", { class: "button edit-lesson", href: place.path.replace(/chamada$/, `plano?${at(lesson)}`) }, planning), editButton)),
       arrow("Próxima aula", "next", 1, "Esta é a aula mais recente."), move),
     h("p", { class: "hint" }, hint),
     !off && h("ul", { class: "students", "aria-label": "Alunos" }, rows.map((r) => r.row)),

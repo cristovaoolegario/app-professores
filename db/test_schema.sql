@@ -108,8 +108,22 @@ select refuses($$ insert into attendance values
   ('10000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001',
    '30000000-0000-0000-0000-00000000007a', '50000000-0000-0000-0000-000000000002', 'absent') $$, '23503');
 
+-- Planos: a Ana escreve os da matéria dela; o plano vai atrás do horário e da aula.
+insert into timetable_slots (id, workspace_id, course_id, weekday, starts_at, ends_at, valid_from) values
+  ('61000000-0000-0000-0000-000000000001', cur_ws(), '40000000-0000-0000-0000-0000000000a1', 2, '10:00', '10:50', '2027-02-01');
+insert into lesson_plans (workspace_id, course_id, held_on, starts_at, theme) values
+  (cur_ws(), '40000000-0000-0000-0000-0000000000a1', '2027-02-02', '07:30', 'Frações'),
+  (cur_ws(), '40000000-0000-0000-0000-0000000000a1', '2027-02-09', '10:00', 'Decimais');
+select refuses($$ insert into lesson_plans (workspace_id, course_id, held_on, starts_at, theme)
+  values (cur_ws(), '40000000-0000-0000-0000-0000000000b1', '2027-02-02', '07:30', 'Intrusa') $$, '42501');
+update lessons set held_on = '2027-02-03', starts_at = '08:20' where held_on = '2027-02-02';
+select rows_are($$ select 1 from lesson_plans where held_on = '2027-02-03' and starts_at = '08:20' and theme = 'Frações' $$, 1);
+update lessons set held_on = '2027-02-02', starts_at = '07:30' where held_on = '2027-02-03';
+
 -- Bruno não vê nem altera o diário da Ana, mesmo sabendo os IDs.
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from lesson_plans $$, 0);
+select rows_are($$ delete from lesson_plans $$, 0);
 select rows_are($$ select 1 from lessons $$, 0);
 select rows_are($$ select 1 from attendance $$, 0);
 select rows_are($$ select 1 from scores $$, 0);
@@ -124,6 +138,12 @@ select rows_are($$ select 1 from classes $$, 2);
 select rows_are($$ select 1 from scores $$, 1);
 select rows_are($$ update scores set value = 1000 $$, 0);
 select rows_are($$ delete from attendance $$, 0);
+select rows_are($$ select 1 from lesson_plans $$, 2);
+select rows_are($$ update lesson_plans set theme = 'x' $$, 0);
+select rows_are($$ delete from lesson_plans $$, 0);
+-- Corrige o horário: o plano, que não pode escrever, muda com ele.
+update timetable_slots set weekday = 4, starts_at = '09:00' where id = '61000000-0000-0000-0000-000000000001';
+select rows_are($$ select 1 from lesson_plans where held_on = '2027-02-11' and starts_at = '09:00' and theme = 'Decimais' $$, 1);
 insert into students (workspace_id, name) values ('10000000-0000-0000-0000-000000000001', 'Aluno Três');
 -- Nem apaga, em cascata, o que não pode editar.
 select rows_are($$ delete from classes $$, 0);

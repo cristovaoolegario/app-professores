@@ -128,7 +128,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
 | `…/classes/{id}/students/{aluno}/transfer` | POST: passa o aluno para outra turma aberta do mesmo ano, a partir de `moved_on` |
 | `…/lessons/{id}`, `…/assessments/{id}` | PATCH, DELETE; com `base` (o conteúdo, ou a avaliação, de antes), o PATCH dá 412 se já for outro |
-| `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual); `day_off` é o feriado, `cancelled_at` a aula que não aconteceu |
+| `…/week?date=AAAA-MM-DD` | GET: as aulas dessa semana (sem `date`, a atual); `day_off` é o feriado, `cancelled_at` a aula que não aconteceu, `plan` o plano, só para quem dá a aula |
 | `…/days-off` | GET, POST (lista de feriados e períodos sem aula, tudo ou nada) |
 | `…/days-off/{id}` | PUT, DELETE |
 | `…/billing` | GET: meses com aulas dadas ou pagos, e os valores por aula (só nas aulas particulares) |
@@ -139,6 +139,8 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/courses/{id}/timetable` | POST |
 | `…/timetable/{id}` | PUT, DELETE |
 | `…/courses/{id}/lessons`, `…/courses/{id}/assessments` | GET, POST |
+| `…/courses/{id}/plans` | GET: os planos de aula da matéria; `has_lesson` diz se ainda há aula nesse dia e hora |
+| `…/courses/{id}/plans/{AAAA-MM-DD}/{HH:MM}` | PUT, DELETE; o PUT leva `base` (o `rev` que se viu, `null` se não havia plano) e dá 412 se já for outro |
 | `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas; `forecast` conta também os períodos em curso |
 | `…/courses/{id}/scores` | GET: as notas lançadas |
 | `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira), DELETE (desfaz: volta a estar por fazer) |
@@ -190,7 +192,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - A semana é de um espaço. Para juntar escolas e particulares, a tela pede a semana de cada um.
 - Duas aulas de um professor à mesma hora são só um aviso, que se confirma: a tela junta os espaços dele. Quem coordena só vê choques dentro da escola; a API nunca conta o que o professor faz fora dela.
 - O app instala-se pelo navegador (`app.webmanifest`). Precisa de HTTPS, também para o service worker (`sw.js`). Os PNG do ícone saem de `icon.svg`; o "maskable" e o da Apple não têm cantos redondos.
-- Sem internet abrem Hoje, a Semana, a chamada e as notas. O service worker guarda só as telas; os dados (com nomes, e as notas só das matérias que a pessoa dá) guarda-os a página, até 14 dias, de uma pessoa só, e apagam-se ao sair. As chamadas, o conteúdo das aulas, as avaliações e as notas por enviar ficam em `localStorage` e seguem com o app aberto, porque nem todos os navegadores enviam com ele fechado.
+- Sem internet abrem Hoje, a Semana, os planos, a chamada e as notas. Os planos só se leem: mudá-los precisa de internet. O service worker guarda só as telas; os dados (com nomes, e as notas só das matérias que a pessoa dá) guarda-os a página, até 14 dias, de uma pessoa só, e apagam-se ao sair. As chamadas, o conteúdo das aulas, as avaliações e as notas por enviar ficam em `localStorage` e seguem com o app aberto, porque nem todos os navegadores enviam com ele fechado.
 - Uma avaliação criada sem internet já nasce com o ID (`id` no POST), para se lançarem notas nela; repetir o pedido não cria outra. Apagar uma que já está no servidor precisa de internet.
 - Ao enviar, a chamada, o conteúdo da aula, cada avaliação corrigida e cada nota levam `base`, o que o aparelho julgava estar guardado. Se já for outra, o servidor responde 412 e a pessoa escolhe com qual fica.
 - No iPhone, o app instalado não partilha a sessão com o Safari: o link do e-mail abre no Safari, por isso ali se entra com o Google.
@@ -207,6 +209,9 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Quem muda de turma deixa as notas e as faltas na antiga e começa a nova sem nenhuma; o que lá se fez antes de chegar não fica por lançar.
 - Aula particular é uma turma do espaço pessoal sem escola; se não se der lista de alunos, o aluno é o nome da turma.
 - As datas dos bimestres que a tela propõe são só um ponto de partida; o professor ou a coordenação confere com o calendário da escola.
+- Um plano de aula é de uma matéria num dia e hora, e não de uma aula registada: escrevê-lo não a regista. Vai atrás da aula, ou do horário, quando mudam; se a aula deixar de existir, fica em "Planos sem aula".
+- Só escreve planos quem dá a matéria; a coordenação lê-os. Copiar um plano faz outro, que se muda à parte.
+- "Sem plano" só aparece a quem já fez algum, e não conta como pendente em Hoje.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
 - Só o admin tira membros; qualquer um pode sair, menos o último admin. O diário de quem sai fica, e a coordenação entrega a matéria a outro professor.
 - O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.

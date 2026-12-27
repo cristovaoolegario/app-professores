@@ -3,6 +3,7 @@ import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, noClass
 import { classColors, h, initials, tile } from "./dom.js";
 import { inviteNotices } from "./invites.js";
 import { schoolName } from "./materia.js";
+import { query, script, span, titleOf, unplanned } from "./planos.js";
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const list = new Intl.ListFormat("pt-BR", { type: "conjunction" });
@@ -27,11 +28,13 @@ async function load(me, now) {
       lessons: [...before.items, ...week.items].filter(mine).map((l) => ({
         ...l,
         school: schoolName(l.school_name, ws),
-        attendance: `${screen(l.course_id)}/chamada?dia=${l.day}&hora=${l.starts_at.slice(0, 5)}`,
+        attendance: `${screen(l.course_id)}/chamada?${query(l)}`,
+        planning: `${screen(l.course_id)}/plano?${query(l)}`,
         scores: `${screen(l.course_id)}/notas`,
       })),
       assessments: pending.assessments.map((a) => ({ ...a, scores: `${screen(a.course_id)}/notas?avaliacao=${a.id}` })),
       absences: pending.absences,
+      makesPlans: week.makes_plans,
       courses: courses.filter(mine),
     };
   }));
@@ -44,6 +47,7 @@ async function load(me, now) {
     missed: lessons.filter((l) => l.day < today && !l.attendance_taken_at && !noClass(l)),
     assessments: all("assessments").sort((a, b) => a.held_on.localeCompare(b.held_on)),
     absences: all("absences"),
+    makesPlans: spaces.some((s) => s.makesPlans),
     colors: classColors(all("courses")),
   };
 }
@@ -55,8 +59,6 @@ const real = (data) => data.lessons.filter((l) => !noClass(l)).length;
 
 const key = (l) => l && `${l.day} ${l.course_id} ${l.starts_at}`;
 
-const span = (l) => (l.ends_at ? `${hour(l.starts_at)} às ${hour(l.ends_at)}` : hour(l.starts_at));
-
 function hero(data, lesson, now) {
   if (!lesson) {
     const next = data.coming;
@@ -67,16 +69,19 @@ function hero(data, lesson, now) {
         : "Não há mais aulas no horário desta semana."));
   }
   const taken = lesson.attendance_taken_at;
+  const { plan } = lesson;
+  const planning = plan ? "Abrir o plano" : data.makesPlans && !taken && "Planejar";
   return h("section", { class: "hero", "aria-label": "Próxima aula" },
     h("p", { class: lesson.class_name.length > 5 ? "class-name long" : "class-name" }, lesson.class_name),
     h("p", { class: "when" }, whenText(lesson.starts_at, now)),
     h("div", { class: "details" },
-      h("p", {}, `${span(lesson)}, ${lesson.school}`),
-      h("p", { class: "title" }, lesson.topic ?? lesson.subject),
-      lesson.topic && h("p", {}, lesson.subject)),
-    h("div", { class: "actions" },
+      h("p", {}, [span(lesson), plan && lesson.subject, lesson.school].filter(Boolean).join(", ")),
+      h("p", { class: "title" }, titleOf(lesson)),
+      plan ? plan.steps.length > 0 && h("p", {}, script(plan.steps)) : lesson.topic && h("p", {}, lesson.subject)),
+    h("div", { class: planning ? "actions both" : "actions" },
       h("a", { class: "button", href: lesson.attendance }, taken ? "Rever a chamada" : "Fazer a chamada"),
-      h("a", { class: "button quiet", href: lesson.scores }, "Ver as notas")));
+      planning ? h("a", { class: "button quiet", href: lesson.planning }, planning)
+        : h("a", { class: "button quiet", href: lesson.scores }, "Ver as notas")));
 }
 
 function absences(warnings) {
@@ -102,16 +107,20 @@ function day(data, current, now) {
     if (l.attendance_taken_at) return h("span", { class: "tag" }, "Chamada feita");
     return end(l) <= nowMinutes(now) && h("span", { class: "tag missing" }, "Sem chamada");
   };
+  // A próxima já tem o botão no cartão de cima.
+  const bare = (l) => data.makesPlans && l !== current && unplanned(l, now);
   return h("section", { class: "card", "aria-labelledby": "day-title" },
     h("header", {}, h("h2", { id: "day-title" }, "O seu dia"),
       real(data) > 0 && h("span", {}, plural(real(data), "aula", "aulas"))),
-    data.lessons.length ? h("ul", {}, data.lessons.map((l) => h("li", {},
+    data.lessons.length ? h("ul", {}, data.lessons.map((l) => h("li", { class: bare(l) && "bare" },
       h("a", { class: l === current ? "row-link now" : noClass(l) ? "row-link off" : "row-link", href: l.attendance },
         h("span", { class: "time" }, h("strong", {}, hour(l.starts_at)),
           l.ends_at && h("br"), l.ends_at && h("small", {}, hour(l.ends_at))),
         tile(l.class_name, data.colors.get(l.class_id)),
-        h("span", { class: "what" }, h("strong", {}, l.topic ?? l.subject), h("br"), h("small", {}, noClass(l) || l.school)),
-        status(l)))))
+        h("span", { class: "what" }, h("strong", {}, titleOf(l)), h("br"), h("small", {}, noClass(l) || l.school)),
+        status(l)),
+      bare(l) && h("a", { class: "tag bare", href: l.planning, "aria-label": `Sem plano, planejar: ${l.class_name}, ${hour(l.starts_at)}` },
+        h("span", { class: "phone-only" }, "Sem plano"), h("span", { class: "pc-only" }, "Planejar")))))
       : h("p", { class: "muted" }, "As aulas aparecem aqui quando estiverem no horário."),
     !data.colors.size && h("p", {}, h("a", { class: "button primary", href: "/turmas" }, "Criar a primeira turma")));
 }

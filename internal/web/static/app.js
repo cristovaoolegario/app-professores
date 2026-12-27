@@ -2,12 +2,14 @@ import { api } from "./api.js";
 import { h, initials } from "./dom.js";
 import * as ajustes from "./ajustes.js";
 import * as alunos from "./alunos.js";
+import * as aulas from "./aulas.js";
 import * as chamada from "./chamada.js";
 import * as cobranca from "./cobranca.js";
 import { prepare, watch } from "./envio.js";
 import * as equipe from "./equipe.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
+import * as plano from "./plano.js";
 import * as semana from "./semana.js";
 import * as turmas from "./turmas.js";
 import { place, worker } from "./lugar.js";
@@ -22,6 +24,8 @@ const screens = [
   [/\/chamada$/, { title: "Chamada", show: chamada.show }],
   [/\/notas$/, { title: "Notas", show: notas.open }],
   [/\/alunos$/, { title: "Alunos", show: alunos.show }],
+  [/\/aulas$/, { title: "Aulas", show: aulas.show }],
+  [/\/plano$/, { title: "Plano de aula", show: plano.show }],
 ];
 
 const main = document.getElementById("main");
@@ -72,7 +76,7 @@ async function open() {
   } catch (e) {
     console.error(e);
     main.replaceChildren(h("div", { class: "page" },
-      h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet. Sem ela, só abrem Hoje, a Semana, as notas e as chamadas de hoje em diante ou por fazer."),
+      h("p", { role: "alert" }, "Não foi possível abrir esta tela. Verifique a internet. Sem ela, só abrem Hoje, a Semana, as notas, os planos destas semanas e as chamadas de hoje em diante ou por fazer."),
       h("button", { class: "button primary", onclick: () => place.reload() }, "Tentar de novo")));
   }
 }

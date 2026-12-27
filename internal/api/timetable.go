@@ -2,6 +2,7 @@ package api
 
 import (
 	"cmp"
+	"encoding/json"
 	"slices"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -75,6 +76,8 @@ type weekItem struct {
 	// O nome do feriado ou período sem aula. Só numa aula do horário ainda não
 	// registada: o que alguém marcou ou deu nesse dia vale mais.
 	DayOff *string `json:"day_off"`
+	// O plano de aula, só para quem dá a matéria.
+	Plan json.RawMessage `json:"plan"`
 }
 
 // getWeek junta o horário e as aulas registadas, de segunda a domingo.
@@ -110,7 +113,7 @@ func getWeek(r *request) (any, error) {
 			CourseID: s.CourseID, Subject: s.Subject, Color: s.Color, TeacherID: s.TeacherID,
 			ClassID: s.ClassID, ClassName: s.ClassName, SchoolName: s.SchoolName,
 			Topic: s.Topic, AttendanceTakenAt: s.AttendanceTakenAt,
-			CancelledAt: s.CancelledAt, CancelReason: s.CancelReason, DayOff: off,
+			CancelledAt: s.CancelledAt, CancelReason: s.CancelReason, DayOff: off, Plan: s.Plan,
 		})
 	}
 	extras, err := r.q.WeekExtraLessons(ctx, store.WeekExtraLessonsParams{Monday: monday, Scheduled: scheduled})
@@ -123,14 +126,18 @@ func getWeek(r *request) (any, error) {
 			CourseID: l.CourseID, Subject: l.Subject, Color: l.Color, TeacherID: l.TeacherID,
 			ClassID: l.ClassID, ClassName: l.ClassName, SchoolName: l.SchoolName,
 			Topic: l.Topic, AttendanceTakenAt: l.AttendanceTakenAt,
-			CancelledAt: l.CancelledAt, CancelReason: l.CancelReason,
+			CancelledAt: l.CancelledAt, CancelReason: l.CancelReason, Plan: l.Plan,
 		})
 	}
 	slices.SortFunc(items, func(a, b weekItem) int {
 		return cmp.Or(a.Day.Time.Compare(b.Day.Time), cmp.Compare(a.StartsAt, b.StartsAt),
 			cmp.Compare(a.ClassName, b.ClassName), cmp.Compare(a.Subject, b.Subject))
 	})
-	return map[string]any{"monday": monday, "items": items}, nil
+	plans, err := r.q.MakesPlans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"monday": monday, "items": items, "makes_plans": plans}, nil
 }
 
 func dayOff(days []store.WeekDaysOffRow, day pgtype.Date) *string {
