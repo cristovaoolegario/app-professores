@@ -103,12 +103,8 @@ func prune(dir string, limit time.Time) error {
 	return failed
 }
 
-// Restore repõe uma cópia num banco vazio: tudo ou nada.
-func Restore(ctx context.Context, dbURL, file, keyFile string) error {
-	key, err := os.ReadFile(filepath.Clean(keyFile))
-	if err != nil {
-		return err
-	}
+// Restore repõe uma cópia num banco vazio: tudo ou nada. key é a chave privada.
+func Restore(ctx context.Context, dbURL, file string, key []byte) error {
 	id, err := age.ParseHybridIdentity(strings.TrimSpace(string(key)))
 	if err != nil {
 		return errors.New("chave privada inválida")
@@ -193,4 +189,18 @@ func splitPassword(dbURL string) (target, password string, err error) {
 		u.User = url.User(u.User.Username())
 	}
 	return u.String(), password, nil
+}
+
+// Latest devolve a data da cópia mais recente de dir; zero se não houver.
+func Latest(dir string) (latest time.Time, err error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return latest, err
+	}
+	for _, e := range entries {
+		if at, err := time.Parse(prefix+stamp+suffix, e.Name()); err == nil && e.Type().IsRegular() && at.After(latest) {
+			latest = at
+		}
+	}
+	return latest, nil
 }

@@ -1,0 +1,11 @@
+{
+	admin off
+}
+
+# O Caddy pede e renova o certificado sozinho, e passa http para https. Ao app
+# entrega em X-Forwarded-For só o IP de quem ligou.
+{$DOMAIN} {
+	encode
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy app:8080
+}

@@ -1,0 +1,11 @@
+# Só entra na imagem o que o servidor precisa; nunca .env, chaves ou cópias.
+*
+!go.mod
+!go.sum
+!cmd/api
+!db
+!internal
+**/*_test.go
+**/.env*
+**/*.key
+**/*.age

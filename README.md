@@ -14,6 +14,7 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `internal/backup` — cópias cifradas do banco e reposição
 - `cmd/api` — `serve`, `migrate`, `create-school`, `backup-key`, `backup` e `restore`
 - `e2e` — testes contra o binário real, Postgres e Mailpit, pela API e no navegador (Playwright)
+- `deploy` — pacote para instalar num servidor: app, Postgres, HTTPS e cópia diária
 - `site` — apresentação e demonstração para o GitHub Pages; `cmd/site` monta-as numa pasta
 
 ## Rodar
@@ -45,6 +46,8 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 | `APP_URL` | endereço público, usado nos links; com `https://` o cookie é `Secure` e o SMTP exige TLS | `http://localhost:8080` |
 | `ADDR` | onde o servidor ouve | `127.0.0.1:8080` |
 | `SMTP_ADDR`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | envio de e-mail | Mailpit local |
+| `BEHIND_PROXY` | com `true`, o limite de tentativas conta o último IP de `X-Forwarded-For`; só quando ninguém chega ao app sem passar pelo proxy | conta o IP da ligação |
+| `ALERT_EMAIL` | `backup -daily`: quem é avisado se uma cópia falhar | só fica no log |
 | `PRIVACY_RESPONSIBLE`, `PRIVACY_CONTACT` | quem responde pelos dados e o contato, no aviso de privacidade | aparece "a preencher" e fica um aviso no log |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | login com Google | login só por e-mail |
 
@@ -52,13 +55,18 @@ go run ./cmd/api create-school -name "Colégio Exemplo" -admin admin@exemplo.com
 
 Na Google Cloud Console, criar um cliente OAuth do tipo **Aplicação Web** com o URI de redirecionamento `<APP_URL>/auth/google/callback` (localmente, `http://localhost:8080/auth/google/callback`) e passar as duas variáveis ao `serve`. Os E2E usam uma Google falsa e não precisam de credenciais.
 
+## Instalar num servidor
+
+O guia está em [`deploy/README.md`](deploy/README.md): instalar, atualizar, levar as cópias para fora e repor.
+
 ## Cópias de segurança
 
-Precisam de `pg_dump` e `pg_restore` na mesma versão do servidor ou mais recente.
+Num servidor instalado com `deploy`, tudo isto já está montado. À mão, precisam de `pg_dump` e `pg_restore` na mesma versão do servidor ou mais recente.
 
 ```sh
 api backup-key -out copias.key                    # uma vez, fora do servidor; mostra BACKUP_PUBLIC_KEY
 api backup -dir /var/backups/app                  # no servidor, só com a chave pública
+api backup -dir /var/backups/app -daily 03:30     # o mesmo, todos os dias, sem parar
 api restore -file copia-….dump.age -key copias.key # num banco vazio, tudo ou nada
 APP_DB_PASSWORD=… api migrate                     # depois de repor: senha do app_user e migrações novas
 ```
@@ -80,6 +88,7 @@ bash scripts/test-go.sh                   # formatação, vet, testes e cobertur
 docker compose run --rm test-db           # isolamento no banco, numa base descartável
 go test -count=1 -tags e2e ./e2e          # E2E; precisa de db e mailpit de pé
 API_BIN=./api bash scripts/test-backup.sh  # cópia e reposição, com PGHOST, PGUSER e PGPASSWORD e o binário compilado
+bash scripts/test-deploy.sh                # instala o pacote de raiz; precisa das portas 80 e 443 livres
 docker compose down -v                    # apaga tudo
 ```
 
@@ -136,7 +145,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | --- | --- | --- |
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
-| banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16 | qualquer teste |
+| banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16; instala o pacote de `deploy` de raiz | qualquer teste |
 | e2e | login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador | qualquer teste |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
@@ -203,11 +212,10 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 ## Por fazer
 
 - Só quem já é da administração cria outra pessoa dela: uma escola nova começa pela linha de comandos (`create-school`)
-- Limite de tentativas por IP atrás de um proxy (hoje conta o IP da ligação, em memória)
-- ZAP e deploy (staging automático, produção manual), quando houver servidor
+- ZAP e deploy a partir do GitHub (staging automático, produção manual), quando houver servidor
 - Histórico das correções de notas e chamadas: hoje só regista a equipe, as turmas e as regras
 - Aviso de privacidade: preencher responsável, contato, base legal e empresas que alojam e enviam e-mail; revisão jurídica; depois tirar "Rascunho"
-- Cópias de segurança: agendar, guardar fora do servidor e apagar lá também ao fim de 30 dias, avisar se falharem; registo do que foi apagado, para repetir depois de repor
+- Cópias de segurança: guardar fora do servidor sem ser à mão, e apagar lá também ao fim de 30 dias; registo do que foi apagado, para repetir depois de repor
 - Plano de incidentes (LGPD)
 - Checklist OWASP ASVS nível 2
 - Sem internet só se faz a chamada: faltam as notas e o conteúdo da aula (a tabela `sync_mutations` ainda não se usa)

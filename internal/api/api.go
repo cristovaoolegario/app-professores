@@ -29,6 +29,8 @@ type Config struct {
 	AppURL  string // endereço público, sem barra no fim
 	Mail    mail.Sender
 	Google  Google
+	// Só um proxy nosso chega ao servidor, e diz o IP da pessoa em X-Forwarded-For.
+	BehindProxy bool
 }
 
 // Server junta as dependências dos handlers.
@@ -42,6 +44,11 @@ type Server struct {
 func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	s := &Server{pool: pool, cfg: cfg, log: log}
 	mux := http.NewServeMux()
+	limit := func(next http.HandlerFunc) http.HandlerFunc { // por rota
+		l := newLimiter(30, 15*time.Minute)
+		l.proxy = cfg.BehindProxy
+		return l.wrap(next)
+	}
 
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /static/{file}", web.Static())
@@ -55,12 +62,12 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/equipe"} {
 		mux.HandleFunc("GET "+path, s.screen)
 	}
-	mux.HandleFunc("POST /auth/link", newLimiter(30, 15*time.Minute).wrap(s.requestLink))
-	mux.HandleFunc("POST /auth/session", newLimiter(30, 15*time.Minute).wrap(s.login))
+	mux.HandleFunc("POST /auth/link", limit(s.requestLink))
+	mux.HandleFunc("POST /auth/session", limit(s.login))
 	mux.HandleFunc("POST /auth/logout", s.logout)
 	if cfg.Google.ClientID != "" {
 		mux.HandleFunc("GET /auth/google", s.googleStart)
-		mux.HandleFunc("GET /auth/google/callback", newLimiter(30, 15*time.Minute).wrap(s.googleCallback))
+		mux.HandleFunc("GET /auth/google/callback", limit(s.googleCallback))
 	}
 
 	mux.HandleFunc("GET /api/me", s.user(getMe))
