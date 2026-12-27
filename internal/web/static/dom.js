@@ -18,6 +18,24 @@ export function fill(el, ...children) {
   return el;
 }
 
+const drawings = {
+  previous: "M15 5l-7 7 7 7",
+  next: "M9 5l7 7-7 7",
+  close: "M6 6l12 12M18 6L6 18",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+};
+
+// icon desenha um dos ícones, na cor do texto. Quem o usa dá o nome acessível.
+export function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.append(document.createElementNS(svg.namespaceURI, "path"));
+  svg.firstChild.setAttribute("d", drawings[name]);
+  return svg;
+}
+
 // Uma cor por turma. A ordem dos IDs não muda, por isso a turma mantém a cor.
 const palette = ["#c9d7ff", "#b9e6da", "#efc8e4", "#ffd9a3", "#d9cdf7", "#cfe3a6", "#f7c9bf", "#bfe3f2"];
 

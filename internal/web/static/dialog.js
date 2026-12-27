@@ -1,8 +1,8 @@
-import { h } from "./dom.js";
+import { h, icon } from "./dom.js";
 
 // dialog abre um painel por cima da tela; ao fechar, desaparece.
 export function dialog(title, ...children) {
-  const close = h("button", { class: "close", type: "button", "aria-label": "Fechar", onclick: () => el.close() }, "×");
+  const close = h("button", { class: "close", type: "button", "aria-label": "Fechar", onclick: () => el.close() }, icon("close"));
   const el = h("dialog", { "aria-label": title }, h("header", {}, h("h2", {}, title), close), children);
   el.addEventListener("close", () => el.remove());
   document.body.append(el);

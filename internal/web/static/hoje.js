@@ -87,7 +87,7 @@ function absences(warnings) {
   return h("details", { class: "notice" },
     h("summary", {},
       h("h2", {}, `${plural(students, "aluno", "alunos")} perto ${over ? "ou acima " : ""}do limite de faltas`),
-      h("span", { class: "button show" }, "Ver quem são"),
+      h("span", { class: "button show" }, students === 1 ? "Ver quem é" : "Ver quem são"),
       h("span", { class: "button hide" }, "Esconder")),
     h("ul", { "aria-label": `Faltas em ${list.format(classes)}` }, warnings.map((w) =>
       h("li", {}, h("strong", {}, w.name), `, ${w.class_name}, ${w.subject}: `,

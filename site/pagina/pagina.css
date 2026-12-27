@@ -1,14 +1,17 @@
 @font-face { font-family: Figtree; font-weight: 400 800; font-display: swap; src: url(demo/static/figtree.woff2) format("woff2"); }
 
 /* As cores do app: ver internal/web/static/app.css */
-:root { --blue: #1b3fb5; --blue-dark: #14286b; --on-blue: #dbe3fb; --yellow: #ffe45c; --ink: #16203a; --grey: #4b556d; --line: #cfdaf0; --side: max(20px, calc((100vw - 1200px) / 2)); }
+:root { --blue: #1b3fb5; --blue-dark: #14286b; --on-blue: #dbe3fb; --yellow: #ffe45c; --ink: #16203a; --grey: #4b556d; --ground: #f1f4fc; --side: max(20px, calc((100vw - 1200px) / 2)); }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; overflow-x: clip; background: #fff; color: var(--ink); font: 18px/1.5 Figtree, "Segoe UI", system-ui, sans-serif; }
 h1, h2, p, ul, dl, dd { margin: 0; }
-h1, h2 { font-weight: 700; line-height: 1.1; text-wrap: balance; }
-h1 { font-size: clamp(36px, 4.6vw, 60px); letter-spacing: -0.02em; }
-h2 { font-size: clamp(28px, 3.2vw, 42px); letter-spacing: -0.015em; }
-:focus-visible { outline: 3px solid #ffb800; outline-offset: 3px; }
+h1, h2 { font-weight: 700; text-wrap: balance; }
+h1 { font-size: clamp(38px, 5vw, 72px); line-height: 1.12; letter-spacing: -0.025em; }
+h2 { font-size: clamp(32px, 3.9vw, 56px); line-height: 1.08; letter-spacing: -0.02em; }
+:focus-visible { outline: 3px solid #ffb800; outline-offset: 3px; box-shadow: 0 0 0 3px var(--ink); }
+
+/* O marca-texto do app, uma vez só. */
+mark { padding: 0 0.14em 0.04em; margin-left: -0.06em; border-radius: 0.08em; background: var(--yellow); color: var(--ink); white-space: nowrap; }
 
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px var(--side); background: var(--blue); color: #fff; }
 .name { display: flex; align-items: center; gap: 12px; font-weight: 700; }
@@ -19,62 +22,75 @@ h2 { font-size: clamp(28px, 3.2vw, 42px); letter-spacing: -0.015em; }
 .button.primary { border-color: var(--yellow); background: var(--yellow); color: var(--ink); font-weight: 700; }
 .button.primary:hover { background: #fff0a0; }
 
-/* As vistas são o próprio app, reduzido. --w e --h: o tamanho real da tela. */
-.shot { position: relative; overflow: hidden; flex: none; width: calc(var(--w) * var(--zoom) * 1px); height: calc(var(--h) * var(--zoom) * 1px); background: #f1f4fc; }
-.shot iframe { width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); border: 0; transform: scale(var(--zoom)); transform-origin: 0 0; pointer-events: none; }
-.computer { --w: 1240; --h: 780; --zoom: 0.72; border-radius: 12px; }
-.phone { --w: 390; --h: 800; --zoom: 0.72; box-sizing: content-box; border: 8px solid var(--ink); border-radius: 36px; }
+/* As vistas são o próprio app, reduzido. --w e --h: o tamanho real da tela;
+   --cut: o que se esconde à esquerda, para deixar o menu de fora. */
+.shot { --cut: 0; position: relative; overflow: hidden; flex: none; width: calc((var(--w) - var(--cut)) * var(--zoom) * 1px); height: calc(var(--h) * var(--zoom) * 1px); background: var(--ground); }
+.shot iframe { position: absolute; top: 0; left: calc(var(--cut) * var(--zoom) * -1px); width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); border: 0; transform: scale(var(--zoom)); transform-origin: 0 0; pointer-events: none; }
+.phone { --w: 390; --h: 800; --zoom: 0.8; box-sizing: content-box; border: 8px solid var(--ink); border-radius: 40px; }
+.week, .sheet { --cut: 236; }
+.week { --w: 1200; --h: 620; --zoom: 0.84; border-radius: 16px 16px 0 0; }
+.sheet { --w: 1240; --h: 860; --zoom: 0.725; border-radius: 16px; }
 
-.opening { display: grid; gap: 40px; padding: clamp(24px, 4vw, 56px) var(--side) 0; background: var(--blue); color: #fff; }
-.opening .words { max-width: 700px; }
-.opening .words > p { margin-top: 20px; max-width: 58ch; color: var(--on-blue); font-size: 19px; }
-.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+/* O texto e a semana de um lado; o celular do outro, a sair pela base. */
+.opening { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 48px 48px; padding: clamp(24px, 4vw, 56px) var(--side) 0; background: var(--blue); color: #fff; overflow: hidden; }
+.opening .words > p { margin-top: 24px; max-width: 56ch; color: var(--on-blue); font-size: 20px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 .opening .words > .small { margin-top: 16px; font-size: 16px; }
-.screens { position: relative; height: 470px; overflow: hidden; }
-.screens .computer { --zoom: 0.84; border-radius: 12px 12px 0 0; }
-.screens .phone { position: absolute; top: 40px; right: 0; }
+.opening .phone { grid-column: 2; grid-row: 1 / 3; align-self: end; margin-bottom: -56px; }
+.opening .week { grid-column: 1; grid-row: 2; height: 400px; max-width: 100%; }
 
-.part { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(40px, 8vw, 120px); padding: clamp(56px, 7vw, 104px) var(--side); }
-.part .words > p { margin-top: 16px; font-size: 20px; }
-.part ul { margin-top: 24px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
-.part li { padding: 14px 0; border-bottom: 1px solid var(--line); }
-.call { background: var(--yellow); }
-.call .words { max-width: 560px; }
-.call ul, .call li { border-color: rgb(22 32 58 / 0.25); }
-.marks { grid-template-columns: minmax(0, 1fr) auto; gap: clamp(32px, 5vw, 72px); }
-.marks .computer { --h: 860; --zoom: 0.6; border: 1px solid var(--line); box-sizing: content-box; }
+.part { display: grid; align-items: center; padding-block: clamp(64px, 8vw, 128px); }
+.part .words > p { margin-top: 20px; max-width: 34ch; font-size: 22px; line-height: 1.4; }
+.part ul { margin-top: 32px; padding: 0; list-style: none; border-top: 1px solid rgb(22 32 58 / 0.2); }
+.part li { padding: 16px 0; border-bottom: 1px solid rgb(22 32 58 / 0.2); }
+.call { grid-template-columns: auto minmax(0, 1fr); gap: clamp(40px, 9vw, 136px); padding-inline: var(--side); background: var(--yellow); }
+.call .phone { --h: 880; }
+.marks { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); padding-inline: var(--side); }
+.marks .sheet { box-shadow: 0 0 0 1px #cfdaf0; }
 
-.more { padding: clamp(56px, 7vw, 96px) var(--side); background: #e6ecfb; }
-.more h2 { max-width: 20ch; }
-dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 48px; margin-top: 40px; }
-dt { font-size: 21px; font-weight: 700; }
-dd { margin-top: 6px; color: var(--grey); }
+/* Uma página de diário: o assunto à esquerda, o que é à direita, linha a linha. */
+.more { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 40px clamp(32px, 5vw, 72px); padding: clamp(64px, 8vw, 128px) var(--side); background: #e6ecfb; }
+dl > div { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 4px 32px; padding: 20px 0; border-bottom: 1px solid #b4c1de; }
+dl > div:first-child { border-top: 1px solid #b4c1de; }
+dt { font-size: 20px; font-weight: 700; line-height: 1.35; }
+dd { color: var(--grey); }
 
-.closing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 32px; padding: clamp(56px, 7vw, 96px) var(--side); background: var(--blue-dark); color: #fff; }
+.closing { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 32px; padding: clamp(64px, 8vw, 128px) var(--side); background: var(--blue-dark); color: #fff; }
 .closing div { flex: 1 1 420px; max-width: 680px; }
-.closing p { margin-top: 16px; color: var(--on-blue); }
+.closing p { margin-top: 20px; color: var(--on-blue); }
 
-@media (max-width: 1100px) {
-  .marks { grid-template-columns: minmax(0, 1fr); }
-  .screens .computer { --zoom: 0.7; }
-  .marks .computer { --zoom: 0.68; }
+@media (max-width: 1279px) {
+  .opening .phone { --zoom: 0.72; }
+  .opening .week { --zoom: 0.7; }
+  .marks .sheet { --zoom: 0.58; }
+  .more { grid-template-columns: minmax(0, 1fr); }
+  .more h2 { max-width: 18ch; }
+}
+@media (max-width: 1099px) {
+  .opening .week { --zoom: 0.56; }
+  .marks { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .marks .words { max-width: 640px; }
+  .marks .sheet { --zoom: 0.8; }
 }
 @media (max-width: 899px) {
-  .screens { height: 520px; }
-  .screens .computer { display: none; }
-  .screens .phone { position: static; margin: 0 auto; --zoom: 0.84; }
+  .opening { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .opening .week { display: none; }
+  .opening .phone { grid-column: 1; grid-row: auto; justify-self: center; height: 480px; margin-bottom: 0; border-bottom: 0; border-radius: 40px 40px 0 0; --zoom: 0.84; }
   /* No celular as notas mostram-se como no celular. */
-  .marks .computer { --w: 390; --h: 800; --zoom: 0.72; border: 8px solid var(--ink); border-radius: 36px; }
-  .part .shot { justify-self: center; }
-  dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .marks .sheet { --cut: 0; --w: 390; --h: 800; --zoom: 0.8; box-sizing: content-box; justify-self: center; border: 8px solid var(--ink); border-radius: 40px; box-shadow: none; }
 }
-@media (max-width: 699px) {
-  .part { grid-template-columns: minmax(0, 1fr); }
-  .call .shot { order: 1; }
+@media (max-width: 767px) {
+  .call { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .call .shot { order: 1; justify-self: center; }
+  .part .words > p { font-size: 20px; }
+}
+@media (max-width: 599px) {
   .actions .button, .closing .button { flex: 1 1 100%; }
+  .phone, .opening .phone, .marks .sheet { --zoom: 0.72; }
+  dl > div { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 519px) {
-  dl { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@media (max-width: 359px) {
+  .phone, .opening .phone, .marks .sheet { --zoom: 0.64; }
 }
 @media (prefers-reduced-motion: reduce) {
   .button { transition: none; }

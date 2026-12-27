@@ -1,6 +1,6 @@
 // A faixa da demonstração e o passeio guiado por cima das telas verdadeiras.
 import { restart } from "./api.js";
-import { free, picture, start } from "./comeco.js";
+import { free, guided, picture, start } from "./comeco.js";
 import { fill, h } from "./dom.js";
 import { place } from "./lugar.js";
 
@@ -157,6 +157,10 @@ else {
   addEventListener("scroll", draw, { passive: true });
   addEventListener("resize", draw);
 
+  if (guided) { // vem do botão da apresentação, mesmo depois de ter saído do passeio
+    write("0");
+    history.replaceState(null, "", location.pathname + location.hash); // recarregar não recomeça
+  }
   const saved = free ? (write(read() ?? "fim"), read()) : read() ?? "0";
   // Quem foi passear por outra tela a meio do passeio pode voltar a ele pela faixa.
   const i = Number(saved);
