@@ -12,7 +12,14 @@ if [ ! -f .env ]; then
   echo "Criei $PWD/.env. Preencha-o e corra este comando outra vez."
   exit 0
 fi
-docker compose config --quiet # para aqui se faltar alguma definição
+falta=""
+for nome in DOMAIN SMTP_ADDR MAIL_FROM BACKUP_PUBLIC_KEY ALERT_EMAIL POSTGRES_PASSWORD APP_DB_PASSWORD; do
+  grep -q "^$nome=." .env || falta+=" $nome"
+done
+if [ -n "$falta" ]; then
+  echo "Falta preencher em $PWD/.env:$falta" >&2
+  exit 1
+fi
 
 docker compose build --pull migrar
 if [ -n "$(docker compose ps --quiet --status running db)" ]; then

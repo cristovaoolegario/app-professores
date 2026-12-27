@@ -49,7 +49,7 @@ passo "instalar"
 senhas="$(grep -E '^(POSTGRES|APP_DB)_PASSWORD=' .env)"
 [ "$(grep -cE '=[0-9a-f]{48}$' <<<"$senhas")" = 2 ] || fail "as senhas não foram geradas"
 if ./instalar.sh 2>"$tmp/erro"; then fail "instalou com o .env por preencher"; fi
-grep -q 'falta DOMAIN' "$tmp/erro" || fail "não disse o que falta: $(cat "$tmp/erro")"
+grep -q ': DOMAIN SMTP_ADDR MAIL_FROM BACKUP_PUBLIC_KEY ALERT_EMAIL$' "$tmp/erro" || fail "não disse o que falta: $(cat "$tmp/erro")"
 definir() { sed -i "s|^$1=.*|$1=$2|" .env; }
 definir DOMAIN localhost # o Caddy usa aqui uma autoridade própria, em vez da Let's Encrypt
 definir SMTP_ADDR correio:1025
