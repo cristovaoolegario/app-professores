@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -61,6 +62,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas",
 		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/materias/{id}/aulas",
 		"/espacos/{ws}/materias/{id}/alunos/{student}",
+		"/espacos/{ws}/materias/{id}/provas", "/espacos/{ws}/materias/{id}/provas/{exam}",
 		"/espacos/{ws}/materias/{id}/plano", "/espacos/{ws}/equipe"} {
 		mux.HandleFunc("GET "+path, s.screen)
 	}
@@ -114,6 +116,13 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET "+ws+"/courses/{id}/plans", s.workspace(listPlans))
 	mux.HandleFunc("PUT "+ws+"/courses/{id}/plans/{day}/{time}", s.workspace(putPlan))
 	mux.HandleFunc("DELETE "+ws+"/courses/{id}/plans/{day}/{time}", s.workspace(deletePlan))
+	mux.HandleFunc("GET "+ws+"/exams", s.workspace(myExams))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/exams", s.workspace(listExams))
+	mux.HandleFunc("PUT "+ws+"/courses/{id}/exams/{exam}", s.workspace(putExam))
+	mux.HandleFunc("GET "+ws+"/exams/{id}", s.workspace(getExam))
+	mux.HandleFunc("DELETE "+ws+"/exams/{id}", s.workspace(deleteExam))
+	mux.HandleFunc("PUT "+ws+"/exams/{id}/grades", s.workspace(gradeExam))
+	mux.HandleFunc("GET "+ws+"/exams/{id}/{file}", s.workspace(downloadExam))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/assessments", s.workspace(listAssessments))
 	mux.HandleFunc("POST "+ws+"/courses/{id}/assessments", s.workspace(createAssessment))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/summary", s.workspace(courseSummary))
@@ -246,8 +255,8 @@ func (s *Server) handle(h handler, inWorkspace bool) http.HandlerFunc {
 		}
 		if f, ok := body.(file); ok {
 			w.Header().Set("Content-Type", f.contentType)
-			w.Header().Set("Content-Disposition", `attachment; filename="`+f.name+`"`)
-			_, _ = w.Write(f.data) // só falha se o cliente desligar
+			w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.name})) // com acentos, se os houver
+			_, _ = w.Write(f.data)                                                                                           // só falha se o cliente desligar
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")

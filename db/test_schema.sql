@@ -129,9 +129,22 @@ select refuses($$ update student_notes set author_id = '00000000-0000-0000-0000-
 select rows_are($$ select 1 from student_notes $$, 1);
 select rows_are($$ select 1 where student_has_notes('50000000-0000-0000-0000-000000000001') $$, 0); -- só o admin o pergunta
 
+-- Provas: a Ana escreve as da matéria dela, e só as liga a uma avaliação dessa matéria.
+insert into exams (id, workspace_id, course_id, topic, max_score, assessment_id) values
+  ('90000000-0000-0000-0000-000000000001', cur_ws(), '40000000-0000-0000-0000-0000000000a1', 'Frações', 1000, '70000000-0000-0000-0000-000000000001');
+select refuses($$ insert into exams (id, workspace_id, course_id, topic, max_score)
+  values (gen_random_uuid(), cur_ws(), '40000000-0000-0000-0000-0000000000b1', 'Intrusa', 1000) $$, '42501');
+select refuses($$ update exams set assessment_id = '70000000-0000-0000-0000-000000000099' $$, '23503');
+savepoint before_delete;
+delete from assessments;
+select rows_are($$ select 1 from exams where assessment_id is null and course_id is not null $$, 1);
+rollback to before_delete;
+
 -- Bruno não vê nem altera o diário da Ana, mesmo sabendo os IDs.
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
 select rows_are($$ select 1 from lesson_plans $$, 0);
+select rows_are($$ select 1 from exams $$, 0);
+select rows_are($$ delete from exams $$, 0);
 select rows_are($$ select 1 from student_notes $$, 0);
 select rows_are($$ delete from student_notes $$, 0);
 select rows_are($$ delete from lesson_plans $$, 0);
@@ -156,6 +169,9 @@ select rows_are($$ delete from student_notes $$, 0);
 select rows_are($$ select 1 where student_has_notes('50000000-0000-0000-0000-000000000001') $$, 0);
 select rows_are($$ update lesson_plans set theme = 'x' $$, 0);
 select rows_are($$ delete from lesson_plans $$, 0);
+select rows_are($$ select 1 from exams $$, 1);
+select rows_are($$ update exams set topic = 'x' $$, 0);
+select rows_are($$ delete from exams $$, 0);
 -- Corrige o horário: o plano, que não pode escrever, muda com ele.
 update timetable_slots set weekday = 4, starts_at = '09:00' where id = '61000000-0000-0000-0000-000000000001';
 select rows_are($$ select 1 from lesson_plans where held_on = '2027-02-11' and starts_at = '09:00' and theme = 'Decimais' $$, 1);

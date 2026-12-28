@@ -11,6 +11,8 @@ import * as equipe from "./equipe.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
 import * as plano from "./plano.js";
+import * as prova from "./prova.js";
+import * as provas from "./provas.js";
 import * as semana from "./semana.js";
 import * as turmas from "./turmas.js";
 import { place, worker } from "./lugar.js";
@@ -27,6 +29,8 @@ const screens = [
   [/\/alunos$/, { title: "Alunos", show: alunos.show }],
   [/\/alunos\/[^/]+$/, { title: "Aluno", show: aluno.open }],
   [/\/aulas$/, { title: "Aulas", show: aulas.show }],
+  [/\/provas$/, { title: "Provas", show: provas.show }],
+  [/\/provas\/[^/]+$/, { title: "Prova", show: prova.open }],
   [/\/plano$/, { title: "Plano de aula", show: plano.show }],
 ];
 

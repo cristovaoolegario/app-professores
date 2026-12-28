@@ -62,6 +62,24 @@ const notes = [
   ["davi-1", "2027-06-07", "well", "Resolveu sozinho os cinco problemas."],
 ];
 
+// As questões das provas. right = a certa; mistake = o que errou quem a marcou.
+const questions = {
+  fractions: [
+    { kind: "choice", points: 150, text: "Qual destas frações é equivalente a 2/3?", solution: "Multiplicar o numerador e o denominador por 2.",
+      options: [{ text: "3/4", mistake: "Somou 1 em cima e embaixo" }, { text: "4/6", right: true }, { text: "2/6", mistake: "Só multiplicou o denominador" }, { text: "4/3", mistake: "Só multiplicou o numerador" }] },
+    { kind: "tf", points: 150, text: "Marque V nas frases verdadeiras e F nas falsas.", options: [{ text: "1/2 é igual a 4/8", right: true }, { text: "3/5 é igual a 6/15" }, { text: "10/20 é igual a 1/2", right: true }] },
+    { kind: "fill", points: 150, text: "Três quartos é o mesmo que ___ doze avos.", answer: "Nove" },
+    { kind: "match", points: 150, text: "Ligue cada fração à sua equivalente.", options: [{ text: "1/2", pair: "5/10" }, { text: "1/3", pair: "3/9" }, { text: "3/4", pair: "6/8" }] },
+    { kind: "open", points: 300, text: "Ana comeu 2/8 de uma pizza e Bruno comeu 1/4 de outra igual. Quem comeu mais? Explique.", answer: "Os dois comeram o mesmo: 2/8 é igual a 1/4.", lines: 4 },
+  ],
+  equations: [
+    { kind: "choice", points: 200, text: "Qual é a solução de x + 7 = 12?", options: [{ text: "5", right: true }, { text: "19", mistake: "Somou em vez de subtrair" }, { text: "7" }, { text: "12" }] },
+    { kind: "fill", points: 200, text: "Se 3x = 21, então x é igual a ___.", answer: "7" },
+    { kind: "open", points: 600, text: "O dobro de um número mais 4 é 18. Escreva a equação e descubra o número.", answer: "2x + 4 = 18, x = 7", lines: 6 },
+  ],
+};
+const exams = [["7a-matematica", "2027-06-22", "Frações equivalentes", "fractions"], ["7a-matematica", "2027-06-03", "Prova bimestral", "equations", "7a-p4"], ["8b-matematica", null, "Produtos notáveis"]];
+
 const isoWeekday = (iso) => parse(iso).getDay() || 7;
 
 // newYear monta o ano até à hora da demonstração, no feitio das tabelas do banco.
@@ -81,6 +99,8 @@ export function newYear() {
   };
   db.receiving = { pix_kind: "email", pix_key: "marina@exemplo.com", pix_name: "Marina Alves", pix_city: "São Paulo", due_day: 10 };
   db.notes = notes.map(([student_id, held_on, kind, body], i) => ({ id: `anotacao-${i}`, student_id, held_on, kind, body, rev: `v${i}` }));
+  db.exams = exams.map(([course_id, held_on, topic, set, assessment_id = null], i) => ({ ws: "colegio", id: `prova-${i + 1}`, course_id, topic, held_on, max_score: 1000, assessment_id, rev: `p${i}`,
+    questions: (questions[set] ?? []).map((q) => ({ answer: "", lines: 0, solution: "", options: [], ...q })) }));
   for (const ws of ["colegio", "bairro"]) {
     bimesters.forEach(([starts_on, ends_on], i) => db.terms.push({ ws, id: `${ws}-${i + 1}`, school_year: 2027, number: i + 1, starts_on, ends_on }));
   }

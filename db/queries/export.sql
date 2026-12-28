@@ -113,3 +113,22 @@ select array[coalesce((select string_agg(k.name, ', ' order by k.school_year, k.
   from student_notes n
   left join students s on s.workspace_id = n.workspace_id and s.id = n.student_id
  where n.workspace_id = cur_ws() order by s.name, n.student_id, n.held_on, n.created_at;
+
+-- name: ExportExams :many
+-- Uma linha por questão, com as respostas; também as provas ainda sem nenhuma.
+select array[k.name, k.school_year::text, c.subject, coalesce(to_char(e.held_on, 'DD/MM/YYYY'), ''), e.topic,
+             replace(to_char(e.max_score / 100.0, 'FM99990.00'), '.', ','), coalesce(n::text, ''),
+             coalesce(case q->>'kind' when 'choice' then 'Múltipla escolha' when 'open' then 'Aberta' when 'tf' then 'Verdadeiro ou falso'
+                                      when 'fill' then 'Completar' else 'Associar' end, ''),
+             coalesce(replace(to_char((q->>'points')::int / 100.0, 'FM99990.00'), '.', ','), ''), coalesce(q->>'text', ''),
+             coalesce((select string_agg(case q->>'kind' when 'match' then (o->>'text') || ' com ' || coalesce(o->>'pair', '')
+                                           when 'tf' then (o->>'text') || case when (o->>'right')::boolean then ' (V)' else ' (F)' end
+                                           else (o->>'text') || case when (o->>'right')::boolean then ' (certa)' else '' end
+                                                || coalesce(' [erro: ' || (o->>'mistake') || ']', '') end, E'\n' order by i)
+                         from jsonb_array_elements(q->'options') with ordinality as x(o, i)), q->>'answer', ''),
+             coalesce(q->>'solution', '')]::text[] as line
+  from exams e
+  join courses c on c.workspace_id = e.workspace_id and c.id = e.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+  left join lateral jsonb_array_elements(e.questions) with ordinality as y(q, n) on true
+ where e.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, e.held_on, e.created_at, e.id, n;

@@ -4,19 +4,18 @@ import { place } from "./lugar.js";
 
 // courseHead é o topo das telas de uma matéria: turma, escola e separadores.
 // title é o nome da tela no celular; tabs mostra lá também os separadores.
-export function courseHead({ screen, name, subject, school, students, title = screen, back, tabs }) {
-  const base = place.path.replace(/\/[^/]+$/, "");
+export function courseHead({ screen, name, subject, school, students, title = screen, back, tabs, base = place.path.replace(/\/[^/]+$/, "") }) {
   const tab = (label, path) => {
     const here = place.path === path ? place.path + place.search : path;
     return h("a", { href: here, "aria-current": label === screen && "page" }, label);
   };
-  const from = ["Alunos", "Aulas"].includes(screen) ? "Turmas" : "Hoje";
+  const from = ["Alunos", "Aulas", "Provas"].includes(screen) ? "Turmas" : "Hoje";
   const { href, label: backLabel } = back ?? { href: `/${from.toLowerCase()}`, label: `Voltar para ${from}` };
   return h("header", { class: tabs ? "course tabs" : "course" },
     h("a", { class: "back", href, "aria-label": backLabel }, icon("previous")),
     h("h1", {}, h("span", { class: "phone-only" }, `${title}: `), name),
     h("p", {}, h("strong", {}, `${subject}, ${school}`), h("br"), students === 1 ? "1 aluno" : `${students} alunos`),
-    h("nav", { "aria-label": "Turma" }, tab("Chamada", `${base}/chamada`), tab("Notas", `${base}/notas`), tab("Alunos", `${base}/alunos`), tab("Aulas", `${base}/aulas`)));
+    h("nav", { "aria-label": "Turma" }, tab("Chamada", `${base}/chamada`), tab("Notas", `${base}/notas`), tab("Alunos", `${base}/alunos`), tab("Aulas", `${base}/aulas`), tab("Provas", `${base}/provas`)));
 }
 
 export const schoolName = (own, workspace) => own ?? (workspace.kind === "personal" ? "Aula particular" : workspace.name);

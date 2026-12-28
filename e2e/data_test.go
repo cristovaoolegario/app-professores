@@ -71,6 +71,8 @@ func TestExport(t *testing.T) {
 	call[obj](c, "PUT", d.course+"/plans/2027-06-08/07:30", obj{"theme": "Frações", "bring": "Livro",
 		"steps": []obj{{"title": "Retomada", "minutes": 10, "text": "Corrigir"}, {"title": "Prova", "minutes": 40}}}, 200)
 
+	call[obj](c, "PUT", d.course+"/exams/"+randomID(), fractionExam(), 200)
+
 	files := c.export()
 	const dir = "Escola- A-B/"
 	has(t, files, "conta.csv", c.me().Name+"|"+c.email)
@@ -82,6 +84,7 @@ func TestExport(t *testing.T) {
 	for name, want := range map[string]string{
 		"alunos.csv": "'=1+1", // texto, não fórmula
 		"aulas.csv":  "Frações;\n\"meios\"|Chamada feita", "faltas.csv": "Aluno Um|Falta|1", "notas.csv": "|Aluno Um|8,00",
+		"provas.csv": "|15/06/2027|Frações equivalentes|10,00|1|Múltipla escolha|1,50|Qual destas frações é equivalente a 2/3?|3/4 [erro: Somou 1 em cima e embaixo]\n4/6 (certa)\n2/6 [erro: Só multiplicou embaixo]\n4/3|Multiplicar 2 e 3 por 2.",
 		"planos.csv": "|08/06/2027|07:30|Frações|10 min: Retomada (Corrigir)\n40 min: Prova|Livro",
 	} {
 		if !strings.Contains(strings.Join(files[dir+name], "\n"), want) {
