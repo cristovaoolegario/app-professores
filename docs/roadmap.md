@@ -10,7 +10,7 @@ Atualizado em 28/12/2026.
 
 | | |
 | --- | --- |
-| A seguir | Protótipo da leitura do cartão-resposta |
+| A seguir | Medir o cartão-resposta com fotos de papel, e decidir se se passa às telas |
 | Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
 | O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
 
@@ -31,9 +31,25 @@ As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2
 
 ### Correção pela câmera
 
-Nada feito. É o maior risco técnico do plano.
+O maior risco técnico do plano. Há um protótipo, à parte das telas: [`site/cartao`](../site/cartao), em `/cartao/` no site. Imprime cartões de ensaio, lê as fotos no próprio aparelho e conta certas, dúvidas e erros. Um erro é o leitor ter a certeza e enganar-se; é o número que tem de ficar em zero.
 
-- [ ] Protótipo: ler um cartão fotografado, e medir quantas marcações acerta, erra ou dá como duvidosas
+Medido até agora só com fotos **simuladas** em computador, 240 fáceis e 240 difíceis (tortas, com sombra, desfoque e papel curvo), 30 questões cada:
+
+| Fotos | Cartões por ler | Dúvidas | Erros |
+| --- | --- | --- | --- |
+| Fáceis | 0 | 0 | 0 |
+| Difíceis | 12 (5%) | 1,8% | 0 |
+
+As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que perguntar é o que se quer. O leitor foi afinado com fotos deste mesmo simulador, por isso estes números dizem que a conta está certa, e não que lê papel a sério.
+
+- [x] Cartão, leitor e medição
+- [ ] **Medir com papel e celular**: imprimir 20 cartões, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se passa às telas
+- [ ] Afinar o leitor com essas fotos, e guardar algumas, sem nomes, como teste
+- [ ] Experimentar em celulares fracos e no Safari do iPhone (só se testou no Chromium)
+- [ ] Impressoras fracas, papel amassado ou reciclado e fotocópias dos cartões
+- [ ] Ler sem fotografar, com a câmera aberta, e avisar logo se a foto não serve
+- [ ] Cartões com mais de 30 questões, ou mais de cinco letras
+- [ ] Questões de associar e de completar no cartão
 - [ ] Cartão-resposta impresso por aluno, com nome, número, turma, versão e marcas de leitura
 - [ ] Fotografar os cartões, ou escolher várias fotos de uma vez
 - [ ] Identificar o aluno e mostrar acertos, erros e nota
@@ -41,8 +57,10 @@ Nada feito. É o maior risco técnico do plano.
 - [ ] Confirmar e lançar na planilha da turma; nada se lança sem confirmação
 - [ ] Fila de correção, trocar de aluno, pular e digitar as respostas à mão
 - [ ] Aviso de cartões por corrigir em Hoje
+- [ ] Decidir se as fotos se guardam, e por quanto tempo. Para ler não é preciso: a foto não sai do aparelho
+- [ ] Depois das telas, tirar o ensaio do site
 
-Só para questões de marcar. Corrigir respostas abertas, escritas à mão, não está previsto; seria uma decisão nova. Falta também decidir se as fotos se guardam, e por quanto tempo.
+O código do cartão leva só um número, sem nome nem turma. Só serve para questões de marcar: corrigir respostas abertas, escritas à mão, não está previsto; seria uma decisão nova.
 
 ### Raio-X da prova
 

@@ -83,6 +83,8 @@ A chave privada guarda-se fora do servidor, em dois lugares: quem entrar no serv
 
 A demonstração são as telas de `internal/web`, com três módulos trocados pelos de `site/demo`: `lugar.js` (endereços depois do `#`), `api.js` (responde no lugar do servidor) e `guardado.js`. Uma rota nova da API que uma tela use tem de entrar também em `site/demo/api.js`. As regras de notas e faltas estão repetidas em `regras.js`, e um E2E compara-as com `internal/rules`. Os dados são inventados, o relógio está parado numa terça de junho, e a CSP não deixa a página falar com ninguém.
 
+Em `/cartao/` está o ensaio do cartão-resposta (`site/cartao`), sem ligação a partir da página: `cartao.js` diz onde está cada coisa no papel, `leitor.js` lê uma foto, `ensaio.js` sabe o que se pediu em cada cartão e `simular.js` faz fotos de faz de conta para os testes. A medição grande, cerca de um minuto: `CARD_DIR=PASTA go test -count=1 -v -tags e2e -run TestCardMeasure ./e2e`, com `CARD_SEED` para outras fotos.
+
 ## Testar
 
 ```sh

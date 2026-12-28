@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<title>Ensaio do cartão-resposta</title>
+<meta name="theme-color" content="#1b3fb5">
+<link rel="icon" href="../demo/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="cartao.css">
+<script type="module" src="pagina.js"></script>
+</head>
+<body>
+<header><h1>Ensaio do cartão-resposta</h1><p>Serve para medir se a câmera do celular lê bem os cartões. As fotos são lidas neste aparelho e não vão para lado nenhum.</p></header>
+<main>
+<section aria-labelledby="um">
+  <h2 id="um">1. Imprimir e preencher</h2>
+  <p>Sai uma lista do que marcar e, a seguir, os cartões, dois por folha. Preencha cada cartão como a lista pede. Pode deixar o nome em branco.</p>
+  <div class="row"><label for="quantos">Quantos cartões</label><select id="quantos"><option>10</option><option selected>20</option><option>40</option></select><button id="imprimir" class="primary" type="button">Imprimir</button></div>
+</section>
+<section aria-labelledby="dois">
+  <h2 id="dois">2. Fotografar</h2>
+  <p>Ponha o cartão numa mesa, com os quatro quadrados dos cantos à vista. Tire fotos como tiraria na sala de aula: com a luz que houver, e algumas tortas ou com sombra.</p>
+</section>
+<section aria-labelledby="tres">
+  <h2 id="tres">3. Ler e medir</h2>
+  <div class="row"><label for="fotos">Escolher as fotos</label><input id="fotos" type="file" accept="image/jpeg,image/png" multiple></div>
+  <p id="andamento" role="status"></p>
+  <div id="resumo" hidden></div>
+  <div id="lidas"></div>
+</section>
+</main>
+<div id="papel"></div>
+</body>
+</html>
