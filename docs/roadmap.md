@@ -10,22 +10,20 @@ Atualizado em 28/12/2026.
 
 | | |
 | --- | --- |
-| À espera de ser junto | Anotações sobre os alunos ([#32](https://github.com/cristovaoolegario/app-professores/pull/32)) |
 | A seguir | Mensagem de cobrança |
 | Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
 | O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
 
 ## Ordem proposta
 
-1. Juntar as anotações (#32).
-2. **Mensagem de cobrança.** Pequena, e completa as aulas particulares.
-3. **Provas à mão**, com download em Word. A correção pela câmera precisa de uma prova com gabarito.
-4. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
-5. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
-6. **Conector de IA** para provas, planos e pareceres.
-7. Correção pela câmera e Raio-X da prova.
-8. Visão da coordenação e conselho de classe.
-9. O que está em [Mais tarde](#mais-tarde).
+1. **Mensagem de cobrança.** Pequena, e completa as aulas particulares.
+2. **Provas à mão**, com download em Word. A correção pela câmera precisa de uma prova com gabarito.
+3. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
+4. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
+5. **Conector de IA** para provas, planos e pareceres.
+6. Correção pela câmera e Raio-X da prova.
+7. Visão da coordenação e conselho de classe.
+8. O que está em [Mais tarde](#mais-tarde).
 
 Pôr no ar corre em paralelo. A revisão jurídica depende de outra pessoa, por isso começa primeiro.
 
@@ -142,6 +140,7 @@ Depois:
 | Notas | Planilha, médias, recuperação, quanto precisa, copiar para o diário da escola | [#6](https://github.com/cristovaoolegario/app-professores/pull/6) |
 | Regras por escola | Períodos, média mínima, recuperação, limite de faltas | [#13](https://github.com/cristovaoolegario/app-professores/pull/13) |
 | Planos de aula | Tema e roteiro em minutos, ver durante a aula, copiar para outra | [#31](https://github.com/cristovaoolegario/app-professores/pull/31) |
+| Anotações sobre os alunos | Depois da chamada ou na página do aluno; só o autor as vê | [#32](https://github.com/cristovaoolegario/app-professores/pull/32) |
 | Aulas particulares | Valor por aula, total do mês e pago | [#16](https://github.com/cristovaoolegario/app-professores/pull/16) |
 | Sem internet | Chamada, notas, avaliações e conteúdo da aula, que seguem depois | [#17](https://github.com/cristovaoolegario/app-professores/pull/17), [#24](https://github.com/cristovaoolegario/app-professores/pull/24), [#27](https://github.com/cristovaoolegario/app-professores/pull/27) |
 | Equipe | Convites, papéis, saídas e histórico de mudanças | [#18](https://github.com/cristovaoolegario/app-professores/pull/18), [#20](https://github.com/cristovaoolegario/app-professores/pull/20) |
