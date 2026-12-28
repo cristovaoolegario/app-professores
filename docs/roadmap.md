@@ -101,8 +101,21 @@ Tudo o resto funciona sem ela.
 
 ### Pareceres e conselho
 
-- [ ] Lista de alunos com anotações, média e faltas
-- [ ] Escrever o parecer com esses dados à vista, escolhendo o que entra
+Telas desenhadas para celular e PC, à espera de aprovação; nada programado.
+
+- [ ] Lista de alunos com anotações, média e faltas do bimestre, e quantos faltam
+- [ ] Escrever o parecer com esses dados à vista, tocando no que entra
+- [ ] Rascunho e pronto; copiar o texto; baixar em Word os que estão prontos
+
+Ficou de fora do desenho:
+
+- [ ] Escrever pareceres sem internet
+- [ ] Guardar sozinho enquanto se escreve (no desenho, só ao tocar em **Salvar rascunho**)
+- [ ] Pareceres nas aulas particulares
+- [ ] Frases prontas do próprio professor, para usar em vários alunos
+- [ ] Ver os pareceres na página do aluno, e lembrar em Hoje os que faltam no fim do bimestre
+- [ ] A tela em que a coordenação lê os pareceres prontos
+- [ ] Baixar em PDF, e modelo próprio de cada escola
 - [ ] Conselho de classe: notas e pareceres de todas as matérias de um aluno (o conteúdo da tela está por definir)
 
 ### Coordenação
