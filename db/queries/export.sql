@@ -88,6 +88,11 @@ select array[k.name, c.subject, to_char(p.valid_from, 'DD/MM/YYYY'), replace(to_
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
  where p.workspace_id = cur_ws() order by k.name, c.subject, c.id, p.valid_from;
 
+-- name: ExportBillingSettings :many
+select array[case pix_kind when 'email' then 'E-mail' when 'phone' then 'Celular' when 'random' then 'Chave aleatória' else upper(pix_kind) end,
+             pix_key, pix_name, pix_city, due_day::text]::text[] as line
+  from billing_settings where workspace_id = cur_ws();
+
 -- name: ExportPlans :many
 select array[k.name, k.school_year::text, c.subject, to_char(p.held_on, 'DD/MM/YYYY'), to_char(p.starts_at, 'HH24:MI'), p.theme,
              coalesce((select string_agg((s->>'minutes') || ' min: ' || (s->>'title') || case when s->>'text' = '' then '' else ' (' || (s->>'text') || ')' end, E'\n' order by n)

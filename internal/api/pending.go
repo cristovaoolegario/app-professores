@@ -20,7 +20,7 @@ type absenceWarning struct {
 }
 
 // getPending é o que ficou por fazer nas matérias de quem pergunta: notas por
-// lançar e alunos perto do limite de faltas. As chamadas em falta vêm da semana.
+// lançar, alunos perto do limite de faltas e particulares por receber. As chamadas em falta vêm da semana.
 func getPending(r *request) (any, error) {
 	ctx := r.Context()
 	date, err := r.date()
@@ -39,6 +39,10 @@ func getPending(r *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	bills, err := r.q.LateBills(ctx, date)
+	if err != nil {
+		return nil, err
+	}
 	warnings := []absenceWarning{}
 	for _, a := range rows {
 		count := rules.CountAbsences(int(a.Unjustified), int(a.Justified), int(a.PlannedPeriods), absencePolicy(ws))
@@ -54,7 +58,8 @@ func getPending(r *request) (any, error) {
 	return struct {
 		Assessments []store.PendingAssessmentsRow `json:"assessments"`
 		Absences    []absenceWarning              `json:"absences"`
-	}{assessments, warnings}, nil
+		Bills       []store.LateBillsRow          `json:"bills"`
+	}{assessments, warnings, bills}, nil
 }
 
 func absencePolicy(ws store.GetWorkspaceRow) rules.AbsencePolicy {

@@ -94,6 +94,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET "+ws+"/courses", s.workspace(listCourses))
 	mux.HandleFunc("POST "+ws+"/courses", s.workspace(createCourse))
 	mux.HandleFunc("GET "+ws+"/billing", s.workspace(getBilling))
+	mux.HandleFunc("PUT "+ws+"/billing/settings", s.workspace(putBillingSettings))
 	mux.HandleFunc("PUT "+ws+"/courses/{id}/prices/{from}", s.workspace(putPrice))
 	mux.HandleFunc("DELETE "+ws+"/courses/{id}/prices/{from}", s.workspace(deletePrice))
 	mux.HandleFunc("PUT "+ws+"/courses/{id}/payments/{month}", s.workspace(putPayment))

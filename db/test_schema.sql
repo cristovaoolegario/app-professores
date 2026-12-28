@@ -283,12 +283,22 @@ insert into lesson_prices (workspace_id, course_id, valid_from, cents) values (c
 insert into payments (workspace_id, course_id, month, cents, paid_on) values (cur_ws(), '40000000-0000-0000-0000-000000000099', '2027-02-01', 8000, '2027-02-28');
 select refuses($$ update payments set month = '2027-02-02' $$, '23514');
 select rows_are($$ select 1 from billing where paid = 8000 $$, 1);
+-- Sem nada guardado vence a 10; depois, no dia escolhido.
+select rows_are($$ select 1 where due_on('2027-01-01') = '2027-02-10' $$, 1);
+insert into billing_settings values (cur_ws(), 'cpf', '00000000000', 'Ana', 'São Paulo', 28);
+select rows_are($$ select 1 where due_on('2027-01-01') = '2027-02-28' $$, 1);
+select refuses($$ update billing_settings set due_day = 29 $$, '23514');
+select refuses($$ update billing_settings set pix_kind = 'outra' $$, '23514');
+select refuses($$ update billing_settings set pix_kind = 'email' $$, '23514');
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
 select rows_are($$ select 1 from billing $$, 0);
 select rows_are($$ select 1 from lesson_prices $$, 0);
+select rows_are($$ select 1 from billing_settings $$, 0);
+select rows_are($$ select 1 where due_on('2027-01-01') = '2027-02-10' $$, 1);
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000c0', true);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000001', true);
 select refuses($$ insert into lesson_prices (workspace_id, course_id, valid_from, cents) select workspace_id, id, '2027-01-01', 1 from courses limit 1 $$, '42501');
+select refuses($$ insert into billing_settings values (cur_ws(), 'cpf', '00000000000', 'Escola', 'São Paulo', 10) $$, '42501');
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
 
@@ -297,6 +307,7 @@ select rows_are($$ select 1 where delete_account('outra@exemplo.com') $$, 0);
 select rows_are($$ select 1 where delete_account((select email from users where id = cur_user())) $$, 1);
 reset role;
 select rows_are($$ select 1 from workspaces where id = '10000000-0000-0000-0000-000000000002' $$, 0);
+select rows_are($$ select 1 from billing_settings $$, 0);
 select rows_are($$ select 1 from users where id = '00000000-0000-0000-0000-0000000000a1' and name = 'Conta excluída' $$, 1);
 select rows_are($$ select 1 from scores $$, 1);
 select rows_are($$ select 1 from student_notes $$, 0); -- as anotações eram da Ana

@@ -45,9 +45,88 @@ func (q *Queries) DeletePrice(ctx context.Context, arg DeletePriceParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const getBillingSettings = `-- name: GetBillingSettings :one
+select coalesce(s.pix_kind, '')::text as pix_kind, coalesce(s.pix_key, '')::text as pix_key,
+       coalesce(s.pix_name, '')::text as pix_name, coalesce(s.pix_city, '')::text as pix_city, due_day()::int as due_day
+  from (select cur_ws() as id) w left join billing_settings s on s.workspace_id = w.id
+`
+
+type GetBillingSettingsRow struct {
+	PixKind string `json:"pix_kind"`
+	PixKey  string `json:"pix_key"`
+	PixName string `json:"pix_name"`
+	PixCity string `json:"pix_city"`
+	DueDay  int32  `json:"due_day"`
+}
+
+// Sem nada guardado, a chave vem vazia e o dia é o de costume.
+func (q *Queries) GetBillingSettings(ctx context.Context) (GetBillingSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getBillingSettings)
+	var i GetBillingSettingsRow
+	err := row.Scan(
+		&i.PixKind,
+		&i.PixKey,
+		&i.PixName,
+		&i.PixCity,
+		&i.DueDay,
+	)
+	return i, err
+}
+
+const lateBills = `-- name: LateBills :many
+select b.course_id::uuid as course_id, c.subject, k.id as class_id, k.name as class_name,
+       b.month::date as month, due_on(b.month::date)::date as due_on
+  from billing b
+  join courses c on c.workspace_id = b.workspace_id and c.id = b.course_id
+  join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
+ where b.workspace_id = cur_ws() and k.school_name is null and bills_lessons()
+   and b.total > b.paid and b.unpriced = 0
+   and due_on(b.month::date) < coalesce($1::date, (now() at time zone 'America/Sao_Paulo')::date)
+ order by b.month, k.name, c.subject, c.id
+`
+
+type LateBillsRow struct {
+	CourseID  pgtype.UUID `json:"course_id"`
+	Subject   string      `json:"subject"`
+	ClassID   pgtype.UUID `json:"class_id"`
+	ClassName string      `json:"class_name"`
+	Month     pgtype.Date `json:"month"`
+	DueOn     pgtype.Date `json:"due_on"`
+}
+
+// O que já venceu e falta receber. Sem o valor: Hoje pode estar à vista da turma.
+// Se há aulas sem valor, a conta ainda não está certa para se cobrar.
+func (q *Queries) LateBills(ctx context.Context, date pgtype.Date) ([]LateBillsRow, error) {
+	rows, err := q.db.Query(ctx, lateBills, date)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LateBillsRow{}
+	for rows.Next() {
+		var i LateBillsRow
+		if err := rows.Scan(
+			&i.CourseID,
+			&i.Subject,
+			&i.ClassID,
+			&i.ClassName,
+			&i.Month,
+			&i.DueOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBilling = `-- name: ListBilling :many
 select b.course_id::uuid as course_id, k.id as class_id, k.name as class_name, c.subject, b.month::date as month, b.days::date[] as days,
-       b.unpriced::int as unpriced, b.absences::int as absences, b.total::int as total, b.paid::int as paid, b.paid_on
+       b.unpriced::int as unpriced, b.absences::int as absences, b.total::int as total, b.paid::int as paid, b.paid_on,
+       due_on(b.month::date)::date as due_on
   from billing b
   join courses c on c.workspace_id = b.workspace_id and c.id = b.course_id
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
@@ -67,6 +146,7 @@ type ListBillingRow struct {
 	Total     int32         `json:"total"`
 	Paid      int32         `json:"paid"`
 	PaidOn    pgtype.Date   `json:"paid_on"`
+	DueOn     pgtype.Date   `json:"due_on"`
 }
 
 // Turmas antigas com o nome da escola escrito não são aulas particulares.
@@ -91,6 +171,7 @@ func (q *Queries) ListBilling(ctx context.Context) ([]ListBillingRow, error) {
 			&i.Total,
 			&i.Paid,
 			&i.PaidOn,
+			&i.DueOn,
 		); err != nil {
 			return nil, err
 		}
@@ -147,6 +228,49 @@ func (q *Queries) MonthTotal(ctx context.Context, arg MonthTotalParams) (int32, 
 	var total int32
 	err := row.Scan(&total)
 	return total, err
+}
+
+const setBillingSettings = `-- name: SetBillingSettings :one
+insert into billing_settings (workspace_id, pix_kind, pix_key, pix_name, pix_city, due_day)
+values (cur_ws(), $1, $2, $3, $4, $5)
+on conflict (workspace_id) do update set pix_kind = excluded.pix_kind, pix_key = excluded.pix_key,
+  pix_name = excluded.pix_name, pix_city = excluded.pix_city, due_day = excluded.due_day
+returning pix_kind, pix_key, pix_name, pix_city, due_day
+`
+
+type SetBillingSettingsParams struct {
+	PixKind string `json:"pix_kind"`
+	PixKey  string `json:"pix_key"`
+	PixName string `json:"pix_name"`
+	PixCity string `json:"pix_city"`
+	DueDay  int32  `json:"due_day"`
+}
+
+type SetBillingSettingsRow struct {
+	PixKind string `json:"pix_kind"`
+	PixKey  string `json:"pix_key"`
+	PixName string `json:"pix_name"`
+	PixCity string `json:"pix_city"`
+	DueDay  int32  `json:"due_day"`
+}
+
+func (q *Queries) SetBillingSettings(ctx context.Context, arg SetBillingSettingsParams) (SetBillingSettingsRow, error) {
+	row := q.db.QueryRow(ctx, setBillingSettings,
+		arg.PixKind,
+		arg.PixKey,
+		arg.PixName,
+		arg.PixCity,
+		arg.DueDay,
+	)
+	var i SetBillingSettingsRow
+	err := row.Scan(
+		&i.PixKind,
+		&i.PixKey,
+		&i.PixName,
+		&i.PixCity,
+		&i.DueDay,
+	)
+	return i, err
 }
 
 const setPayment = `-- name: SetPayment :one

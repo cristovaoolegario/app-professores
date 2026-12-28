@@ -79,6 +79,7 @@ export function newYear() {
     classes: [], courses: [], students: [], slots: [], terms: [], daysOff: [], lessons: [], marks: {}, assessments: [], scores: {}, prices: [], payments: [], plans: plans.map(([ws, course_id, day, from, theme, bring, ...steps], i) => ({
       ws, course_id, day, starts_at: `${from}:00`, theme, bring, rev: `plano-${i}`, steps: steps.map(([minutes, title, text]) => ({ title, minutes, text })) })),
   };
+  db.receiving = { pix_kind: "email", pix_key: "marina@exemplo.com", pix_name: "Marina Alves", pix_city: "São Paulo", due_day: 10 };
   db.notes = notes.map(([student_id, held_on, kind, body], i) => ({ id: `anotacao-${i}`, student_id, held_on, kind, body, rev: `v${i}` }));
   for (const ws of ["colegio", "bairro"]) {
     bimesters.forEach(([starts_on, ends_on], i) => db.terms.push({ ws, id: `${ws}-${i + 1}`, school_year: 2027, number: i + 1, starts_on, ends_on }));
@@ -124,7 +125,7 @@ export function newYear() {
 
     if (g.price) {
       db.prices.push({ ws, course_id: course, valid_from: "2027-02-01", cents: g.price });
-      const paid = g.id === "davi" ? ["02", "03", "04", "05"] : ["02", "03", "04"]; // a Lia ainda deve maio
+      const paid = g.id === "davi" ? ["02", "03", "04", "05"] : ["02", "03"]; // a Lia ainda deve abril, que já venceu, e maio
       for (const m of paid) {
         const lessons = given.filter((l) => l.held_on.startsWith(`2027-${m}`)).length;
         db.payments.push({ ws, course_id: course, month: `2027-${m}-01`, cents: lessons * g.price, paid_on: `2027-0${Number(m) + 1}-04` });

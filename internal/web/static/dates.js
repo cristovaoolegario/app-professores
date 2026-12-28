@@ -22,6 +22,12 @@ export function weekday(iso) {
   return new Intl.DateTimeFormat("pt-BR", { weekday: "long" }).format(parse(iso)).replace("-feira", "");
 }
 
+// "maio", ou "maio de 2025" se não for deste ano
+export function monthOf(iso) {
+  const year = iso.slice(0, 4) === String(new Date().getFullYear()) ? undefined : "numeric";
+  return new Intl.DateTimeFormat("pt-BR", { month: "long", year }).format(parse(iso));
+}
+
 export const shortDay = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 // "07:30:00" → "7:30"

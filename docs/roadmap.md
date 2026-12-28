@@ -10,20 +10,19 @@ Atualizado em 28/12/2026.
 
 | | |
 | --- | --- |
-| A seguir | Mensagem de cobrança |
+| A seguir | Provas à mão |
 | Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
 | O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
 
 ## Ordem proposta
 
-1. **Mensagem de cobrança.** Pequena, e completa as aulas particulares.
-2. **Provas à mão**, com download em Word. A correção pela câmera precisa de uma prova com gabarito.
-3. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
-4. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
-5. **Conector de IA** para provas, planos e pareceres.
-6. Correção pela câmera e Raio-X da prova.
-7. Visão da coordenação e conselho de classe.
-8. O que está em [Mais tarde](#mais-tarde).
+1. **Provas à mão**, com download em Word. A correção pela câmera precisa de uma prova com gabarito.
+2. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
+3. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
+4. **Conector de IA** para provas, planos e pareceres.
+5. Correção pela câmera e Raio-X da prova.
+6. Visão da coordenação e conselho de classe.
+7. O que está em [Mais tarde](#mais-tarde).
 
 Pôr no ar corre em paralelo. A revisão jurídica depende de outra pessoa, por isso começa primeiro.
 
@@ -80,11 +79,6 @@ Tudo o resto funciona sem ela.
 - [ ] Escrever o parecer com esses dados à vista, escolhendo o que entra
 - [ ] Conselho de classe: notas e pareceres de todas as matérias de um aluno (o conteúdo da tela está por definir)
 
-### Aulas particulares
-
-- [ ] Mensagem de cobrança com a chave Pix e Pix copia e cola, para abrir no WhatsApp ou copiar
-- [ ] Aviso de pagamento atrasado, também em Hoje
-
 ### Coordenação
 
 - [ ] Visão da escola: chamadas por fazer, notas por lançar e alunos em risco
@@ -111,6 +105,7 @@ Para o piloto:
 - [ ] Conta de envio de e-mail (SMTP)
 - [ ] Endereço do servidor autorizado no login com Google
 - [ ] Guia de primeira utilização
+- [ ] Ler um código Pix copia e cola do app com o app de um banco, e confirmar o nome e o valor
 
 Antes de qualquer dado real de alunos:
 
@@ -141,7 +136,7 @@ Depois:
 | Regras por escola | Períodos, média mínima, recuperação, limite de faltas | [#13](https://github.com/cristovaoolegario/app-professores/pull/13) |
 | Planos de aula | Tema e roteiro em minutos, ver durante a aula, copiar para outra | [#31](https://github.com/cristovaoolegario/app-professores/pull/31) |
 | Anotações sobre os alunos | Depois da chamada ou na página do aluno; só o autor as vê | [#32](https://github.com/cristovaoolegario/app-professores/pull/32) |
-| Aulas particulares | Valor por aula, total do mês e pago | [#16](https://github.com/cristovaoolegario/app-professores/pull/16) |
+| Aulas particulares | Valor por aula, total do mês e pago; mensagem de cobrança com Pix e aviso de atraso | [#16](https://github.com/cristovaoolegario/app-professores/pull/16), [#34](https://github.com/cristovaoolegario/app-professores/pull/34) |
 | Sem internet | Chamada, notas, avaliações e conteúdo da aula, que seguem depois | [#17](https://github.com/cristovaoolegario/app-professores/pull/17), [#24](https://github.com/cristovaoolegario/app-professores/pull/24), [#27](https://github.com/cristovaoolegario/app-professores/pull/27) |
 | Equipe | Convites, papéis, saídas e histórico de mudanças | [#18](https://github.com/cristovaoolegario/app-professores/pull/18), [#20](https://github.com/cristovaoolegario/app-professores/pull/20) |
 | Dados e privacidade | Baixar os dados, excluir a conta, aviso (rascunho) | [#14](https://github.com/cristovaoolegario/app-professores/pull/14), [#19](https://github.com/cristovaoolegario/app-professores/pull/19) |

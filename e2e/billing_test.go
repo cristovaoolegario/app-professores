@@ -122,21 +122,21 @@ func TestScreenBilling(t *testing.T) {
 			p := newTab(t, s, c)
 			p.at("2025-06-20 12:00")
 			p.allowErrors = true // o Chromium regista a resposta 409
-			sums := p.role("region", "Resumo do mês")
-			row := func(name string) pw.Locator { return p.role("listitem", name+", Reforço") }
+			sums := p.role("region", "Contas do mês").Locator(".sums")
+			row := func(name string) pw.Locator { return p.role("listitem", name+", Reforço, junho") }
 
 			p.open("/turmas")
 			p.click("link", "Cobrança das aulas particulares")
 			p.atPath("/cobranca")
 			p.heading("Cobrança")
-			p.sees(p.Locator(".arrows"), "junho de 2025")
+			p.heading("Junho de 2025")
 			p.sees(row("Lia"), "2 aulas: dias 3 e 10")
 			p.sees(row("Lia"), "Com falta: 1 aula")
 			p.sees(row("Lia"), "Falta o valor por aula")
 			p.sees(row("Rui"), "Nenhuma aula dada")
-			must(t, expectUI.Locator(p.role("button", "Marcar como pago: Lia, Reforço")).ToHaveCount(0))
+			must(t, expectUI.Locator(p.role("button", "Marcar como pago: Lia, Reforço, junho")).ToHaveCount(0))
 
-			p.click("button", "Valor por aula: Lia, Reforço")
+			p.click("button", "Definir o valor por aula: Lia, Reforço, junho")
 			p.value(p.field("Vale a partir de"), "2025-06-03")
 			p.fill("Valor de cada aula, em reais", "oitenta")
 			p.click("button", "Salvar")
@@ -150,8 +150,8 @@ func TestScreenBilling(t *testing.T) {
 			}
 
 			// Maio também ficou com valor, e está por receber.
-			p.sees(p.role("region", "De meses anteriores"), "Lia, Reforço, maio de 2025: R$ 80,50")
-			p.click("button", "Marcar como pago: Lia, Reforço")
+			p.sees(p.role("region", "De meses anteriores"), "R$ 80,50")
+			p.click("button", "Marcar como pago: Lia, Reforço, junho")
 			p.sees(row("Lia"), "Pago em 20/06")
 			if got := texts(t, sums.Locator("dd")); !slices.Equal(got, []string{"R$ 161,00", "R$ 161,00", "R$ 0,00"}) {
 				t.Errorf("resumo depois de pago: %q", got)
@@ -162,7 +162,7 @@ func TestScreenBilling(t *testing.T) {
 			p.open("/cobranca")
 			p.sees(row("Lia"), "Recebeu R$ 161,00, faltam R$ 80,50")
 			lia.taught("2025-06-19", obj{})
-			p.click("button", "Marcar como pago: Lia, Reforço")
+			p.click("button", "Marcar como pago: Lia, Reforço, junho")
 			p.sees(p.Locator(".groups > .alert"), "As aulas deste mês mudaram.")
 			p.open("/cobranca")
 			// Com a rede lenta, não se pode desfazer o que ainda está a ser enviado.
@@ -170,22 +170,23 @@ func TestScreenBilling(t *testing.T) {
 				time.Sleep(time.Second)
 				_ = r.Continue()
 			}))
-			p.click("button", "Marcar como pago: Lia, Reforço")
-			must(t, expectUI.Locator(p.role("button", "Desfazer pagamento: Lia, Reforço")).ToBeDisabled())
+			p.click("button", "Marcar como pago: Lia, Reforço, junho")
+			must(t, expectUI.Locator(p.role("button", "Desfazer pagamento: Lia, Reforço, junho")).ToBeDisabled())
 			p.sees(row("Lia"), "Pago em 20/06")
 			p.sees(row("Lia"), "R$ 322,00")
 			must(t, p.Unroute("**/payments/*"))
-			p.click("button", "Desfazer pagamento: Lia, Reforço")
-			p.sees(row("Lia"), "Por receber")
+			p.click("button", "Desfazer pagamento: Lia, Reforço, junho")
+			p.sees(row("Lia"), "Vence em 10/07")
 
 			// Outros meses, e apagar um valor.
-			p.click("link", "Lia, Reforço, maio de 2025: R$ 80,50")
+			p.click("link", "Mês anterior")
 			p.atPath("/cobranca?mes=2025-05")
-			p.sees(row("Lia"), "1 aula: dia 27")
-			p.click("button", "Valor por aula: Lia, Reforço")
+			may := p.role("listitem", "Lia, Reforço, maio")
+			p.sees(may, "1 aula: dia 27")
+			must(t, may.GetByText("por aula").Click())
 			p.click("button", "Apagar o valor desde 01/05")
 			p.closed()
-			p.sees(row("Lia"), "Falta o valor por aula")
+			p.sees(may, "Falta o valor por aula")
 			p.click("link", "Próximo mês")
 			p.atPath("/cobranca?mes=2025-06")
 		})

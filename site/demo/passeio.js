@@ -42,9 +42,9 @@ const steps = [
     text: "Duas escolas e as aulas particulares, juntas. Se duas aulas caírem na mesma hora, o app avisa." },
   { at: "/turmas", target: ".class-cards", title: "O que falta em cada turma",
     text: "Cada cartão mostra a próxima aula e o que está por fazer. Cada escola tem a sua média para passar e o seu limite de faltas." },
-  { at: "/cobranca?mes=2027-05", target: '.bills li:last-child', title: "A conta das aulas particulares",
-    text: "O total do mês sai das aulas dadas. A Lia ainda deve maio: marque como pago.",
-    done: () => !q(".bills .primary"), after: "Maio está todo recebido. O pagamento é feito por fora: o app só registra." },
+  { at: "/cobranca", target: ".bills li", title: "A conta das aulas particulares",
+    text: "O total sai das aulas dadas. A Lia ainda deve abril, que já venceu. Cobrar abre uma mensagem pronta, com o Pix. Se já recebeu, marque como pago.",
+    count: () => all(".bills.old > li"), done: (before) => all(".bills.old > li") < before, after: "Abril está pago. O dinheiro vai direto para você: o app só registra." },
 ];
 
 const ring = h("div", { class: "tour-ring", "aria-hidden": "true", hidden: true });
