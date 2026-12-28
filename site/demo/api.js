@@ -20,7 +20,7 @@ const key = "demo-dados";
 function load() {
   try {
     const saved = !picture && JSON.parse(sessionStorage.getItem(key));
-    if (saved?.plans) return saved;
+    if (saved?.notes) return saved;
   } catch { /* começa de novo */ }
   return newYear();
 }
@@ -247,6 +247,14 @@ const routes = [
     return Object.assign(old ?? add(db.plans, { ws, course_id, day, starts_at: clock(time) }), body, { rev: newId() });
   }],
   ["DELETE", "/courses/:/plans/:/:", (ws, [course_id, day, time]) => removeWhere(db.plans, (p) => p === planAt(course_id, day, clock(time)))],
+  ["GET", "/courses/:/notes", (ws, [id]) => active(find(db.courses, ws, id).class_id).map((s) => ({ student_id: s.id, notes: db.notes.filter((n) => n.student_id === s.id).length })).filter((c) => c.notes)],
+  ["GET", "/students/:/notes", (ws, [id]) => db.notes.filter((n) => n.student_id === id).sort(by("held_on")).reverse()],
+  ["PUT", "/students/:/notes/:", (ws, [student_id, id], { base, ...body }) => {
+    const old = db.notes.find((n) => n.id === id);
+    if (old && old.rev !== base) fail(412);
+    return Object.assign(old ?? add(db.notes, { ws, id, student_id }), body, { rev: newId() });
+  }],
+  ["DELETE", "/students/:/notes/:", (ws, [, id]) => removeWhere(db.notes, (n) => n.id === id)],
   ["DELETE", "/lessons/:", (ws, [id]) => {
     removeWhere(db.lessons, (l) => l.id === id);
     delete db.marks[id];

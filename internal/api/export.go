@@ -24,7 +24,7 @@ type file struct {
 
 // exportMe junta num zip o que é da pessoa: o espaço das particulares, as
 // escolas próprias e as escolas que ela administra. O diário de uma escola em
-// que só dá aulas é da escola.
+// que só dá aulas é da escola, mas as anotações que lá fez são dela.
 func exportMe(r *request) (any, error) {
 	ctx := r.Context()
 	me, err := r.q.Me(ctx)
@@ -42,13 +42,23 @@ func exportMe(r *request) (any, error) {
 	}
 	used := map[string]bool{}
 	for _, w := range workspaces {
-		if w.Role != store.MemberRoleAdmin {
-			continue
-		}
 		if err := r.q.SetContext(ctx, store.SetContextParams{UserID: r.user.String(), WorkspaceID: w.ID.String()}); err != nil {
 			return nil, err
 		}
-		if err := r.exportWorkspace(out, folder(w, used)); err != nil {
+		dir := folder(w, used)
+		if w.Role == store.MemberRoleAdmin {
+			if err := r.exportWorkspace(out, dir); err != nil {
+				return nil, err
+			}
+		}
+		notes, err := r.q.ExportNotes(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if len(notes) == 0 {
+			continue
+		}
+		if err := addCSV(out, dir+"/anotacoes.csv", []string{"Turma", "Aluno", "Dia", "Tipo", "Anotação"}, notes); err != nil {
 			return nil, err
 		}
 	}

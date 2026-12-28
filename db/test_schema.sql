@@ -120,9 +120,20 @@ update lessons set held_on = '2027-02-03', starts_at = '08:20' where held_on = '
 select rows_are($$ select 1 from lesson_plans where held_on = '2027-02-03' and starts_at = '08:20' and theme = 'Frações' $$, 1);
 update lessons set held_on = '2027-02-02', starts_at = '07:30' where held_on = '2027-02-03';
 
+-- Anotações: a Ana escreve sobre o aluno dela, e só ela as lê.
+insert into student_notes (id, workspace_id, student_id, author_id, held_on, kind, body) values
+  ('80000000-0000-0000-0000-000000000001', cur_ws(), '50000000-0000-0000-0000-000000000001', cur_user(), '2027-02-02', 'well', 'Ajudou a dupla.');
+select refuses($$ insert into student_notes values (gen_random_uuid(), cur_ws(), '50000000-0000-0000-0000-000000000002', cur_user(), '2027-02-02', 'well', 'x') $$, '42501'); -- aluno de outra turma
+select refuses($$ insert into student_notes values (gen_random_uuid(), cur_ws(), '50000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-0000000000b1', '2027-02-02', 'well', 'x') $$, '42501'); -- em nome de outro
+select refuses($$ update student_notes set author_id = '00000000-0000-0000-0000-0000000000b1' $$, '42501');
+select rows_are($$ select 1 from student_notes $$, 1);
+select rows_are($$ select 1 where student_has_notes('50000000-0000-0000-0000-000000000001') $$, 0); -- só o admin o pergunta
+
 -- Bruno não vê nem altera o diário da Ana, mesmo sabendo os IDs.
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
 select rows_are($$ select 1 from lesson_plans $$, 0);
+select rows_are($$ select 1 from student_notes $$, 0);
+select rows_are($$ delete from student_notes $$, 0);
 select rows_are($$ delete from lesson_plans $$, 0);
 select rows_are($$ select 1 from lessons $$, 0);
 select rows_are($$ select 1 from attendance $$, 0);
@@ -139,6 +150,10 @@ select rows_are($$ select 1 from scores $$, 1);
 select rows_are($$ update scores set value = 1000 $$, 0);
 select rows_are($$ delete from attendance $$, 0);
 select rows_are($$ select 1 from lesson_plans $$, 2);
+select rows_are($$ select 1 from student_notes $$, 0);
+select rows_are($$ update student_notes set body = 'x' $$, 0);
+select rows_are($$ delete from student_notes $$, 0);
+select rows_are($$ select 1 where student_has_notes('50000000-0000-0000-0000-000000000001') $$, 0);
 select rows_are($$ update lesson_plans set theme = 'x' $$, 0);
 select rows_are($$ delete from lesson_plans $$, 0);
 -- Corrige o horário: o plano, que não pode escrever, muda com ele.
@@ -240,6 +255,9 @@ select refuses($$ select set_member_role('00000000-0000-0000-0000-0000000000b1',
 select rows_are($$ select 1 from history $$, 0);
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
 select rows_are($$ select 1 from history where action = 'role_changed' $$, 3);
+-- O admin sabe que há anotações, mas não as lê.
+select rows_are($$ select 1 where student_has_notes('50000000-0000-0000-0000-000000000001') $$, 1);
+select rows_are($$ select 1 from student_notes $$, 0);
 select refuses($$ delete from history $$, '42501');
 select refuses($$ update history set action = 'x' $$, '42501');
 select refuses($$ insert into history (workspace_id, action) values (cur_ws(), 'x') $$, '42501');
@@ -257,6 +275,7 @@ select rows_are($$ select 1 from classes $$, 0);
 select rows_are($$ select 1 from students $$, 0);
 select rows_are($$ select 1 from scores $$, 0);
 select rows_are($$ update lessons set topic = 'x' $$, 0);
+select rows_are($$ select 1 from student_notes $$, 0);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
 select rows_are($$ select 1 from classes $$, 1);
 -- Cobrança: só no espaço das particulares, e só de quem é dono dele.
@@ -280,6 +299,7 @@ reset role;
 select rows_are($$ select 1 from workspaces where id = '10000000-0000-0000-0000-000000000002' $$, 0);
 select rows_are($$ select 1 from users where id = '00000000-0000-0000-0000-0000000000a1' and name = 'Conta excluída' $$, 1);
 select rows_are($$ select 1 from scores $$, 1);
+select rows_are($$ select 1 from student_notes $$, 0); -- as anotações eram da Ana
 
 \echo OK: esquema e isolamento
 rollback;

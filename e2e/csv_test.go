@@ -93,8 +93,8 @@ func TestScreenImportCSV(t *testing.T) {
 			must(t, expectUI.Locator(p.Locator("dialog")).Not().ToContainText("Já na turma"))
 			p.click("button", "Adicionar")
 			p.closed()
-			if got := texts(t, p.role("region", "Alunos").GetByRole("listitem")); !slices.Equal(got,
-				[]string{"1 João Conceição Editar", "2 Inês Araújo Editar", "3 Lia Prado Editar"}) {
+			if got := p.roster(); !slices.Equal(got,
+				[]string{"1 João Conceição " + none[s], "2 Inês Araújo " + none[s], "3 Lia Prado " + none[s]}) {
 				t.Errorf("alunos: %q", got)
 			}
 		})

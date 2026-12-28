@@ -133,8 +133,8 @@ func TestScreenFirstClass(t *testing.T) {
 
 			p.heading(map[bool]string{true: "Alunos: 7º A", false: "7º A"}[s == phone])
 			p.sees(p.Locator(".course"), "Matemática, Colégio Exemplo")
-			if got := texts(t, p.role("region", "Alunos").GetByRole("listitem")); !slices.Equal(got,
-				[]string{"1 Alice Moreira Editar", "2 Beatriz Nunes Editar", "3 Caio Ferraz Editar"}) {
+			if got := p.roster(); !slices.Equal(got,
+				[]string{"1 Alice Moreira " + none[s], "2 Beatriz Nunes " + none[s], "3 Caio Ferraz " + none[s]}) {
 				t.Errorf("alunos: %q", got)
 			}
 
@@ -188,7 +188,7 @@ func TestScreenPrivateStudent(t *testing.T) {
 	p.fill("Matéria", "Reforço")
 	p.click("button", "Adicionar")
 	p.sees(p.Locator(".course"), "Reforço, Aula particular")
-	p.sees(p.role("region", "Alunos").GetByRole("listitem"), "Lia")
+	p.sees(p.role("region", "Alunos"), "Lia")
 	p.click("link", "Turmas")
 	p.sees(p.Locator(".groups-head"), "1 aula particular.")
 	p.sees(p.role("article", "Lia, Reforço"), "Falta o horário")
@@ -242,7 +242,7 @@ func TestScreenStudentsTeacher(t *testing.T) {
 	p.open(m.screen("alunos"))
 	p.heading("Alunos: 7º A")
 	p.sees(p.role("region", "Alunos"), "Enzo Cardoso")
-	for _, name := range []string{"Adicionar alunos", "Editar turma", "Editar Enzo Cardoso"} {
+	for _, name := range []string{"Adicionar alunos", "Editar turma", "Editar"} {
 		must(t, expectUI.Locator(p.role("button", name)).ToHaveCount(0))
 	}
 
@@ -283,7 +283,7 @@ func TestScreenEditClass(t *testing.T) {
 	p.at("2027-06-08 07:10")
 	p.open("/espacos/" + strings.TrimPrefix(ws, "/api/workspaces/") + "/materias/" + course + "/alunos")
 
-	p.click("button", "Editar Caio Feraz")
+	p.editStudent("Caio Feraz")
 	p.fill("Nome", "Caio Ferraz")
 	p.fill("Número da chamada", "2")
 	p.click("button", "Salvar")
@@ -292,25 +292,30 @@ func TestScreenEditClass(t *testing.T) {
 	p.fill("Número da chamada", "7")
 	p.click("button", "Salvar")
 	p.closed()
+	p.heading("Caio Ferraz")
+	p.sees(p.Locator(".student-head"), "Número 7 do 7º A")
+	p.click("link", "Voltar para os alunos: 7º A")
 
 	// Quem tem faltas não se apaga: sai numa data.
-	p.click("button", "Editar Alice Moreira")
+	p.editStudent("Alice Moreira")
 	p.click("button", "Apagar aluno")
 	p.sees(p.Locator("dialog").GetByRole("alert"), "Este aluno já tem notas ou faltas. Se só saiu da turma, preencha a data.")
 	p.fill("Saiu da turma em", "2027-06-04")
 	p.click("button", "Salvar")
 	p.closed()
-	p.click("button", "Editar Beatriz Nunes")
+	p.sees(p.Locator(".student-head"), "Saiu em 04/06")
+	p.click("link", "Voltar para os alunos: 7º A")
+	p.editStudent("Beatriz Nunes")
 	p.click("button", "Apagar aluno")
-	p.closed()
+	p.heading("7º A") // volta à lista
 	p.click("button", "Adicionar alunos")
 	p.click("button", "Adicionar")
 	p.sees(p.Locator("dialog").GetByRole("alert"), "Escreva pelo menos um nome")
 	p.fill("Alunos, um por linha", "Davi Rocha")
 	p.click("button", "Adicionar")
 	p.closed()
-	if got := texts(t, p.role("region", "Alunos").GetByRole("listitem")); !slices.Equal(got,
-		[]string{"1 Alice Moreira Saiu em 04/06 Editar", "7 Caio Ferraz Editar", "8 Davi Rocha Editar"}) {
+	if got := p.roster(); !slices.Equal(got,
+		[]string{"1 Alice Moreira Saiu em 04/06 1", "7 Caio Ferraz Nenhuma", "8 Davi Rocha Nenhuma"}) {
 		t.Errorf("alunos: %q", got)
 	}
 	p.sees(p.Locator(".course"), "2 alunos")
@@ -361,7 +366,7 @@ func TestScreenClassesSchool(t *testing.T) {
 	p.fill("Alunos, um por linha", "Alice Moreira\nBeatriz Nunes")
 	p.click("button", "Adicionar")
 	p.heading("7º A")
-	p.click("button", "Editar Alice Moreira") // a coordenação corrige, mas só o admin apaga
+	p.editStudent("Alice Moreira") // a coordenação corrige, mas só o admin apaga
 	must(t, expectUI.Locator(p.role("button", "Apagar aluno")).ToHaveCount(0))
 	p.click("button", "Fechar")
 

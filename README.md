@@ -124,7 +124,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/terms/{ano}` | PUT: os períodos todos do ano, por ordem |
 | `…/terms/{id}`, `…/classes/{id}`, `…/courses/{id}`, `…/students/{id}` | PATCH, DELETE |
 | `…/classes` | o POST aceita também `course` e `students`, e entra tudo ou nada |
-| `…/students/{id}?unused=true` | DELETE: só se o aluno não tiver notas nem faltas |
+| `…/students/{id}?unused=true` | DELETE: só se o aluno não tiver notas, faltas nem anotações |
 | `…/classes/{id}/students` | GET, POST (lista de nomes) |
 | `…/classes/{id}/students/{aluno}` | PATCH: número da chamada, entrada e saída |
 | `…/classes/{id}/students/{aluno}/transfer` | POST: passa o aluno para outra turma aberta do mesmo ano, a partir de `moved_on` |
@@ -142,6 +142,10 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/courses/{id}/lessons`, `…/courses/{id}/assessments` | GET, POST |
 | `…/courses/{id}/plans` | GET: os planos de aula da matéria; `has_lesson` diz se ainda há aula nesse dia e hora |
 | `…/courses/{id}/plans/{AAAA-MM-DD}/{HH:MM}` | PUT, DELETE; o PUT leva `base` (o `rev` que se viu, `null` se não havia plano) e dá 412 se já for outro |
+| `…/courses/{id}/notes` | GET: quantas anotações quem pede tem de cada aluno da turma, sem os textos |
+| `…/students/{id}/notes` | GET: as anotações de quem pede sobre o aluno; para todos os outros vem vazia |
+| `…/students/{id}/notes/{id}` | PUT, DELETE; o ID é de quem envia, e o PUT leva `base` como nos planos |
+| `…/students/{id}/records` | GET (admin): se o aluno tem notas ou faltas, e se há anotações sobre ele, antes de o apagar |
 | `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas; `forecast` conta também os períodos em curso |
 | `…/courses/{id}/scores` | GET: as notas lançadas |
 | `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira), DELETE (desfaz: volta a estar por fazer) |
@@ -202,7 +206,7 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Uma aula do horário que não aconteceu fica guardada, sem chamada nem faltas, para não voltar a aparecer como "sem chamada".
 - Cobrança: contam as aulas com chamada feita, também com falta, a um valor por aula (não por hora-aula nem por aluno). Um pagamento guarda quanto se recebeu: se depois entrar outra aula nesse mês, vê-se o que falta. Não há pagamentos parciais.
 - Cada escola que não usa o app é um espaço só do professor, com regras, períodos e feriados próprios, e sem convites. As aulas particulares ficam noutro.
-- A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola.
+- A exportação leva o espaço das particulares, as escolas próprias e as que a pessoa administra. O diário de uma escola em que só dá aulas é da escola; dela só leva as próprias anotações sobre os alunos.
 - Excluir a conta apaga esses espaços, menos as escolas que usam o app: nelas o diário fica, com "Conta excluída" no lugar do nome. O único admin de uma escola não pode sair.
 - O histórico de uma escola escrevem-no triggers no banco, na transação da mudança, e a aplicação não o altera. Guarda contas, não nomes: quem exclui a conta passa a "conta excluída", e de um aluno apagado não fica o nome. Ao fim de um ano, a mudança seguinte apaga o que passou do prazo.
 - O aviso de privacidade (`/privacidade`) descreve o que o código faz. Quem mudar os dados guardados, os prazos ou quem os vê, muda também `internal/web/privacidade.html` e a data.
@@ -213,6 +217,9 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Um plano de aula é de uma matéria num dia e hora, e não de uma aula registada: escrevê-lo não a regista. Vai atrás da aula, ou do horário, quando mudam; se a aula deixar de existir, fica em "Planos sem aula".
 - Só escreve planos quem dá a matéria; a coordenação lê-os. Copiar um plano faz outro, que se muda à parte.
 - "Sem plano" só aparece a quem já fez algum, e não conta como pendente em Hoje.
+- Uma anotação sobre um aluno é de quem a escreve: nem a coordenação nem o admin a leem, também dentro do banco. Só quem dá aulas ao aluno anota.
+- As anotações não ficam no aparelho nem na fila: sem internet não abrem nem se escrevem.
+- Apagar um aluno apaga as anotações sobre ele. Quem apaga é avisado de que existem, sem ver o texto. Quem sai de uma escola deixa de ver as suas; voltam se a pessoa voltar.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
 - Só o admin tira membros; qualquer um pode sair, menos o último admin. O diário de quem sai fica, e a coordenação entrega a matéria a outro professor.
 - O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.

@@ -1,6 +1,7 @@
 import { api } from "./api.js";
 import { h, initials } from "./dom.js";
 import * as ajustes from "./ajustes.js";
+import * as aluno from "./aluno.js";
 import * as alunos from "./alunos.js";
 import * as aulas from "./aulas.js";
 import * as chamada from "./chamada.js";
@@ -24,6 +25,7 @@ const screens = [
   [/\/chamada$/, { title: "Chamada", show: chamada.show }],
   [/\/notas$/, { title: "Notas", show: notas.open }],
   [/\/alunos$/, { title: "Alunos", show: alunos.show }],
+  [/\/alunos\/[^/]+$/, { title: "Aluno", show: aluno.open }],
   [/\/aulas$/, { title: "Aulas", show: aulas.show }],
   [/\/plano$/, { title: "Plano de aula", show: plano.show }],
 ];
