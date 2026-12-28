@@ -301,6 +301,15 @@ type Billing struct {
 	PaidOn      pgtype.Date `json:"paid_on"`
 }
 
+type BillingSetting struct {
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	PixKind     string      `json:"pix_kind"`
+	PixKey      string      `json:"pix_key"`
+	PixName     string      `json:"pix_name"`
+	PixCity     string      `json:"pix_city"`
+	DueDay      int32       `json:"due_day"`
+}
+
 type Class struct {
 	ID          pgtype.UUID        `json:"id"`
 	WorkspaceID pgtype.UUID        `json:"workspace_id"`

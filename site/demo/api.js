@@ -20,7 +20,7 @@ const key = "demo-dados";
 function load() {
   try {
     const saved = !picture && JSON.parse(sessionStorage.getItem(key));
-    if (saved?.notes) return saved;
+    if (saved?.receiving) return saved;
   } catch { /* começa de novo */ }
   return newYear();
 }
@@ -132,6 +132,9 @@ function summary(ws, course) {
   });
 }
 
+// Uma conta vence no mês seguinte, no dia que o professor escolheu.
+const dueOn = (month) => isoDate(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), db.receiving.due_day));
+
 function pending(ws, date) {
   const mine = own(db.courses, ws).filter((c) => c.teacher_id === db.me.id && !classOf(c).archived_at);
   const about = (c) => ({ course_id: c.id, subject: c.subject, class_id: c.class_id, class_name: classOf(c).name });
@@ -141,6 +144,8 @@ function pending(ws, date) {
       .filter((a) => a.missing).sort(by("held_on", "class_name", "title")),
     absences: mine.flatMap((c) => active(c.class_id).map((s) => ({ student_id: s.id, name: s.name, ...about(c), ...absencesOf(ws, c, s.id) })))
       .filter((a) => a.level === "near" || a.level === "over"),
+    bills: billing(ws).months.filter((m) => m.total > m.paid && !m.unpriced && m.due_on < date)
+      .map((m) => pick(m, "course_id", "subject", "class_id", "class_name", "month", "due_on")),
   };
 }
 
@@ -151,7 +156,7 @@ function billing(ws) {
     const id = `${month} ${course_id}`;
     if (!months.has(id)) {
       const course = db.courses.find((c) => c.id === course_id);
-      months.set(id, { course_id, class_id: course.class_id, class_name: classOf(course).name, subject: course.subject, month, days: [], unpriced: 0, absences: 0, total: 0, paid: 0, paid_on: null });
+      months.set(id, { course_id, class_id: course.class_id, class_name: classOf(course).name, subject: course.subject, month, days: [], unpriced: 0, absences: 0, total: 0, paid: 0, paid_on: null, due_on: dueOn(month) });
     }
     return months.get(id);
   };
@@ -164,7 +169,7 @@ function billing(ws) {
     if (Object.keys(db.marks[l.id] ?? {}).length) m.absences++;
   }
   for (const p of own(db.payments, ws)) Object.assign(at(p.course_id, p.month), { paid: p.cents, paid_on: p.paid_on });
-  return { months: [...months.values()].sort(by("month", "class_name", "subject")), prices };
+  return { months: [...months.values()].sort(by("month", "class_name", "subject")), prices, settings: db.receiving };
 }
 
 const addCourse = (ws, body) => add(db.courses, { ws, id: newId(), color: "", planned_periods: 0, ...body, teacher_id: body.teacher_id || db.me.id });
@@ -187,6 +192,7 @@ const routes = [
   ["GET", "/week", (ws, _, __, query) => week(ws, query.get("date") ?? today())],
   ["GET", "/pending", (ws, _, __, query) => pending(ws, query.get("date") ?? today())],
   ["GET", "/billing", (ws) => billing(ws)],
+  ["PUT", "/billing/settings", (_ws, _, body) => Object.assign(db.receiving, body)],
   ["GET", "/timetable", (ws) => own(db.slots, ws).sort(by("weekday", "starts_at"))],
   ["PUT", "/timetable/:", (ws, [id], body) => {
     const slot = find(db.slots, ws, id);

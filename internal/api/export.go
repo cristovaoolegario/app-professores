@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -106,11 +107,12 @@ func (r *request) exportWorkspace(out *zip.Writer, dir string) error {
 		{"equipe", "Nome;E-mail;Papel;Saiu", r.q.ExportMembers},
 		{"cobranca", "Turma;Matéria;Mês;Aulas;Total;Pago;Pago em", r.q.ExportBilling},
 		{"valores", "Turma;Matéria;Desde;Valor por aula", r.q.ExportPrices},
+		{"recebimento", "Tipo de chave;Chave Pix;Nome de quem recebe;Cidade;Dia do vencimento", r.q.ExportBillingSettings},
 	} {
 		if f.name == "equipe" && ws.Kind != store.WorkspaceKindSchool {
 			continue
 		}
-		if (f.name == "cobranca" || f.name == "valores") && ws.Kind != store.WorkspaceKindPersonal {
+		if slices.Contains([]string{"cobranca", "valores", "recebimento"}, f.name) && ws.Kind != store.WorkspaceKindPersonal {
 			continue
 		}
 		rows, err := f.query(ctx)

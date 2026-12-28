@@ -9,7 +9,7 @@ import (
 	"app-professores/internal/store"
 )
 
-// getBilling devolve os meses com aulas dadas ou pagos, e os valores por aula.
+// getBilling devolve os meses com aulas dadas ou pagos, os valores por aula e como se recebe.
 func getBilling(r *request) (any, error) {
 	months, err := r.q.ListBilling(r.Context())
 	if err != nil {
@@ -19,7 +19,28 @@ func getBilling(r *request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"months": months, "prices": prices}, nil
+	settings, err := r.q.GetBillingSettings(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"months": months, "prices": prices, "settings": settings}, nil
+}
+
+// putBillingSettings guarda a chave Pix e o dia do vencimento. O formato da
+// chave é o banco que o confere.
+func putBillingSettings(r *request) (any, error) {
+	var in store.SetBillingSettingsParams
+	if err := r.decode(&in); err != nil {
+		return nil, err
+	}
+	var err error
+	if in.PixName, err = text("pix_name", in.PixName); err != nil {
+		return nil, err
+	}
+	if in.PixCity, err = text("pix_city", in.PixCity); err != nil {
+		return nil, err
+	}
+	return r.q.SetBillingSettings(r.Context(), in)
 }
 
 // pathDate lê uma data do caminho, no formato layout.

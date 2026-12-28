@@ -70,6 +70,32 @@ func (q *Queries) ExportBilling(ctx context.Context) ([][]string, error) {
 	return items, nil
 }
 
+const exportBillingSettings = `-- name: ExportBillingSettings :many
+select array[case pix_kind when 'email' then 'E-mail' when 'phone' then 'Celular' when 'random' then 'Chave aleatória' else upper(pix_kind) end,
+             pix_key, pix_name, pix_city, due_day::text]::text[] as line
+  from billing_settings where workspace_id = cur_ws()
+`
+
+func (q *Queries) ExportBillingSettings(ctx context.Context) ([][]string, error) {
+	rows, err := q.db.Query(ctx, exportBillingSettings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]string{}
+	for rows.Next() {
+		var line []string
+		if err := rows.Scan(&line); err != nil {
+			return nil, err
+		}
+		items = append(items, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportCalendar = `-- name: ExportCalendar :many
 select line from (
   select starts_on, array[number::text || 'º período de ' || school_year,

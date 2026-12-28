@@ -461,14 +461,36 @@ dialog .two input, .periods input { padding: 0 8px; }
 .sums { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
 .sums dt { color: var(--grey); font-size: 16px; }
 .sums dd { margin: 0; font-size: clamp(14px, 4.8vw, 22px); font-weight: 800; }
-.bill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.bill .what { flex: 1 1 160px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.bill { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 0 14px; border-bottom: 1px solid var(--line); }
+.bill .what { display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .bill .what strong { font-size: 18px; }
-.bill small { font-size: 16px; color: var(--grey); }
-.bill .sum { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
-.bill .sum strong { font-size: 20px; }
-.bill .data-buttons { flex: 1 0 100%; }
-.bill .button { width: auto; }
+.bill small, .bill .status { font-size: 16px; color: var(--grey); }
+.bill .sum { font-size: 20px; font-weight: 800; white-space: nowrap; }
+.bill .status { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.bill .status:empty { display: none; }
+.bill .tag { font-size: 16px; }
+.bill .link { grid-column: 1 / -1; justify-self: start; font-weight: 700; }
+.bill .data-buttons { grid-column: 1 / -1; margin-top: 8px; }
+.bill .button { flex: 1 1 auto; width: auto; }
+.billing .card header { align-items: center; }
+.billing .card header strong { color: var(--ink); }
+.billing .groups-head { align-items: center; }
+.billing .groups-head .button { width: auto; border-color: #7f97e2; background: none; color: #fff; }
+.undo { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 14px 20px 0; padding: 4px 14px; border-radius: 10px; background: var(--ground); }
+.pix-code { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pix-code h3 { margin: 0; }
+.pix-code > div { display: flex; gap: 10px; }
+.pix-code input { flex: 1; min-width: 0; border: 0; background: var(--ground); text-overflow: ellipsis; }
+.pix-code .button { flex: none; width: auto; }
+.charge .data-buttons > .primary { flex: 2 1 180px; }
+.charge .data-buttons > * { flex: 1 1 110px; }
+.charge p.muted { font-size: 16px; }
+.charge textarea { min-height: 220px; field-sizing: content; } /* a mensagem toda à vista */
+.short-long label + select { margin-top: 0; }
+dialog .short-long, dialog .long-short { display: flex; flex-wrap: wrap; gap: 14px; }
+.short-long > *, .long-short > * { flex: 1 1 120px; }
+.short-long > :last-child, .long-short > :first-child { flex: 2 1 190px; }
+dialog .field input[type="number"] { width: 90px; }
 .billing-link { margin-top: 14px; }
 dialog h3 { margin-top: 8px; font-size: 16px; }
 .week-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 20px; }
@@ -649,7 +671,14 @@ dialog .people { margin-bottom: 16px; }
   .clashes { margin: 0; }
   .sums { justify-content: start; gap: 40px; padding: 0 12px; }
   .bill { padding: 14px 12px; }
-  .bill .data-buttons { flex: 0 0 auto; }
+  .bill-columns, .bill-columns > div { display: flex; flex-direction: column; gap: 18px; }
+  .undo { margin: 0; background: #fff; }
+  .receiving { order: 1; }
+  .billing .receiving { display: flex; flex-direction: column; gap: 14px; padding: 24px; }
+  .receiving dl { display: flex; flex-direction: column; gap: 14px; margin: 0; }
+  .receiving dt { font-size: 16px; color: var(--grey); }
+  .receiving dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .receiving > .button { margin: 0; }
   .billing-link { grid-column: 1 / -1; justify-self: start; width: auto; margin: 0; }
   .week-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; padding: 0; background: none; color: inherit; }
   .week-head p { margin-top: 4px; font-size: 18px; color: var(--grey); }
@@ -953,6 +982,17 @@ dialog.sheet header h2 { min-width: 0; font-size: 22px; overflow-wrap: anywhere;
 .notice-page li { margin-bottom: 6px; }
 .notice-page mark { white-space: nowrap; padding: 0 6px; background: var(--yellow); color: var(--ink); font-weight: 600; }
 .notice-page .draft { padding: 14px 16px; border-radius: 10px; background: var(--yellow); }
+
+@media (min-width: 1200px) {
+  .bill-columns { display: grid; grid-template-columns: minmax(0, 1fr) 307px; align-items: start; }
+  .bill { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 20px; align-items: center; }
+  .bill .what { grid-row: 1 / 3; }
+  .bill .sum { justify-self: end; align-self: end; }
+  .bill .status { grid-column: 2; justify-content: flex-end; max-width: 240px; align-self: start; text-align: right; }
+  .bill .link { grid-column: 1; }
+  .bill .data-buttons { grid-column: 3; grid-row: 1 / 3; min-width: 268px; justify-content: flex-end; margin: 0; }
+  .bill .button { flex: none; }
+}
 
 /* O último de cada lista não leva linha: o cartão já acaba ali. */
 li:last-child > .row-link, .edit-steps li:last-child > .step-line, .people li:last-child > *, .bills li:last-child > .bill { border-bottom: 0; }

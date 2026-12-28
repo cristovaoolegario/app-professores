@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, noClass, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
+import { addDays, endMinutes, greeting, hour, isoDate, longDay, minutes, monthOf, noClass, nowMinutes, shortDay, weekday, whenText } from "./dates.js";
 import { classColors, h, initials, tile } from "./dom.js";
 import { inviteNotices } from "./invites.js";
 import { schoolName } from "./materia.js";
@@ -34,6 +34,7 @@ async function load(me, now) {
       })),
       assessments: pending.assessments.map((a) => ({ ...a, scores: `${screen(a.course_id)}/notas?avaliacao=${a.id}` })),
       absences: pending.absences,
+      bills: pending.bills ?? [], // as cópias antigas do aparelho não o têm
       makesPlans: week.makes_plans,
       courses: courses.filter(mine),
     };
@@ -47,6 +48,7 @@ async function load(me, now) {
     missed: lessons.filter((l) => l.day < today && !l.attendance_taken_at && !noClass(l)),
     assessments: all("assessments").sort((a, b) => a.held_on.localeCompare(b.held_on)),
     absences: all("absences"),
+    bills: all("bills"),
     makesPlans: spaces.some((s) => s.makesPlans),
     colors: classColors(all("courses")),
   };
@@ -137,6 +139,8 @@ function stopped(data) {
       `${l.subject}, ${hour(l.starts_at)}`, "Fazer")),
     ...data.assessments.map((a) => row(a.scores, a, a.title,
       `${a.missing === 1 ? "Falta 1 nota" : `Faltam ${a.missing} notas`}, ${a.subject}, ${shortDay(a.held_on)}`, "Lançar")),
+    ...data.bills.map((b) => row(`/cobranca?cobrar=${b.month.slice(0, 7)}.${b.course_id}`, b,
+      `Pagamento de ${monthOf(b.month)} atrasado`, `Venceu em ${shortDay(b.due_on)}`, "Cobrar")),
   ];
   return h("section", { class: "card", "aria-labelledby": "stopped-title" },
     h("header", {}, h("h2", { id: "stopped-title" }, "Está parado"), rows.length > 0 && h("span", {}, String(rows.length))),
@@ -173,7 +177,7 @@ export async function show(main, me, setBadge) {
       hero(data, next, now),
       absences(data.absences),
       h("div", { class: "columns" }, day(data, next, now), stopped(data))));
-    setBadge(data.missed.length + data.assessments.length + (data.absences.length ? 1 : 0));
+    setBadge(data.missed.length + data.assessments.length + data.bills.length + (data.absences.length ? 1 : 0));
   };
   render();
 
