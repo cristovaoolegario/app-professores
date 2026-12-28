@@ -1,0 +1,161 @@
+# Roadmap
+
+O que está feito, o que falta e por que ordem. É a única lista: o que não está aqui não está planeado.
+
+**Como se mantém:** cada PR que acaba, começa ou adia alguma coisa muda este ficheiro no mesmo PR. O que se decide numa conversa entra também aqui. O repositório é público: nada de dados reais, chaves, preços ou nomes de clientes.
+
+Atualizado em 28/12/2026.
+
+## Agora
+
+| | |
+| --- | --- |
+| A seguir | Mensagem de cobrança |
+| Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
+| O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
+
+## Ordem proposta
+
+1. **Mensagem de cobrança.** Pequena, e completa as aulas particulares.
+2. **Provas à mão**, com download em Word. A correção pela câmera precisa de uma prova com gabarito.
+3. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
+4. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
+5. **Conector de IA** para provas, planos e pareceres.
+6. Correção pela câmera e Raio-X da prova.
+7. Visão da coordenação e conselho de classe.
+8. O que está em [Mais tarde](#mais-tarde).
+
+Pôr no ar corre em paralelo. A revisão jurídica depende de outra pessoa, por isso começa primeiro.
+
+As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2, IA, provas, planos e pareceres; 3, particulares, cobrança e coordenação; 4, assistente, abas, secretaria e direção; 5, cartão-resposta. A fase 1 está completa. Mudou a ordem do resto: a cobrança e os planos à mão vieram antes da IA, e o protótipo do cartão antes do fim.
+
+## O que falta
+
+### Correção pela câmera
+
+Nada feito. É o maior risco técnico do plano.
+
+- [ ] Protótipo: ler um cartão fotografado, e medir quantas marcações acerta, erra ou dá como duvidosas
+- [ ] Cartão-resposta impresso por aluno, com nome, número, turma, versão e marcas de leitura
+- [ ] Fotografar os cartões, ou escolher várias fotos de uma vez
+- [ ] Identificar o aluno e mostrar acertos, erros e nota
+- [ ] Marcação duvidosa não se adivinha: o professor toca na letra certa
+- [ ] Confirmar e lançar na planilha da turma; nada se lança sem confirmação
+- [ ] Fila de correção, trocar de aluno, pular e digitar as respostas à mão
+- [ ] Aviso de cartões por corrigir em Hoje
+
+Só para questões de marcar. Corrigir respostas abertas, escritas à mão, não está previsto; seria uma decisão nova. Falta também decidir se as fotos se guardam, e por quanto tempo.
+
+### Raio-X da prova
+
+- [ ] Média da turma, e quantos ficaram acima e abaixo dela
+- [ ] Acerto por questão e alternativa errada mais marcada
+- [ ] Anular uma questão
+- [ ] O que retomar, e lista de quem precisa de recuperação
+
+### Provas
+
+- [ ] Criar uma prova à mão: turma, assunto, valor e questões
+- [ ] Cinco tipos de questão: múltipla escolha, aberta, verdadeiro ou falso, completar e associar
+- [ ] Resolução, e explicação do erro de cada alternativa
+- [ ] Habilidades da BNCC, de uma lista oficial no banco
+- [ ] Baixar em Word: prova, versão B e gabarito só para o professor
+- [ ] Versão adaptada: letra maior, menos texto ou uma ordem de cada vez
+- [ ] Aplicar numa turma, o que cria a avaliação nas notas
+
+### IA
+
+Tudo o resto funciona sem ela.
+
+- [ ] Conector MCP, usado a partir da conta Claude do próprio professor
+- [ ] Trocar nomes por códigos, também no texto livre; saúde fica de fora
+- [ ] Gerar provas, trocar uma questão, e usar uma foto do material
+- [ ] Gerar planos de aula, e a aula de retomada a partir do Raio-X
+- [ ] Gerar pareceres, com o que o Claude leu à vista e avisos do que é para rever
+- [ ] Tudo volta como rascunho, que o professor confirma
+
+### Pareceres e conselho
+
+- [ ] Lista de alunos com anotações, média e faltas
+- [ ] Escrever o parecer com esses dados à vista, escolhendo o que entra
+- [ ] Conselho de classe: notas e pareceres de todas as matérias de um aluno (o conteúdo da tela está por definir)
+
+### Aulas particulares
+
+- [ ] Mensagem de cobrança com a chave Pix e Pix copia e cola, para abrir no WhatsApp ou copiar
+- [ ] Aviso de pagamento atrasado, também em Hoje
+
+### Coordenação
+
+- [ ] Visão da escola: chamadas por fazer, notas por lançar e alunos em risco
+
+### Mais tarde
+
+- [ ] Assistente em conversa: contar a aula, pedir uma prova, perguntar
+- [ ] Abas criadas pelo professor a partir de uma descrição
+- [ ] Papéis de secretaria e direção
+- [ ] Histórico das correções de notas e chamadas (hoje só regista a equipe, as turmas e as regras)
+- [ ] Documentos: por definir o que guarda
+- [ ] Modo discreto: por definir; a ideia é esconder dados sensíveis com a tela à vista de outros
+- [ ] Atalhos em Hoje para criar prova, corrigir e escrever parecer, quando existirem
+- [ ] Criar uma escola nova sem linha de comandos (`create-school`)
+
+## Pôr no ar
+
+O pacote de instalação está pronto e testado ([deploy](../deploy/README.md)).
+
+Para o piloto:
+
+- [ ] Servidor no Brasil
+- [ ] Domínio
+- [ ] Conta de envio de e-mail (SMTP)
+- [ ] Endereço do servidor autorizado no login com Google
+- [ ] Guia de primeira utilização
+
+Antes de qualquer dado real de alunos:
+
+- [ ] Aviso de privacidade: responsável, contato, base legal, e empresas que alojam e enviam e-mail
+- [ ] Revisão jurídica; só depois se tira "Rascunho"
+- [ ] Cópias fora do servidor sem ser à mão, apagadas lá também ao fim de 30 dias
+- [ ] Registo do que foi apagado, para repetir depois de repor uma cópia
+- [ ] Plano de incidentes (LGPD)
+
+Depois:
+
+- [ ] ZAP e deploy a partir do GitHub: staging automático, produção manual
+- [ ] Checklist OWASP ASVS nível 2
+- [ ] Repor uma cópia todos os meses, para confirmar que serve
+- [ ] A tabela `sync_mutations` não se usa: tirá-la ou dar-lhe uso
+- [ ] Nome do app e preço, depois do piloto
+
+## Feito
+
+| Área | O que há | PRs |
+| --- | --- | --- |
+| Entrar | Link por e-mail e Google, sem senha | [#1](https://github.com/cristovaoolegario/app-professores/pull/1) |
+| Hoje | Próxima aula, o dia, o que está parado e alunos perto do limite de faltas | [#4](https://github.com/cristovaoolegario/app-professores/pull/4) |
+| Semana e horário | Grade com todas as escolas e particulares, aulas extra, feriados, aulas que não aconteceram, aviso de choque | [#2](https://github.com/cristovaoolegario/app-professores/pull/2), [#8](https://github.com/cristovaoolegario/app-professores/pull/8), [#10](https://github.com/cristovaoolegario/app-professores/pull/10), [#11](https://github.com/cristovaoolegario/app-professores/pull/11), [#15](https://github.com/cristovaoolegario/app-professores/pull/15) |
+| Turmas e alunos | Lista colada ou CSV, mudança de turma, arquivo | [#7](https://github.com/cristovaoolegario/app-professores/pull/7), [#12](https://github.com/cristovaoolegario/app-professores/pull/12), [#25](https://github.com/cristovaoolegario/app-professores/pull/25) |
+| Chamada | Faltas, justificadas, desfazer, o que foi dado | [#3](https://github.com/cristovaoolegario/app-professores/pull/3), [#5](https://github.com/cristovaoolegario/app-professores/pull/5) |
+| Notas | Planilha, médias, recuperação, quanto precisa, copiar para o diário da escola | [#6](https://github.com/cristovaoolegario/app-professores/pull/6) |
+| Regras por escola | Períodos, média mínima, recuperação, limite de faltas | [#13](https://github.com/cristovaoolegario/app-professores/pull/13) |
+| Planos de aula | Tema e roteiro em minutos, ver durante a aula, copiar para outra | [#31](https://github.com/cristovaoolegario/app-professores/pull/31) |
+| Anotações sobre os alunos | Depois da chamada ou na página do aluno; só o autor as vê | [#32](https://github.com/cristovaoolegario/app-professores/pull/32) |
+| Aulas particulares | Valor por aula, total do mês e pago | [#16](https://github.com/cristovaoolegario/app-professores/pull/16) |
+| Sem internet | Chamada, notas, avaliações e conteúdo da aula, que seguem depois | [#17](https://github.com/cristovaoolegario/app-professores/pull/17), [#24](https://github.com/cristovaoolegario/app-professores/pull/24), [#27](https://github.com/cristovaoolegario/app-professores/pull/27) |
+| Equipe | Convites, papéis, saídas e histórico de mudanças | [#18](https://github.com/cristovaoolegario/app-professores/pull/18), [#20](https://github.com/cristovaoolegario/app-professores/pull/20) |
+| Dados e privacidade | Baixar os dados, excluir a conta, aviso (rascunho) | [#14](https://github.com/cristovaoolegario/app-professores/pull/14), [#19](https://github.com/cristovaoolegario/app-professores/pull/19) |
+| Instalação | App instalável no celular e no PC; pacote de servidor; cópias cifradas e reposição | [#9](https://github.com/cristovaoolegario/app-professores/pull/9), [#21](https://github.com/cristovaoolegario/app-professores/pull/21), [#23](https://github.com/cristovaoolegario/app-professores/pull/23) |
+| Apresentação | Página e demonstração guiada no GitHub Pages | [#22](https://github.com/cristovaoolegario/app-professores/pull/22), [#30](https://github.com/cristovaoolegario/app-professores/pull/30) |
+| Testes | Pedidos simultâneos; esperas do E2E | [#26](https://github.com/cristovaoolegario/app-professores/pull/26), [#29](https://github.com/cristovaoolegario/app-professores/pull/29) |
+
+## Decisões que valem para tudo
+
+- As telas novas desenham-se e aprovam-se antes de se programarem, para celular e PC.
+- Cada fluxo traz os seus testes E2E. O `main` só aceita PR com os sete jobs a passar, e cada junção é autorizada à parte.
+- Sem dados reais até a revisão jurídica estar feita.
+- Alunos e pais não têm conta. A escola é dona das turmas dela; o professor, das aulas particulares.
+- Nas escolas, a coordenação cadastra turmas e alunos; só o admin apaga, convida e muda papéis.
+- As anotações sobre um aluno são só de quem as escreve, e nunca ficam no aparelho.
+
+As escolhas mais pequenas, feitas no código, estão no [README](../README.md#escolhas-feitas-no-código-podem-mudar).

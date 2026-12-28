@@ -16,6 +16,7 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `e2e` — testes contra o binário real, Postgres e Mailpit, pela API e no navegador (Playwright)
 - `deploy` — pacote para instalar num servidor: app, Postgres, HTTPS e cópia diária
 - `site` — apresentação e demonstração para o GitHub Pages; `cmd/site` monta-as numa pasta
+- `docs/roadmap.md` — o que está feito, o que falta e os próximos passos
 
 ## Rodar
 
@@ -232,11 +233,4 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 
 ## Por fazer
 
-- Só quem já é da administração cria outra pessoa dela: uma escola nova começa pela linha de comandos (`create-school`)
-- ZAP e deploy a partir do GitHub (staging automático, produção manual), quando houver servidor
-- Histórico das correções de notas e chamadas: hoje só regista a equipe, as turmas e as regras
-- Aviso de privacidade: preencher responsável, contato, base legal e empresas que alojam e enviam e-mail; revisão jurídica; depois tirar "Rascunho"
-- Cópias de segurança: guardar fora do servidor sem ser à mão, e apagar lá também ao fim de 30 dias; registo do que foi apagado, para repetir depois de repor
-- Plano de incidentes (LGPD)
-- Checklist OWASP ASVS nível 2
-- A tabela `sync_mutations` ainda não se usa: repetir um envio já não faz mal, pelo `base` e pelo ID das avaliações
+Está tudo em [docs/roadmap.md](docs/roadmap.md): o que falta, por que ordem, e o que já está feito. Cada PR que muda isso atualiza-o.
