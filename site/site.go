@@ -1,5 +1,6 @@
-// Package site monta o site do GitHub Pages: a página de apresentação e a
-// demonstração, que são as telas verdadeiras com alguns módulos trocados.
+// Package site monta o site do GitHub Pages: a página de apresentação, a
+// demonstração, que são as telas verdadeiras com alguns módulos trocados, e o
+// ensaio do cartão-resposta.
 package site
 
 import (
@@ -14,7 +15,7 @@ import (
 	"app-professores/internal/web"
 )
 
-//go:embed demo pagina
+//go:embed cartao demo pagina
 var files embed.FS
 
 // A demonstração não pode falar com ninguém: a CSP não tem connect-src.
@@ -38,7 +39,7 @@ func Build(dir string) error {
 		from    fs.FS
 		dir, to string
 	}{
-		{files, "pagina", ""}, {app, ".", "demo/static"}, {files, "demo", "demo/static"}, // os da demonstração ficam por cima
+		{files, "pagina", ""}, {files, "cartao", "cartao"}, {app, ".", "demo/static"}, {files, "demo", "demo/static"}, // os da demonstração ficam por cima
 	} {
 		entries, err := fs.ReadDir(layer.from, layer.dir)
 		if err != nil {

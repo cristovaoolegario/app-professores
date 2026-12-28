@@ -1,0 +1,118 @@
+// Fotografias de faz de conta: um cartão preenchido, torto, com sombra, curva,
+// desfoque e ruído. Servem para apanhar erros do leitor; não provam que ele lê fotos a sério.
+import { draw, place, size } from "./cartao.js";
+import { dice, questions, truth, ways } from "./ensaio.js";
+
+const dots = 9; // pontos por milímetro no cartão desenhado
+
+async function sheet(number, random) {
+  const url = URL.createObjectURL(new Blob([draw({ number, questions, title: "Ensaio de leitura" })], { type: "image/svg+xml" }));
+  const picture = new Image();
+  picture.src = url;
+  await picture.decode();
+  URL.revokeObjectURL(url);
+  const canvas = Object.assign(document.createElement("canvas"), { width: size.width * dots, height: size.height * dots });
+  const c = canvas.getContext("2d", { willReadFrequently: true });
+  c.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  c.scale(dots, dots);
+  c.lineCap = "round";
+  const { way, list } = truth(number);
+  const [pen, black, pencil, cross] = ways;
+  const line = (points, width, colour) => {
+    c.beginPath();
+    points.forEach(([x, y]) => c.lineTo(x, y));
+    Object.assign(c, { lineWidth: width, strokeStyle: colour });
+    c.stroke();
+  };
+  const near = (v) => (random() - 0.5) * 2 * v;
+  const mark = (o) => {
+    const [x, y] = [o.x + near(0.5), o.y + near(0.5)];
+    const colour = { [pen]: "#2438a8", [black]: "#1a1a1e", [pencil]: "rgb(70 70 74 / 0.8)", [cross]: "#2438a8" }[way] ?? "rgb(95 95 100 / 0.5)";
+    if (way === cross) {
+      const r = 1.9 + near(0.5);
+      line([[x - r, y - r + near(0.4)], [x + r, y + r]], 0.55 + random() * 0.3, colour);
+      line([[x + r, y - r], [x - r + near(0.4), y + r]], 0.55 + random() * 0.3, colour);
+      return;
+    }
+    const zigzag = [];
+    const r = 2.1 + near(0.45);
+    for (let i = 0; i <= 13; i++) {
+      const v = -r + (2 * r * i) / 13;
+      const half = Math.sqrt(Math.max(0, r * r - v * v)) + near(0.35);
+      zigzag.push([x + (i % 2 ? half : -half), y + v]);
+    }
+    line(zigzag, 0.5 + random() * 0.15, colour);
+  };
+  const erase = (o) => { // a borracha tira quase tudo
+    c.fillStyle = `rgb(90 90 95 / ${0.03 + random() * 0.09})`;
+    c.beginPath();
+    c.arc(o.x + near(0.4), o.y + near(0.4), 2.5, 0, 7);
+    c.fill();
+  };
+  place(questions).forEach((q, i) => q.options.forEach((o) => {
+    if (list[i].marks.includes(o.letter)) mark(o);
+    if (list[i].erased === o.letter) (way.startsWith("Caneta") ? mark : erase)(o); // a caneta não se apaga
+  }));
+  return c.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+// photo devolve um JPEG. hard junta tudo o que corre mal numa sala de aula.
+export async function photo(number, seed, hard) {
+  const random = dice(seed * 1000 + number);
+  for (let i = 0; i < 5; i++) random();
+  const near = (v) => (random() - 0.5) * 2 * v;
+  const card = await sheet(number, random);
+  const [width, height] = [1600, 1200];
+  const zoom = hard ? 5 + random() * 1.6 : 6.4 + random() * 0.9; // pontos por milímetro na foto
+  const angle = near(hard ? 0.2 : 0.06) + (random() < 0.25 ? Math.PI : 0);
+  const [tiltX, tiltY] = [near(hard ? 0.00035 : 0.00015), near(hard ? 0.00035 : 0.00015)];
+  const curl = hard ? near(2.2) : near(0.5); // milímetros que o papel levanta a meio
+  const table = 60 + random() * 150;
+  const light = 150 + random() * 90;
+  const [lightX, lightY] = [near(0.35), near(0.35)];
+  const shadow = hard && random() < 0.6 ? { at: near(500), slope: near(0.8), dark: 0.4 + random() * 0.25 } : null;
+  const noise = hard ? 9 : 4;
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  let out = new Float32Array(width * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [u, v] = [x - width / 2, y - height / 2];
+      const w = 1 + (tiltX * u + tiltY * v);
+      const px = (cos * u + sin * v) / zoom / w + size.width / 2;
+      let py = (-sin * u + cos * v) / zoom / w + size.height / 2;
+      py += curl * Math.sin((Math.PI * px) / size.width);
+      const [ix, iy] = [Math.round(px * dots), Math.round(py * dots)];
+      let value = table + 14 * Math.sin(x / 9 + y / 70);
+      if (ix >= 0 && iy >= 0 && ix < card.width && iy < card.height) {
+        const i = (iy * card.width + ix) * 4;
+        value = 12 + 0.93 * (card.data[i] * 0.3 + card.data[i + 1] * 0.59 + card.data[i + 2] * 0.11);
+      }
+      value *= (light / 255) * (1 + (lightX * u) / width + (lightY * v) / height);
+      if (shadow) value *= 1 - shadow.dark * clamp01((v + shadow.slope * u - shadow.at) / 60 + 0.5);
+      out[y * width + x] = value;
+    }
+  }
+  for (let blur = Math.round(random() * (hard ? 3 : 1)); blur > 0; blur--) out = soften(out, width, height);
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const c = canvas.getContext("2d");
+  const image = c.createImageData(width, height);
+  for (let i = 0; i < out.length; i++) {
+    const v = out[i] + (random() + random() - 1) * noise * 1.6;
+    image.data.set([v, v, v, 255], i * 4);
+  }
+  c.putImageData(image, 0, 0);
+  return new Promise((resolve) => { canvas.toBlob(resolve, "image/jpeg", hard ? 0.6 : 0.85); });
+}
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+function soften(from, width, height) {
+  const out = new Float32Array(from.length);
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const i = y * width + x;
+      out[i] = (from[i - width - 1] + from[i - width] + from[i - width + 1] + from[i - 1] + from[i] + from[i + 1] + from[i + width - 1] + from[i + width] + from[i + width + 1]) / 9;
+    }
+  }
+  return out;
+}
