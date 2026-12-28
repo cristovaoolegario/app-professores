@@ -306,3 +306,20 @@ func TestRaceNoteDeletedStudent(t *testing.T) {
 		t.Errorf("ficaram %d anotações", n)
 	}
 }
+
+// Dois aparelhos mudam a mesma prova, e dois toques põem-na nas notas: fica uma mudança e uma coluna.
+func TestRaceExam(t *testing.T) {
+	m := newMarina(t)
+	examID, rev := m.exam(m.maths, fractionExam())
+	other := gradebook{client: m.client}.other()
+	path, grades := m.maths+"/exams/"+examID, m.school+"/exams/"+examID+"/grades"
+	wantStatus(t, together(t, "exams",
+		m.status("PUT", path, with(with(fractionExam(), "topic", "Um"), "base", rev)),
+		other.status("PUT", path, with(with(fractionExam(), "topic", "Dois"), "base", rev))), 200, 412)
+	before := len(call[[]obj](m.client, "GET", m.maths+"/assessments", nil, 200))
+	in := obj{"term_id": m.terms(), "weight": 1}
+	wantStatus(t, together(t, "exams", m.status("PUT", grades, in), other.status("PUT", grades, in)), 200, 200)
+	if n := len(call[[]obj](m.client, "GET", m.maths+"/assessments", nil, 200)); n != before+1 {
+		t.Errorf("colunas novas: %d", n-before)
+	}
+}

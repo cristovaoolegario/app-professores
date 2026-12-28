@@ -20,7 +20,7 @@ const key = "demo-dados";
 function load() {
   try {
     const saved = !picture && JSON.parse(sessionStorage.getItem(key));
-    if (saved?.receiving) return saved;
+    if (saved?.exams) return saved;
   } catch { /* começa de novo */ }
   return newYear();
 }
@@ -180,6 +180,13 @@ function enroll(ws, class_id, names) {
 }
 
 // Cada rota recebe o espaço, os IDs do caminho, o corpo e a query.
+const examRow = (e) => {
+  const course = db.courses.find((c) => c.id === e.course_id);
+  const { name: class_name, school_year } = classOf(course);
+  return { ...pick(e, "id", "course_id", "topic", "held_on", "max_score", "assessment_id"), subject: course.subject, class_name, school_year,
+    questions: e.questions.length, points: e.questions.reduce((sum, q) => sum + q.points, 0) };
+};
+
 const routes = [
   ["GET", "", (ws) => need(db.workspaces.find((w) => w.id === ws))],
   ["PATCH", "", (ws, _, body) => Object.assign(db.workspaces.find((w) => w.id === ws), body)],
@@ -280,7 +287,28 @@ const routes = [
     if (Object.entries(db.scores).some(([k, v]) => k.startsWith(`${id} `) && v > body.max_score)) fail(422);
     return Object.assign(find(db.assessments, ws, id), body);
   }],
-  ["DELETE", "/assessments/:", (ws, [id]) => removeWhere(db.assessments, (a) => a.id === id)],
+  ["DELETE", "/assessments/:", (ws, [id]) => {
+    removeWhere(db.assessments, (a) => a.id === id);
+    for (const e of db.exams) if (e.assessment_id === id) e.assessment_id = null;
+  }],
+  ["GET", "/exams", (ws) => own(db.exams, ws).map(examRow).sort(by("held_on")).reverse()],
+  ["GET", "/courses/:/exams", (ws, [id]) => own(db.exams, ws).filter((e) => e.course_id === id).map(examRow).sort(by("held_on")).reverse()],
+  ["GET", "/exams/:", (ws, [id]) => {
+    const exam = find(db.exams, ws, id);
+    const column = db.assessments.find((a) => a.id === exam.assessment_id);
+    return { ...exam, graded_on: column?.held_on ?? null, graded_max: column?.max_score ?? null };
+  }],
+  ["PUT", "/courses/:/exams/:", (ws, [course_id, id], { base, ...body }) => {
+    const old = db.exams.find((e) => e.id === id);
+    if (old && old.rev !== base) fail(412);
+    return pick(Object.assign(old ?? add(db.exams, { ws, id, course_id, assessment_id: null }), body, { rev: newId() }), "rev");
+  }],
+  ["DELETE", "/exams/:", (ws, [id]) => removeWhere(db.exams, (e) => e.id === id)],
+  ["PUT", "/exams/:/grades", (ws, [id], { term_id, weight }) => {
+    const exam = find(db.exams, ws, id);
+    exam.assessment_id ??= add(db.assessments, { ws, id: newId(), course_id: exam.course_id, term_id, kind: "regular", title: exam.topic, held_on: exam.held_on, weight, max_score: exam.max_score }).id;
+    return pick(exam, "assessment_id");
+  }],
   ["GET", "/courses/:/scores", (ws, [id]) => db.assessments.filter((a) => a.course_id === id).flatMap((a) => db.students
     .filter((s) => db.scores[`${a.id} ${s.id}`] !== undefined).map((s) => ({ assessment_id: a.id, student_id: s.id, value: db.scores[`${a.id} ${s.id}`] })))],
   ["PUT", "/assessments/:/scores/:", (ws, [a, s], { value }) => {

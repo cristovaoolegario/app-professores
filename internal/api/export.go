@@ -100,6 +100,7 @@ func (r *request) exportWorkspace(out *zip.Writer, dir string) error {
 		{"alunos", "Turma;Ano;Escola;Número;Aluno;Entrou;Saiu;Turma arquivada", r.q.ExportStudents},
 		{"aulas", "Turma;Ano;Matéria;Dia;Hora;Horas-aula;Assunto;Conteúdo dado;Situação;Motivo", r.q.ExportLessons},
 		{"planos", "Turma;Ano;Matéria;Dia;Hora;Tema;Roteiro;Levar", r.q.ExportPlans},
+		{"provas", "Turma;Ano;Matéria;Dia;Prova;Vale;Questão;Tipo;Pontos;Enunciado;Respostas;Resolução", r.q.ExportExams},
 		{"faltas", "Turma;Ano;Matéria;Dia;Hora;Aluno;Falta;Horas-aula", r.q.ExportAbsences},
 		{"notas", "Turma;Ano;Matéria;Período;Avaliação;Tipo;Dia;Peso;Nota máxima;Aluno;Nota", r.q.ExportScores},
 		{"horario", "Turma;Ano;Matéria;Dia da semana;Começa;Acaba;Vale desde;Até", r.q.ExportTimetable},

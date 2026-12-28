@@ -1,6 +1,6 @@
 # App para professores e escolas (nome provisório)
 
-Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes.
+Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas e Ajustes.
 
 ## Estrutura
 
@@ -10,6 +10,7 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `internal/rules` — médias, recuperação, "quanto precisa" e aviso de faltas
 - `internal/api` — rotas HTTP, sessão e limite de tentativas
 - `internal/web` — as telas: HTML, CSS e módulos JavaScript servidos pelo próprio binário, sem Node nem passo de build; a letra Figtree vai junto, com a licença OFL
+- `internal/exam` — questões, versão B e arquivos do Word das provas
 - `internal/mail` — envio por SMTP
 - `internal/backup` — cópias cifradas do banco e reposição
 - `cmd/api` — `serve`, `migrate`, `create-school`, `backup-key`, `backup` e `restore`
@@ -143,6 +144,11 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/courses/{id}/lessons`, `…/courses/{id}/assessments` | GET, POST |
 | `…/courses/{id}/plans` | GET: os planos de aula da matéria; `has_lesson` diz se ainda há aula nesse dia e hora |
 | `…/courses/{id}/plans/{AAAA-MM-DD}/{HH:MM}` | PUT, DELETE; o PUT leva `base` (o `rev` que se viu, `null` se não havia plano) e dá 412 se já for outro |
+| `…/exams`, `…/courses/{id}/exams` | GET: as provas de quem pergunta, em todas as matérias, e as de uma matéria; sem as questões, só quantas são e quantos pontos somam |
+| `…/courses/{id}/exams/{id}` | PUT: a prova inteira, com as questões; o ID é de quem envia, e leva `base` como nos planos |
+| `…/exams/{id}` | GET, DELETE |
+| `…/exams/{id}/grades` | PUT: cria a coluna da prova nas notas (`term_id`, `weight`); repetir não cria outra |
+| `…/exams/{id}/prova.docx`, `versao-b.docx`, `gabarito.docx` | GET: os arquivos do Word |
 | `…/courses/{id}/notes` | GET: quantas anotações quem pede tem de cada aluno da turma, sem os textos |
 | `…/students/{id}/notes` | GET: as anotações de quem pede sobre o aluno; para todos os outros vem vazia |
 | `…/students/{id}/notes/{id}` | PUT, DELETE; o ID é de quem envia, e o PUT leva `base` como nos planos |
@@ -161,7 +167,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16; instala o pacote de `deploy` de raiz | qualquer teste |
-| e2e | com a API compilada com `-race`: login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas e Ajustes no navegador, em celular e computador; pedidos simultâneos | qualquer teste, ou acesso simultâneo à mesma memória |
+| e2e | com a API compilada com `-race`: login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas e Ajustes no navegador, em celular e computador; pedidos simultâneos | qualquer teste, ou acesso simultâneo à mesma memória |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
@@ -220,6 +226,12 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Um plano de aula é de uma matéria num dia e hora, e não de uma aula registada: escrevê-lo não a regista. Vai atrás da aula, ou do horário, quando mudam; se a aula deixar de existir, fica em "Planos sem aula".
 - Só escreve planos quem dá a matéria; a coordenação lê-os. Copiar um plano faz outro, que se muda à parte.
 - "Sem plano" só aparece a quem já fez algum, e não conta como pendente em Hoje.
+- Uma prova é de uma matéria. Só a escreve quem a dá; a coordenação lê-a e baixa-a, com o gabarito. Copiar de outra faz outra, que se muda à parte.
+- A prova pode ser salva e baixada com pontos a faltar ou questões por acabar: a tela avisa e não impede.
+- A versão B começa pela metade das questões e roda as alternativas uma casa. Ficam por ordem as que falam das outras, como "todas as anteriores". Em "Associar", a coluna da direita sai fora de ordem nas duas versões.
+- O papel que se vê no PC é desenhado no navegador (`questoes.js`) e o Word no servidor (`internal/exam`): um E2E compara-os linha a linha.
+- Pôr nas notas cria uma avaliação e liga-a à prova. A partir daí são independentes: mudar ou apagar a prova não mexe nas notas, e a tela diz se o dia ou o valor já não são iguais.
+- As provas não ficam no aparelho nem na fila: sem internet não abrem nem se escrevem.
 - Uma anotação sobre um aluno é de quem a escreve: nem a coordenação nem o admin a leem, também dentro do banco. Só quem dá aulas ao aluno anota.
 - As anotações não ficam no aparelho nem na fila: sem internet não abrem nem se escrevem.
 - Apagar um aluno apaga as anotações sobre ele. Quem apaga é avisado de que existem, sem ver o texto. Quem sai de uma escola deixa de ver as suas; voltam se a pessoa voltar.

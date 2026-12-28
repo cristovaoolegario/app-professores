@@ -347,6 +347,19 @@ type Enrollment struct {
 	TransferredFrom pgtype.UUID `json:"transferred_from"`
 }
 
+type Exam struct {
+	ID           pgtype.UUID        `json:"id"`
+	WorkspaceID  pgtype.UUID        `json:"workspace_id"`
+	CourseID     pgtype.UUID        `json:"course_id"`
+	Topic        string             `json:"topic"`
+	HeldOn       pgtype.Date        `json:"held_on"`
+	MaxScore     int32              `json:"max_score"`
+	Questions    json.RawMessage    `json:"questions"`
+	AssessmentID pgtype.UUID        `json:"assessment_id"`
+	Rev          pgtype.UUID        `json:"rev"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type History struct {
 	ID          int64              `json:"id"`
 	WorkspaceID pgtype.UUID        `json:"workspace_id"`

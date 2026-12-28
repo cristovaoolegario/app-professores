@@ -392,7 +392,7 @@ dialog textarea { background: var(--ground); }
 .class-card .next strong { font-weight: 400; }
 .class-card .notices { grid-column: 2; grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px; }
 .class-card .tag { flex: 0 1 auto; }
-.class-card .links { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 10px; }
+.class-card .links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .class-card .links a { flex: 1 1 auto; padding: 0 4px; display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; font-weight: 700; text-decoration: none; }
 .add { width: 100%; min-height: 64px; margin-top: 16px; padding: 8px 16px; border: 2px dashed #8b9bc4; border-radius: 16px; background: none; color: var(--blue); font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
 .archived-link { display: block; padding: 14px 20px 20px; font-weight: 700; text-align: center; text-decoration: none; }
@@ -971,6 +971,123 @@ dialog.sheet header h2 { min-width: 0; font-size: 22px; overflow-wrap: anywhere;
   .roster .columns, .student-body { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Provas */
+.exam-new { padding: 16px 20px 0; }
+.exam-new .button { width: 100%; min-height: 52px; }
+.exam-new .alert:not(:empty) { margin-bottom: 10px; }
+.exam-new:not(:has(button)) { display: none; }
+.exam-row .tag { margin-top: 4px; }
+.exam small, .question-kinds small, .downloads small { display: block; color: var(--grey); font-size: 15px; font-weight: 400; }
+.exam-bar { display: flex; align-items: center; gap: 4px; padding: 8px 20px 12px 8px; background: var(--blue); color: #fff; }
+.exam-bar > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.exam-bar h1 { font-size: 20px; }
+.exam-bar p { color: var(--on-blue); }
+.exam-bar .arrow { flex: none; border-color: transparent; }
+.exam-bar .button:not(.primary) { flex: none; min-height: 44px; padding: 0 14px; border-color: var(--blue-line); background: none; color: #fff; }
+.exam .card { display: flex; flex-direction: column; gap: 14px; }
+.exam .card > .button { margin: 0; color: var(--blue); }
+.exam .ruler .open { background: var(--blue); }
+.exam .ruler .past:not(.open) { background: var(--blue-line); }
+.script-head strong.even { padding: 2px 0; background: none; }
+.questions { margin: 0; padding: 0; list-style: none; }
+.question-line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.question-line .number { flex: none; min-width: 20px; font-size: 18px; font-weight: 700; }
+.question-line .what { flex: 1; min-width: 0; }
+.question-line .what strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.question-line .points { flex: none; font-weight: 600; }
+.question-fields { display: flex; flex-direction: column; gap: 12px; margin: 0 -20px; padding: 14px 20px; background: var(--ground); }
+.question-fields :is(input, textarea) { scroll-margin: 8px 0 96px; }
+.question-head, .ends { display: flex; align-items: center; justify-content: space-between; gap: 2px 12px; }
+.ends { flex-wrap: wrap; }
+.question-head > p > strong { font-size: 18px; font-weight: 700; }
+.question-head .amount { width: 84px; text-align: center; }
+.stepper.lines .amount { width: 40px; text-align: center; }
+.question-body, .options, .key-fields { display: flex; flex-direction: column; gap: 12px; }
+.options, .key-fields { gap: 8px; }
+.option, .mistake { display: flex; align-items: center; gap: 8px; }
+.option input, .mistake input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; }
+.letter, .truth { flex: none; min-height: 44px; border: 2px solid #7486b0; background: #fff; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.letter { width: 44px; padding: 0; border-radius: 50%; font-size: 18px; }
+.truth { width: 108px; padding: 0 6px; border-radius: 10px; }
+.letter[aria-pressed="true"], .truth[aria-pressed="true"] { border-color: var(--blue); background: var(--blue); color: #fff; }
+.join { flex: none; width: 16px; border-top: 2px solid #7486b0; }
+.link.more { align-self: flex-start; font-weight: 700; }
+.button.key { justify-content: space-between; gap: 12px; padding: 0 14px; color: var(--blue); }
+.mistake strong { flex: none; width: 78px; }
+.question-kinds button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 76px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.question-kinds strong { font-size: 18px; }
+.question-kinds svg { flex: none; width: 64px; height: 44px; border-radius: 8px; background: var(--ground); fill: none; stroke: var(--blue); stroke-width: 2; stroke-linecap: round; }
+.question-kinds .solid { fill: var(--blue); }
+.day-worth { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 12px; }
+.day-worth :is(input, select) { min-height: 52px; margin-top: 6px; }
+.downloads li { display: flex; align-items: center; gap: 12px; min-height: 68px; border-bottom: 1px solid var(--line); }
+.downloads span { flex: 1; min-width: 0; }
+.downloads .button { flex: none; min-height: 44px; color: var(--blue); }
+dialog.sheet > h3 { margin-bottom: -10px; font-size: 18px; }
+.to-grades, .to-grades form { display: flex; gap: 10px; }
+.to-grades { flex-direction: column; }
+.to-grades form { flex-direction: row; align-items: flex-end; }
+.to-grades .button { flex: 1; min-height: 48px; }
+.to-grades .alert:empty { display: none; }
+.in-grades { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 4px 12px; border-radius: 10px; background: #e6ecff; }
+.in-grades a { display: flex; align-items: center; min-height: 44px; font-weight: 700; }
+/* O papel, com a letra e as cores do Word */
+.sheets { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sheets > :last-child { box-shadow: 0 1px 2px rgb(20 40 107 / 0.18), 0 10px 28px rgb(20 40 107 / 0.1); }
+.views { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #dde4f4; }
+.views button { flex: 1; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-weight: 500; cursor: pointer; }
+.views button[aria-pressed="true"] { background: #fff; font-weight: 700; }
+.paper { padding: 24px 20px 32px; background: #fff; color: #000; font: 14px/1.45 Arial, "Liberation Sans", sans-serif; overflow-wrap: anywhere; }
+.paper strong { font-weight: 700; }
+.paper .title { margin: 18px 0 12px; font-size: 19px; font-weight: 700; text-align: center; }
+.paper .name { display: flex; gap: 14px; margin-bottom: 20px; }
+.paper .name span { flex: 5; display: flex; gap: 6px; }
+.paper .name span:nth-child(2) { flex: 1; }
+.paper .name span:nth-child(3) { flex: 2; }
+.paper .name span::after { content: ""; flex: 1; border-bottom: 1px solid; }
+.question { margin: 0 -10px 8px; padding: 6px 10px; }
+.question.current { background: #eef2fd; }
+.question p { white-space: pre-line; }
+.question > p:first-child { padding-left: 20px; text-indent: -20px; }
+.question > p:first-child > strong { display: inline-block; min-width: 16px; text-indent: 0; }
+.question > :not(:first-child) { margin: 3px 0 0 20px; }
+.link-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.question .blank { height: 26px; border-bottom: 1px solid #8a8a8a; }
+
+@media (max-width: 899px) {
+  .exam { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  .exam-body { flex: 1; padding-bottom: 20px; }
+  .exam-body.reading { display: flex; flex-direction: column; padding: 16px 0; }
+  .exam-body.reading .sheets { padding: 0 20px; }
+  .course.tabs nav a { flex: 1 1 auto; }
+}
+@media (min-width: 900px) {
+  .exam-new { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 0; }
+  .exam-new .button { width: auto; }
+  .exam-new .alert:not(:empty) { margin: 0; }
+  .exam-row .when { align-self: center; }
+  .exam { display: flex; flex-direction: column; gap: 18px; }
+  .exam-bar { flex-wrap: wrap; gap: 10px 14px; padding: 0; background: none; color: inherit; }
+  .exam-bar p { color: var(--grey); }
+  .exam-bar .arrow { border-color: var(--edge); background: #fff; }
+  .exam-bar .button:not(.primary) { min-height: 48px; border-color: var(--edge); background: #fff; color: var(--blue); }
+  .exam .plan-actions { order: 1; }
+  .exam .plan-actions:has(.alert:empty) { display: none; }
+  .exam-body { order: 2; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .exam-body.reading { grid-template-columns: minmax(0, 1fr) 340px; }
+  .exam .card { padding: 24px 28px; overflow: hidden; }
+  .exam .ruler { height: 20px; }
+  .question-fields { margin: 0 -28px; padding: 14px 28px; }
+  .add-question { align-self: flex-start; }
+  .exam .sheets { position: sticky; top: 18px; max-height: calc(100vh - 36px); }
+  .exam .sheets > :last-child { overflow-y: auto; }
+  .paper { min-height: 640px; padding: 40px 44px 48px; }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .exam-body, .exam-body.reading { grid-template-columns: minmax(0, 1fr); }
+  .exam .sheets { position: static; max-height: none; }
+}
+
 /* Aviso de privacidade */
 .notice-page { background: #fff; }
 .notice-page main { max-width: 680px; margin: 0 auto; padding: 20px 20px 48px; line-height: 1.55; overflow-wrap: anywhere; }
@@ -995,10 +1112,10 @@ dialog.sheet header h2 { min-width: 0; font-size: 22px; overflow-wrap: anywhere;
 }
 
 /* O último de cada lista não leva linha: o cartão já acaba ali. */
-li:last-child > .row-link, .edit-steps li:last-child > .step-line, .people li:last-child > *, .bills li:last-child > .bill { border-bottom: 0; }
+li:last-child > .row-link, .edit-steps li:last-child > .step-line, .questions li:last-child > .question-line, .question-kinds li:last-child > button, .downloads li:last-child, .people li:last-child > *, .bills li:last-child > .bill { border-bottom: 0; }
 
 /* Rato: só uma mudança de cor, para saber o que se pode carregar. */
-.button, .arrow, .add, .link, .app > nav a, .row-link, .people li > :is(a, button), .kinds button, .students button, .terms button, .assessments button, .days button, .class-card .links a, .course nav a, .slot, .lesson-card, .square, .step-line, .targets button, dialog .close { transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.button, .arrow, .add, .link, .app > nav a, .row-link, .people li > :is(a, button), .kinds button, .students button, .terms button, .assessments button, .days button, .class-card .links a, .course nav a, .slot, .lesson-card, .square, .step-line, .question-line, .question-kinds button, .targets button, dialog .close { transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
 @media (hover: hover) {
   .button:not(:disabled):hover, dialog .close:hover, .people li > :is(a, button):hover, .boxes a:hover, .kinds button:not([aria-pressed="true"]):hover { background: var(--ground); }
   .button.primary:not(:disabled):hover, .notice .button:not(:disabled):hover { background: var(--blue-dark); border-color: var(--blue-dark); }
@@ -1008,7 +1125,7 @@ li:last-child > .row-link, .edit-steps li:last-child > .step-line, .people li:la
   .students li:is(.absent, .justified) button:enabled:hover { background: #fbe2e0; }
   .add:hover { border-color: var(--blue); background: var(--ground); }
   .link:hover { color: var(--blue-dark); }
-  .square:not(:disabled):hover, .targets button:not(:disabled, [aria-pressed="true"]):hover, .step-line:hover { background: var(--ground); }
+  .square:not(:disabled):hover, .targets button:not(:disabled, [aria-pressed="true"]):hover, .step-line:hover, .question-line:hover, .question-kinds button:hover { background: var(--ground); }
   .terms button:not([aria-pressed="true"]):hover, .assessments button:not([aria-pressed="true"]):hover, .days button:not([aria-pressed="true"]):hover, .arrow:hover, .course nav a:not([aria-current]):hover, .plan-bar a.button:hover { background: rgb(255 255 255 / 0.12); }
   .class-card .links a:hover { background: var(--ground); }
   .slot:hover, .lesson-card:hover { border-color: var(--blue-dark); }

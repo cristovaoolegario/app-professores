@@ -2,7 +2,7 @@
 
 O que está feito, o que falta e por que ordem. É a única lista: o que não está aqui não está planeado.
 
-**Como se mantém:** cada PR que acaba, começa ou adia alguma coisa muda este ficheiro no mesmo PR. O que se decide numa conversa entra também aqui. O repositório é público: nada de dados reais, chaves, preços ou nomes de clientes.
+**Como se mantém:** cada PR que acaba, começa ou adia alguma coisa muda este ficheiro no mesmo PR. **O que fica de fora de uma tela ou de um PR anota-se sempre aqui, na secção da área, antes de pedir a revisão.** O que se decide numa conversa entra também aqui. O repositório é público: nada de dados reais, chaves, preços ou nomes de clientes.
 
 Atualizado em 28/12/2026.
 
@@ -10,23 +10,22 @@ Atualizado em 28/12/2026.
 
 | | |
 | --- | --- |
-| A seguir | Provas à mão |
+| A seguir | Protótipo da leitura do cartão-resposta |
 | Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
 | O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
 
 ## Ordem proposta
 
-1. **Provas à mão**, com download em Word. A correção pela câmera precisa de uma prova com gabarito.
-2. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
-3. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
-4. **Conector de IA** para provas, planos e pareceres.
-5. Correção pela câmera e Raio-X da prova.
-6. Visão da coordenação e conselho de classe.
-7. O que está em [Mais tarde](#mais-tarde).
+1. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
+2. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
+3. **Conector de IA** para provas, planos e pareceres.
+4. Correção pela câmera e Raio-X da prova.
+5. Visão da coordenação e conselho de classe.
+6. O que está em [Mais tarde](#mais-tarde).
 
 Pôr no ar corre em paralelo. A revisão jurídica depende de outra pessoa, por isso começa primeiro.
 
-As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2, IA, provas, planos e pareceres; 3, particulares, cobrança e coordenação; 4, assistente, abas, secretaria e direção; 5, cartão-resposta. A fase 1 está completa. Mudou a ordem do resto: a cobrança e os planos à mão vieram antes da IA, e o protótipo do cartão antes do fim.
+As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2, IA, provas, planos e pareceres; 3, particulares, cobrança e coordenação; 4, assistente, abas, secretaria e direção; 5, cartão-resposta. A fase 1 está completa. Mudou a ordem do resto: a cobrança, os planos e as provas à mão vieram antes da IA, e o protótipo do cartão antes do fim.
 
 ## O que falta
 
@@ -54,13 +53,22 @@ Só para questões de marcar. Corrigir respostas abertas, escritas à mão, não
 
 ### Provas
 
-- [ ] Criar uma prova à mão: turma, assunto, valor e questões
-- [ ] Cinco tipos de questão: múltipla escolha, aberta, verdadeiro ou falso, completar e associar
-- [ ] Resolução, e explicação do erro de cada alternativa
+Escrever, baixar em Word e pôr nas notas está [feito](#feito). Ficou de fora:
+
+- [ ] Imagens nas questões e no enunciado
+- [ ] Frações, potências e raízes com o desenho próprio (hoje saem escritas, como 2/3)
 - [ ] Habilidades da BNCC, de uma lista oficial no banco
-- [ ] Baixar em Word: prova, versão B e gabarito só para o professor
 - [ ] Versão adaptada: letra maior, menos texto ou uma ordem de cada vez
-- [ ] Aplicar numa turma, o que cria a avaliação nas notas
+- [ ] Mais do que duas versões da mesma prova
+- [ ] Mudar o dia ou o valor de uma prova que já está nas notas mudar também a coluna (hoje só avisa)
+- [ ] Escrever e abrir provas sem internet
+- [ ] Guardar sozinho enquanto se escreve (hoje só ao carregar em **Salvar a prova**, com aviso ao sair)
+- [ ] Ver o papel também no celular de quem escreve (hoje só no PC; no celular baixa-se)
+- [ ] Juntar questões de várias provas, ou de um banco de questões próprio (hoje copia-se a prova inteira)
+- [ ] Cabeçalho da escola: logótipo, instruções e modelo próprio
+- [ ] Baixar em PDF
+- [ ] Mostrar a prova em Hoje, na Semana e no plano da aula em que se aplica
+- [ ] Abrir os arquivos no LibreOffice e no Google Docs (só foram vistos no Word)
 
 ### IA
 
@@ -82,6 +90,18 @@ Tudo o resto funciona sem ela.
 ### Coordenação
 
 - [ ] Visão da escola: chamadas por fazer, notas por lançar e alunos em risco
+
+### O que ficou de fora do que já está feito
+
+Por decidir se se faz, e quando. O das provas está em [Provas](#provas).
+
+- [ ] Planos de aula: escrever sem internet (hoje só se leem)
+- [ ] Anotações: ler e escrever sem internet; hoje não ficam no aparelho, por serem pessoais
+- [ ] Avaliações: apagar sem internet uma que já está no servidor
+- [ ] Cobrança: pagamentos parciais, vencimento diferente por aluno, valor por hora-aula ou por aluno
+- [ ] Cobrança: registar que já se mandou a mensagem, e confirmar sozinho que o Pix entrou
+- [ ] Alunos: ler a lista de um Excel (`.xlsx`); hoje pede-se CSV
+- [ ] Mudança de turma: levar as notas e as faltas para a turma nova
 
 ### Mais tarde
 
@@ -135,6 +155,7 @@ Depois:
 | Notas | Planilha, médias, recuperação, quanto precisa, copiar para o diário da escola | [#6](https://github.com/cristovaoolegario/app-professores/pull/6) |
 | Regras por escola | Períodos, média mínima, recuperação, limite de faltas | [#13](https://github.com/cristovaoolegario/app-professores/pull/13) |
 | Planos de aula | Tema e roteiro em minutos, ver durante a aula, copiar para outra | [#31](https://github.com/cristovaoolegario/app-professores/pull/31) |
+| Provas | Cinco tipos de questão, versão B, gabarito com erros comuns, baixar em Word, copiar de outra e pôr nas notas | [#35](https://github.com/cristovaoolegario/app-professores/pull/35) |
 | Anotações sobre os alunos | Depois da chamada ou na página do aluno; só o autor as vê | [#32](https://github.com/cristovaoolegario/app-professores/pull/32) |
 | Aulas particulares | Valor por aula, total do mês e pago; mensagem de cobrança com Pix e aviso de atraso | [#16](https://github.com/cristovaoolegario/app-professores/pull/16), [#34](https://github.com/cristovaoolegario/app-professores/pull/34) |
 | Sem internet | Chamada, notas, avaliações e conteúdo da aula, que seguem depois | [#17](https://github.com/cristovaoolegario/app-professores/pull/17), [#24](https://github.com/cristovaoolegario/app-professores/pull/24), [#27](https://github.com/cristovaoolegario/app-professores/pull/27) |

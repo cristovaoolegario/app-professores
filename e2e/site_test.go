@@ -175,9 +175,10 @@ func TestDemoFits(t *testing.T) {
 		fits("apresentação")
 		for i, path := range []string{"/hoje", "/semana", "/turmas", "/turmas?arquivadas", "/cobranca", "/ajustes", "/espacos/colegio/equipe",
 			class + "chamada", class + "notas", class + "notas?periodo=ano", class + "alunos", class + "alunos/7a-3", class + "aulas",
-			class + "plano?dia=2027-06-08&hora=10:20", class + "plano?dia=2027-06-08&hora=10:20&editar", class + "plano?dia=2027-06-15&hora=10:20"} {
+			class + "plano?dia=2027-06-08&hora=10:20", class + "plano?dia=2027-06-08&hora=10:20&editar", class + "plano?dia=2027-06-15&hora=10:20",
+			class + "provas", class + "provas/prova-1"} {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path) // outra query: abre a página de novo
-			must(t, expectUI.Locator(p.Locator("main h1").First()).ToBeVisible())
+			must(t, expectUI.Locator(p.Locator("main h1:visible").First()).ToBeVisible())
 			fits(path)
 			if path == class+"notas" { // o nome não encolhe até uma letra por linha
 				name, err := p.Locator("tbody th").First().BoundingBox()
@@ -310,4 +311,24 @@ func TestDemoRules(t *testing.T) {
 			t.Fatalf("caso %d, %+v:\ndemonstração %+v\nservidor     %+v", i, samples[i], got[i], want[i])
 		}
 	}
+}
+
+// Na demonstração também se escreve uma prova e se põe nas notas.
+func TestDemoExam(t *testing.T) {
+	t.Parallel()
+	p := newTab(t, phone, nil)
+	p.open(siteURL(t) + "demo/?livre#/espacos/colegio/materias/7a-matematica/provas")
+	p.sees(p.role("region", "Já aplicadas"), "já está nas notas")
+	p.click("button", "Criar uma prova")
+	must(t, p.field("Assunto").Fill("Revisão"))
+	_, err := p.field("Questões").SelectOption(pw.SelectOptionValues{Labels: &[]string{"Copiar de Frações equivalentes, 7º A"}})
+	must(t, err)
+	p.click("button", "Criar e escrever as questões")
+	p.sees(p.Locator(".sum"), "9 de 10 pontos Falta 1 ponto")
+	p.click("button", "Mais meio ponto na questão 1")
+	p.click("button", "Mais meio ponto na questão 1")
+	p.click("button", "Salvar a prova")
+	p.click("button", "Pôr nas notas")
+	p.click("link", "Abrir notas")
+	p.sees(p.Locator("main"), "Revisão")
 }
