@@ -15,7 +15,7 @@ import (
 func TestScreensOverHTTP(t *testing.T) {
 	t.Parallel()
 	c := newClient(t)
-	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes", "/espacos/x/materias/y/chamada", "/espacos/x/materias/y/alunos", "/espacos/x/materias/y/aulas", "/espacos/x/materias/y/plano"} {
+	for _, path := range []string{"/hoje", "/semana", "/turmas", "/ajustes", "/espacos/x/materias/y/chamada", "/espacos/x/materias/y/alunos", "/espacos/x/materias/y/alunos/z", "/espacos/x/materias/y/aulas", "/espacos/x/materias/y/plano"} {
 		if to := c.get(path, 303); to != "/entrar" {
 			t.Errorf("%s sem sessão levou a %q", path, to)
 		}

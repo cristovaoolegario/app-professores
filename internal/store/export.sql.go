@@ -160,6 +160,39 @@ func (q *Queries) ExportMembers(ctx context.Context) ([][]string, error) {
 	return items, nil
 }
 
+const exportNotes = `-- name: ExportNotes :many
+select array[coalesce((select string_agg(k.name, ', ' order by k.school_year, k.name)
+                         from enrollments e join classes k on k.workspace_id = e.workspace_id and k.id = e.class_id
+                        where e.workspace_id = n.workspace_id and e.student_id = n.student_id), ''),
+             coalesce(s.name, ''), to_char(n.held_on, 'DD/MM/YYYY'),
+             case n.kind when 'well' then 'Foi bem' when 'difficulty' then 'Dificuldade' when 'talk' then 'Conversa' else 'Outro' end,
+             n.body]::text[] as line
+  from student_notes n
+  left join students s on s.workspace_id = n.workspace_id and s.id = n.student_id
+ where n.workspace_id = cur_ws() order by s.name, n.student_id, n.held_on, n.created_at
+`
+
+// As anotações da própria pessoa. O nome falta se já não der aulas a esse aluno.
+func (q *Queries) ExportNotes(ctx context.Context) ([][]string, error) {
+	rows, err := q.db.Query(ctx, exportNotes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]string{}
+	for rows.Next() {
+		var line []string
+		if err := rows.Scan(&line); err != nil {
+			return nil, err
+		}
+		items = append(items, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportPlans = `-- name: ExportPlans :many
 select array[k.name, k.school_year::text, c.subject, to_char(p.held_on, 'DD/MM/YYYY'), to_char(p.starts_at, 'HH24:MI'), p.theme,
              coalesce((select string_agg((s->>'minutes') || ' min: ' || (s->>'title') || case when s->>'text' = '' then '' else ' (' || (s->>'text') || ')' end, E'\n' order by n)

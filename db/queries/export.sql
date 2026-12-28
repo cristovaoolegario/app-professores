@@ -96,3 +96,15 @@ select array[k.name, k.school_year::text, c.subject, to_char(p.held_on, 'DD/MM/Y
   join courses c on c.workspace_id = p.workspace_id and c.id = p.course_id
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
  where p.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, p.held_on, p.starts_at;
+
+-- name: ExportNotes :many
+-- As anotações da própria pessoa. O nome falta se já não der aulas a esse aluno.
+select array[coalesce((select string_agg(k.name, ', ' order by k.school_year, k.name)
+                         from enrollments e join classes k on k.workspace_id = e.workspace_id and k.id = e.class_id
+                        where e.workspace_id = n.workspace_id and e.student_id = n.student_id), ''),
+             coalesce(s.name, ''), to_char(n.held_on, 'DD/MM/YYYY'),
+             case n.kind when 'well' then 'Foi bem' when 'difficulty' then 'Dificuldade' when 'talk' then 'Conversa' else 'Outro' end,
+             n.body]::text[] as line
+  from student_notes n
+  left join students s on s.workspace_id = n.workspace_id and s.id = n.student_id
+ where n.workspace_id = cur_ws() order by s.name, n.student_id, n.held_on, n.created_at;

@@ -51,6 +51,17 @@ const plans = [
     [15, "Conversa", "O que comeram hoje e de onde veio."], [50, "Jogo das cartas", "Montar três cadeias por grupo."], [35, "Registro", "Desenhar uma cadeia no caderno."]],
 ];
 
+// O que a Marina já anotou sobre alguns alunos.
+const notes = [
+  ["7a-3", "2027-06-01", "difficulty", "Na lista, trocou o sinal ao passar o número para o outro lado. Retomar com a balança."],
+  ["7a-3", "2027-05-20", "talk", "Pediu para sentar mais à frente. Combinamos que fica lá até o fim do bimestre."],
+  ["7a-3", "2027-05-06", "well", "Trouxe a primeira lição completa do bimestre."],
+  ["7a-4", "2027-06-01", "well", "Explicou as frações para a dupla dela, com desenhos."],
+  ["7a-7", "2027-05-27", "difficulty", "Não terminou a lista de exercícios. Diz que não entendeu o enunciado."],
+  ["8b-7", "2027-06-04", "talk", "Conversamos sobre as faltas. Vai trazer o caderno para copiar o que perdeu."],
+  ["davi-1", "2027-06-07", "well", "Resolveu sozinho os cinco problemas."],
+];
+
 const isoWeekday = (iso) => parse(iso).getDay() || 7;
 
 // newYear monta o ano até à hora da demonstração, no feitio das tabelas do banco.
@@ -68,6 +79,7 @@ export function newYear() {
     classes: [], courses: [], students: [], slots: [], terms: [], daysOff: [], lessons: [], marks: {}, assessments: [], scores: {}, prices: [], payments: [], plans: plans.map(([ws, course_id, day, from, theme, bring, ...steps], i) => ({
       ws, course_id, day, starts_at: `${from}:00`, theme, bring, rev: `plano-${i}`, steps: steps.map(([minutes, title, text]) => ({ title, minutes, text })) })),
   };
+  db.notes = notes.map(([student_id, held_on, kind, body], i) => ({ id: `anotacao-${i}`, student_id, held_on, kind, body, rev: `v${i}` }));
   for (const ws of ["colegio", "bairro"]) {
     bimesters.forEach(([starts_on, ends_on], i) => db.terms.push({ ws, id: `${ws}-${i + 1}`, school_year: 2027, number: i + 1, starts_on, ends_on }));
   }

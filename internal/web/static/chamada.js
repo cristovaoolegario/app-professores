@@ -1,4 +1,5 @@
-import { api } from "./api.js";
+import { noteAbout } from "./anotar.js";
+import { api, isOffline } from "./api.js";
 import { cancelLesson, editLesson } from "./aula.js";
 import { addDays, hour, isoDate, longDay, minutes, noClass, parse, periodLength } from "./dates.js";
 import { fill, h, icon } from "./dom.js";
@@ -129,7 +130,26 @@ export async function show(main, me) {
   const done = h("p", { class: "done", role: "status", tabindex: "-1" });
   const undoButton = h("button", { class: "button", type: "button", onclick: revert }, "Desfazer");
   const content = contentField();
-  const after = h("div", { class: "after" }, h("div", { class: "result" }, done, undoButton), content.element);
+  const after = h("div", { class: "after" }, h("div", { class: "result" }, done, undoButton), content.element, mine && noteSection());
+
+  // Com a chamada feita, é a hora de anotar o que aconteceu com alguém.
+  function noteSection() {
+    const status = h("p", { role: "status" });
+    const write = h("button", { class: "button", type: "button", onclick: () => noteAbout({
+      space, group: lesson.class_name, draft: { held_on: day },
+      students: present.map((s) => ({ id: s.id, name: s.name, number: s.roll_number,
+        hint: { absent: day === today ? "Faltou hoje" : "Faltou", justified: "Falta justificada" }[marks[s.id]] })),
+      onSaved: (s) => fill(status, `Anotação salva em ${s.name}. `, h("a", { href: place.path.replace(/chamada$/, `alunos/${s.id}`) }, "Ver o aluno")),
+    }) }, "Anotar sobre um aluno");
+    const offline = h("p", { class: "muted" }, "Para anotar sobre um aluno, é preciso internet.");
+    const draw = () => {
+      write.hidden = isOffline();
+      offline.hidden = !isOffline();
+    };
+    addEventListener("rede", draw);
+    draw();
+    return h("div", { class: "noting" }, write, offline, status);
+  }
 
   function set(id, mark) {
     if (saving) return;

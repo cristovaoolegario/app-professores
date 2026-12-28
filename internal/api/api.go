@@ -60,6 +60,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	for _, path := range []string{"/hoje", "/semana", "/turmas", "/cobranca", "/ajustes",
 		"/espacos/{ws}/materias/{id}/chamada", "/espacos/{ws}/materias/{id}/notas",
 		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/materias/{id}/aulas",
+		"/espacos/{ws}/materias/{id}/alunos/{student}",
 		"/espacos/{ws}/materias/{id}/plano", "/espacos/{ws}/equipe"} {
 		mux.HandleFunc("GET "+path, s.screen)
 	}
@@ -116,6 +117,10 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("POST "+ws+"/courses/{id}/assessments", s.workspace(createAssessment))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/summary", s.workspace(courseSummary))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/scores", s.workspace(listScores))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/notes", s.workspace(countNotes))
+	mux.HandleFunc("GET "+ws+"/students/{student}/notes", s.workspace(listNotes))
+	mux.HandleFunc("PUT "+ws+"/students/{student}/notes/{id}", s.workspace(putNote))
+	mux.HandleFunc("DELETE "+ws+"/students/{student}/notes/{id}", s.workspace(deleteNote))
 	mux.HandleFunc("GET "+ws+"/lessons/{id}/attendance", s.workspace(getAttendance))
 	mux.HandleFunc("PUT "+ws+"/lessons/{id}/attendance", s.workspace(putAttendance))
 	mux.HandleFunc("DELETE "+ws+"/lessons/{id}/attendance", s.workspace(deleteAttendance))
@@ -135,6 +140,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("PATCH "+ws+"/classes/{id}/students/{student}", s.workspace(patchEnrollment))
 	mux.HandleFunc("POST "+ws+"/classes/{id}/students/{student}/transfer", s.workspace(transferStudent))
 	mux.HandleFunc("PATCH "+ws+"/students/{id}", s.workspace(patchStudent))
+	mux.HandleFunc("GET "+ws+"/students/{student}/records", s.workspace(studentRecords))
 	mux.HandleFunc("DELETE "+ws+"/students/{id}", s.workspace(deleteStudent))
 	mux.HandleFunc("PATCH "+ws+"/courses/{id}", s.workspace(patchCourse))
 	mux.HandleFunc("DELETE "+ws+"/courses/{id}", s.workspace(deleteCourse))
