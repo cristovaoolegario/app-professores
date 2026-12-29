@@ -42,7 +42,8 @@ Medido até agora só com fotos **simuladas** em computador, 240 fáceis e 240 d
 As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que perguntar é o que se quer. O leitor foi afinado com fotos deste mesmo simulador, por isso estes números dizem que a conta está certa, e não que lê papel a sério.
 
 - [x] Cartão, leitor e medição
-- [ ] **Medir com papel e celular**: imprimir 20 cartões, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se programam as telas
+- [ ] **Medir com papel e celular**: imprimir 20 cartões, 10 em pé e 10 deitados, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se programam as telas
+- [ ] **Cartão em pé**, antes do teste com papel: código em duas linhas, porque a faixa atual (151 mm) não cabe em 128; duas colunas de 15 questões; o leitor reconhece sozinho qual dos dois formatos está na foto; repetir a medição com fotos simuladas
 - [ ] Afinar o leitor com essas fotos, e guardar algumas, sem nomes, como teste
 - [ ] Experimentar em celulares fracos e no Safari do iPhone (só se testou no Chromium)
 - [ ] Impressoras fracas, papel amassado ou reciclado e fotocópias dos cartões
@@ -64,6 +65,7 @@ Telas desenhadas para celular e PC, à espera de aprovação; nada programado. O
 O que o desenho propõe, por aprovar:
 
 - Um cartão por aluno, dois por folha, só com as questões de marcar; as versões A e B alternam pela lista, ou vai a A para todos.
+- Cartão em pé (128 × 180 mm, com "Em pé" já escolhido) ou deitado (180 × 128 mm), à escolha ao imprimir. Se o teste em papel mostrar que um lê pior, fica só o outro.
 - Dúvida, foto que não se lê e questão aberta sem pontos seguram só a nota desse aluno; as outras podem ser lançadas.
 - Quando o aluno já tem nota na planilha, fica a que lá está, a não ser que o professor escolha trocar.
 - As fotos ficam só no aparelho onde foram tiradas e apagam-se ao lançar as notas. As respostas lidas guardam-se, por isso dá para acabar no PC, mas sem ver a foto.
