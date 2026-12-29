@@ -10,13 +10,13 @@ Atualizado em 29/12/2026.
 
 | | |
 | --- | --- |
-| A seguir | Medir o cartão-resposta com fotos de papel, e decidir se se passa às telas |
+| A seguir | Aprovar as telas da correção por fotos, e medir o cartão-resposta com fotos de papel antes de as programar |
 | Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
 | O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
 
 ## Ordem proposta
 
-1. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
+1. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se programam as telas se a leitura for fiável.
 2. **Conector de IA** para provas, planos e pareceres.
 3. Correção pela câmera e Raio-X da prova.
 4. Visão da coordenação e conselho de classe.
@@ -42,7 +42,7 @@ Medido até agora só com fotos **simuladas** em computador, 240 fáceis e 240 d
 As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que perguntar é o que se quer. O leitor foi afinado com fotos deste mesmo simulador, por isso estes números dizem que a conta está certa, e não que lê papel a sério.
 
 - [x] Cartão, leitor e medição
-- [ ] **Medir com papel e celular**: imprimir 20 cartões, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se passa às telas
+- [ ] **Medir com papel e celular**: imprimir 20 cartões, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se programam as telas
 - [ ] Afinar o leitor com essas fotos, e guardar algumas, sem nomes, como teste
 - [ ] Experimentar em celulares fracos e no Safari do iPhone (só se testou no Chromium)
 - [ ] Impressoras fracas, papel amassado ou reciclado e fotocópias dos cartões
@@ -58,6 +58,27 @@ As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que per
 - [ ] Aviso de cartões por corrigir em Hoje
 - [ ] Decidir se as fotos se guardam, e por quanto tempo. Para ler não é preciso: a foto não sai do aparelho
 - [ ] Depois das telas, tirar o ensaio do site
+
+Telas desenhadas para celular e PC, à espera de aprovação; nada programado. O teste com papel continua por fazer, e o que ele mostrar pode mudar as telas.
+
+O que o desenho propõe, por aprovar:
+
+- Um cartão por aluno, dois por folha, só com as questões de marcar; as versões A e B alternam pela lista, ou vai a A para todos.
+- Dúvida, foto que não se lê e questão aberta sem pontos seguram só a nota desse aluno; as outras podem ser lançadas.
+- Quando o aluno já tem nota na planilha, fica a que lá está, a não ser que o professor escolha trocar.
+- As fotos ficam só no aparelho onde foram tiradas e apagam-se ao lançar as notas. As respostas lidas guardam-se, por isso dá para acabar no PC, mas sem ver a foto.
+
+Ficou de fora do desenho:
+
+- [ ] Digitar as respostas de um cartão que não se lê (no desenho, a nota põe-se à mão em Notas)
+- [ ] Pontos de questões de completar e de associar: tratam-se como a aberta, falta desenhar com várias de uma vez
+- [ ] Aviso de cartões por corrigir em Hoje, e o botão Corrigir na lista de provas
+- [ ] Imprimir o cartão de um só aluno, ou cartões sem nome para quem entrou depois
+- [ ] Duas fotos do mesmo aluno, e cartão de outra prova ou de outra turma
+- [ ] Trocar o aluno ou a versão quando o cartão foi entregue à pessoa errada
+- [ ] Fotografar sem internet e enviar as respostas depois
+- [ ] Apagar as fotos quando o professor nunca chega a lançar as notas
+- [ ] Mostrar ao aluno ou à família o cartão corrigido
 
 O código do cartão leva só um número, sem nome nem turma. Só serve para questões de marcar: corrigir respostas abertas, escritas à mão, não está previsto; seria uma decisão nova.
 
