@@ -32,18 +32,23 @@ As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2
 
 O maior risco técnico do plano. Há um protótipo, à parte das telas: [`site/cartao`](../site/cartao), em `/cartao/` no site. Imprime cartões de ensaio, lê as fotos no próprio aparelho e conta certas, dúvidas e erros. Um erro é o leitor ter a certeza e enganar-se; é o número que tem de ficar em zero.
 
-Medido até agora só com fotos **simuladas** em computador, 240 fáceis e 240 difíceis (tortas, com sombra, desfoque e papel curvo), 30 questões cada:
+Medido até agora só com fotos **simuladas** em computador, de cada formato 240 fáceis e 240 difíceis (tortas, com sombra, desfoque e papel curvo), 30 questões cada:
 
 | Fotos | Cartões por ler | Dúvidas | Erros |
 | --- | --- | --- | --- |
-| Fáceis | 0 | 0 | 0 |
-| Difíceis | 12 (5%) | 1,8% | 0 |
+| Em pé, fáceis | 0 | 0 | 0 |
+| Em pé, difíceis | 9 (3,8%) | 1,8% | 0 |
+| Deitado, fáceis | 0 | 0 | 0 |
+| Deitado, difíceis | 6 (2,5%) | 1,3% | 0 |
+
+Os dois têm os mesmos pontos por milímetro na foto. Que o cartão em pé encha melhor a foto do celular, e se leia melhor por isso, é o que falta ver com papel.
 
 As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que perguntar é o que se quer. O leitor foi afinado com fotos deste mesmo simulador, por isso estes números dizem que a conta está certa, e não que lê papel a sério.
 
 - [x] Cartão, leitor e medição
+- [x] Cartão em pé, com o código em duas linhas; o leitor reconhece sozinho o formato
+- [ ] **Decidir o desenho do cartão** antes de imprimir o ensaio: ver [O cartão numa prova de escola](#o-cartão-numa-prova-de-escola)
 - [ ] **Medir com papel e celular**: imprimir 20 cartões, 10 em pé e 10 deitados, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se programam as telas
-- [ ] **Cartão em pé**, antes do teste com papel: código em duas linhas, porque a faixa atual (151 mm) não cabe em 128; duas colunas de 15 questões; o leitor reconhece sozinho qual dos dois formatos está na foto; repetir a medição com fotos simuladas
 - [ ] Afinar o leitor com essas fotos, e guardar algumas, sem nomes, como teste
 - [ ] Experimentar em celulares fracos e no Safari do iPhone (só se testou no Chromium)
 - [ ] Impressoras fracas, papel amassado ou reciclado e fotocópias dos cartões
@@ -83,6 +88,22 @@ Ficou de fora do desenho:
 - [ ] Mostrar ao aluno ou à família o cartão corrigido
 
 O código do cartão leva só um número, sem nome nem turma. Só serve para questões de marcar: corrigir respostas abertas, escritas à mão, não está previsto; seria uma decisão nova.
+
+#### O cartão numa prova de escola
+
+O cartão tem tamanho fixo, pensado para 30 questões. Numa prova de sete ou oito fica quase vazio e parece uma folha de vestibular. Comparado em 29/12/2026 com outros:
+
+- [Gradepen](https://www.gradepen.com): o gabarito vai na própria prova, na primeira página, logo depois do cabeçalho; recomenda até 20 questões.
+- [Auto Multiple Choice](https://amc-documentation-fa0416.gitlab.io/doc/latex), de código aberto: as marcas ficam junto de cada questão, ou todas no fim; nas abertas, o professor marca os pontos no papel e a leitura soma-os.
+- [ZipGrade](https://www.zipgrade.com/forms/): folhas à parte, de 20, 50 ou 100 questões, e um assistente para folhas próprias.
+- [Profez](https://profez.com.br/correcao-automatica-de-provas): cartão à parte, com um código que identifica o aluno.
+
+Propostas, por decidir; nada programado:
+
+- [ ] Cartão à medida: a altura segue o número de questões
+- [ ] Cartão na primeira página da prova, depois do cabeçalho; o cartão à parte fica para provas compridas
+- [ ] O aluno marca o número da chamada, para a mesma prova se poder fotocopiar para a turma toda
+- [ ] Linha "só para o professor", com os pontos de cada questão aberta, lida na mesma foto
 
 ### Raio-X da prova
 
