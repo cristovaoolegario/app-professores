@@ -63,6 +63,7 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 		"/espacos/{ws}/materias/{id}/alunos", "/espacos/{ws}/materias/{id}/aulas",
 		"/espacos/{ws}/materias/{id}/alunos/{student}",
 		"/espacos/{ws}/materias/{id}/provas", "/espacos/{ws}/materias/{id}/provas/{exam}",
+		"/espacos/{ws}/materias/{id}/pareceres", "/espacos/{ws}/materias/{id}/pareceres/{student}",
 		"/espacos/{ws}/materias/{id}/plano", "/espacos/{ws}/equipe"} {
 		mux.HandleFunc("GET "+path, s.screen)
 	}
@@ -123,6 +124,9 @@ func New(pool *pgxpool.Pool, cfg Config, log *slog.Logger) http.Handler {
 	mux.HandleFunc("DELETE "+ws+"/exams/{id}", s.workspace(deleteExam))
 	mux.HandleFunc("PUT "+ws+"/exams/{id}/grades", s.workspace(gradeExam))
 	mux.HandleFunc("GET "+ws+"/exams/{id}/{file}", s.workspace(downloadExam))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/reports/{term}", s.workspace(listReports))
+	mux.HandleFunc("PUT "+ws+"/courses/{id}/reports/{term}/{student}", s.workspace(putReport))
+	mux.HandleFunc("GET "+ws+"/courses/{id}/reports/{term}/{file}", s.workspace(downloadReports))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/assessments", s.workspace(listAssessments))
 	mux.HandleFunc("POST "+ws+"/courses/{id}/assessments", s.workspace(createAssessment))
 	mux.HandleFunc("GET "+ws+"/courses/{id}/summary", s.workspace(courseSummary))

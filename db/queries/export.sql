@@ -132,3 +132,13 @@ select array[k.name, k.school_year::text, c.subject, coalesce(to_char(e.held_on,
   join classes k on k.workspace_id = c.workspace_id and k.id = c.class_id
   left join lateral jsonb_array_elements(e.questions) with ordinality as y(q, n) on true
  where e.workspace_id = cur_ws() order by k.school_year, k.name, k.id, c.subject, c.id, e.held_on, e.created_at, e.id, n;
+
+-- name: ExportReports :many
+select array[k.name, k.school_year::text, c.subject, t.number::text, s.name,
+             case when r.ready then 'Pronto' else 'Rascunho' end, r.body]::text[] as line
+  from reports r
+  join terms t on t.workspace_id = r.workspace_id and t.id = r.term_id
+  join courses c on c.workspace_id = r.workspace_id and c.id = r.course_id
+  join classes k on k.workspace_id = r.workspace_id and k.id = r.class_id
+  join students s on s.workspace_id = r.workspace_id and s.id = r.student_id
+ where r.workspace_id = cur_ws() and r.body <> '' order by k.school_year, k.name, k.id, c.subject, c.id, t.number, s.name, s.id;

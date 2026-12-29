@@ -329,7 +329,8 @@ func TestScreensFit(t *testing.T) {
 	for _, width := range []int{320, 390, 768, 900, 1100, 1440} {
 		p := newTab(t, screen{"", width, 800}, m.client)
 		p.at("2027-06-08 06:30")
-		for _, path := range []string{"/hoje", "/ajustes", team(m.school), "/semana", "/turmas", "/turmas?arquivadas", "/cobranca?mes=2027-06", m.screen("alunos"), m.tuesday(), m.screen("aulas"), m.screen("plano?dia=2027-06-08&hora=07:30"), m.screen("plano?dia=2027-06-08&hora=07:30&editar"), m.screen("notas"), m.screen("notas") + "?periodo=ano"} {
+		for _, path := range []string{"/hoje", "/ajustes", team(m.school), "/semana", "/turmas", "/turmas?arquivadas", "/cobranca?mes=2027-06", m.screen("alunos"), m.tuesday(), m.screen("aulas"), m.screen("plano?dia=2027-06-08&hora=07:30"), m.screen("plano?dia=2027-06-08&hora=07:30&editar"), m.screen("notas"), m.screen("notas") + "?periodo=ano",
+			m.screen("pareceres"), m.screen("pareceres/" + m.studentID("Caio Ferraz"))} {
 			p.open(path)
 			must(t, expectUI.Locator(p.GetByRole("heading").First()).ToBeVisible())
 			over, err := p.Evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")

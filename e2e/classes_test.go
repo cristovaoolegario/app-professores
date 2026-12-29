@@ -204,14 +204,14 @@ func TestScreenClasses(t *testing.T) {
 			p.open("/turmas")
 			p.sees(p.Locator(".groups-head"), "2 turmas, 6 alunos e 1 aula particular.")
 			want := []string{
-				"7º A Hoje, 7:30 Matemática, 3 alunos Faltam 2 notas: Prova bimestral Chamada Notas Alunos Aulas Provas",
-				"8º B Hoje, 9:30 Álgebra, 3 alunos Chamada de ontem por fazer Chamada Notas Alunos Aulas Provas",
+				"7º A Hoje, 7:30 Matemática, 3 alunos Faltam 2 notas: Prova bimestral Chamada Notas Alunos Aulas Provas Pareceres",
+				"8º B Hoje, 9:30 Álgebra, 3 alunos Chamada de ontem por fazer Chamada Notas Alunos Aulas Provas Pareceres",
 				"Lia Hoje, 16:30 Reforço, 3 alunos Chamada Notas Alunos Aulas Provas",
 			}
 			if s == desktop {
 				want = []string{
-					"7º A Próxima aula Hoje, 7:30 Colégio Exemplo Matemática, 3 alunos Ninguém abaixo de 6,0 no 2º período Faltam 2 notas: Prova bimestral Chamada Notas Alunos Aulas Provas",
-					"8º B Próxima aula Hoje, 9:30 Colégio Exemplo Álgebra, 3 alunos Chamada de ontem por fazer Chamada Notas Alunos Aulas Provas",
+					"7º A Próxima aula Hoje, 7:30 Colégio Exemplo Matemática, 3 alunos Ninguém abaixo de 6,0 no 2º período Faltam 2 notas: Prova bimestral Chamada Notas Alunos Aulas Provas Pareceres",
+					"8º B Próxima aula Hoje, 9:30 Colégio Exemplo Álgebra, 3 alunos Chamada de ontem por fazer Chamada Notas Alunos Aulas Provas Pareceres",
 					"Lia Próxima aula Hoje, 16:30 Aula particular Reforço, 3 alunos Tudo em dia Chamada Notas Alunos Aulas Provas",
 				}
 			}

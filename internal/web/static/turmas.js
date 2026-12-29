@@ -76,7 +76,8 @@ function card(c, color, now) {
     h("div", { class: "notices" }, c.notices.map((n) => h("span", { class: "tag missing" }, n)),
       !c.notices.length && h("span", { class: "pc-only" }, "Tudo em dia")),
     h("div", { class: "links" }, h("a", { href: `${c.link}/chamada` }, "Chamada"), h("a", { href: `${c.link}/notas` }, "Notas"),
-      h("a", { href: `${c.link}/alunos` }, "Alunos"), h("a", { href: `${c.link}/aulas` }, "Aulas"), h("a", { href: `${c.link}/provas` }, "Provas")));
+      h("a", { href: `${c.link}/alunos` }, "Alunos"), h("a", { href: `${c.link}/aulas` }, "Aulas"), h("a", { href: `${c.link}/provas` }, "Provas"),
+      !isPrivate(c) && h("a", { href: `${c.link}/pareceres` }, "Pareceres")));
 }
 
 async function archived(main, me, reload) {

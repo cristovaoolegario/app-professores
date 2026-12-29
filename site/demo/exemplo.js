@@ -62,6 +62,15 @@ const notes = [
   ["davi-1", "2027-06-07", "well", "Resolveu sozinho os cinco problemas."],
 ];
 
+// Os pareceres que a Marina já escreveu. ready = pronto.
+const reports = [
+  ["7a-3", 1, true, "Caio participa quando a tarefa é em dupla e faz boas perguntas. Precisa treinar a tabuada e trazer as lições completas."],
+  ["7a-1", 2, true, "Alice resolve problemas com segurança e explica bem o caminho que usou. Ajuda os colegas da dupla sem dar a resposta."],
+  ["7a-2", 2, true, "Bento melhorou muito a organização do caderno neste bimestre. Para o próximo, pode arriscar mais nos problemas com duas contas seguidas."],
+  ["7a-4", 2, true, "Clara domina as frações e gosta de as explicar. Explicou as frações para a dupla dela, com desenhos."],
+  ["7a-3", 2, false, "Caio entende melhor as equações quando usa a balança de pratos. Trouxe a primeira lição completa do bimestre."],
+];
+
 // As questões das provas. right = a certa; mistake = o que errou quem a marcou.
 const questions = {
   fractions: [
@@ -99,6 +108,7 @@ export function newYear() {
   };
   db.receiving = { pix_kind: "email", pix_key: "marina@exemplo.com", pix_name: "Marina Alves", pix_city: "São Paulo", due_day: 10 };
   db.notes = notes.map(([student_id, held_on, kind, body], i) => ({ id: `anotacao-${i}`, student_id, held_on, kind, body, rev: `v${i}` }));
+  db.reports = reports.map(([student_id, term, ready, body], i) => ({ course_id: "7a-matematica", term_id: `colegio-${term}`, student_id, ready, body, rev: `r${i}` }));
   db.exams = exams.map(([course_id, held_on, topic, set, assessment_id = null], i) => ({ ws: "colegio", id: `prova-${i + 1}`, course_id, topic, held_on, max_score: 1000, assessment_id, rev: `p${i}`,
     questions: (questions[set] ?? []).map((q) => ({ answer: "", lines: 0, solution: "", options: [], ...q })) }));
   for (const ws of ["colegio", "bairro"]) {

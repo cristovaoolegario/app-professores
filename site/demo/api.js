@@ -20,7 +20,7 @@ const key = "demo-dados";
 function load() {
   try {
     const saved = !picture && JSON.parse(sessionStorage.getItem(key));
-    if (saved?.exams) return saved;
+    if (saved?.reports) return saved;
   } catch { /* começa de novo */ }
   return newYear();
 }
@@ -130,6 +130,21 @@ function summary(ws, course) {
       forecast: { average: yearAverage(all), ...project(all, terms.length, settings.pass_mark) }, absences: absencesOf(ws, course, s.id),
     };
   });
+}
+
+// reports junta os pareceres de um período ao que ajuda a escrevê-los, como internal/api/reports.go.
+function reports(ws, course, term) {
+  const inTerm = ({ held_on: day }) => day >= term.starts_on && day <= term.ends_on;
+  const given = db.lessons.filter((l) => l.course_id === course.id && l.attendance_taken_at && inTerm(l));
+  return summary(ws, course).map(({ student_id, name, roll_number, left_on, terms }) => {
+    const sums = { absent: 0, justified: 0 };
+    for (const l of given) if (db.marks[l.id]?.[student_id]) sums[db.marks[l.id][student_id]] += l.periods;
+    const saved = db.reports.find((r) => r.course_id === course.id && r.term_id === term.id && r.student_id === student_id);
+    return { student_id, name, roll_number, left: left_on, average: terms.find((t) => t.number === term.number).average,
+      missed: countAbsences(sums.absent, sums.justified, course.planned_periods, db.workspaces.find((w) => w.id === ws)).counted,
+      given: given.reduce((n, l) => n + l.periods, 0), notes: db.notes.filter((n) => n.student_id === student_id && inTerm(n)).length,
+      report: saved ? { ...pick(saved, "body", "ready", "rev"), author: db.me.name } : null };
+  }).filter((r) => r.report || !r.left);
 }
 
 // Uma conta vence no mês seguinte, no dia que o professor escolheu.
@@ -308,6 +323,12 @@ const routes = [
     const exam = find(db.exams, ws, id);
     exam.assessment_id ??= add(db.assessments, { ws, id: newId(), course_id: exam.course_id, term_id, kind: "regular", title: exam.topic, held_on: exam.held_on, weight, max_score: exam.max_score }).id;
     return pick(exam, "assessment_id");
+  }],
+  ["GET", "/courses/:/reports/:", (ws, [id, term]) => reports(ws, find(db.courses, ws, id), find(db.terms, ws, term))],
+  ["PUT", "/courses/:/reports/:/:", (ws, [course_id, term_id, student_id], { base, ...body }) => {
+    const old = db.reports.find((r) => r.course_id === course_id && r.term_id === term_id && r.student_id === student_id);
+    if ((old?.rev ?? null) !== base) fail(412);
+    return pick(Object.assign(old ?? add(db.reports, { course_id, term_id, student_id }), body, { rev: newId() }), "rev");
   }],
   ["GET", "/courses/:/scores", (ws, [id]) => db.assessments.filter((a) => a.course_id === id).flatMap((a) => db.students
     .filter((s) => db.scores[`${a.id} ${s.id}`] !== undefined).map((s) => ({ assessment_id: a.id, student_id: s.id, value: db.scores[`${a.id} ${s.id}`] })))],

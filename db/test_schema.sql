@@ -140,11 +140,28 @@ delete from assessments;
 select rows_are($$ select 1 from exams where assessment_id is null and course_id is not null $$, 1);
 rollback to before_delete;
 
+-- Pareceres: a Ana escreve os da matéria dela, um por aluno e período.
+insert into reports (workspace_id, course_id, class_id, term_id, student_id, author_id, body) values
+  (cur_ws(), '40000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-00000000007a', '20000000-0000-0000-0000-000000000001',
+   '50000000-0000-0000-0000-000000000001', cur_user(), 'Participa.');
+select refuses($$ insert into reports (workspace_id, course_id, class_id, term_id, student_id, author_id, body)
+  select workspace_id, course_id, class_id, term_id, student_id, author_id, body from reports $$, '23505');
+select refuses($$ insert into reports (workspace_id, course_id, class_id, term_id, student_id, author_id, body)
+  select workspace_id, course_id, class_id, term_id, '50000000-0000-0000-0000-000000000002', author_id, body from reports $$, '23503'); -- aluno de outra turma
+select refuses($$ insert into reports (workspace_id, course_id, class_id, term_id, student_id, author_id, body)
+  values (cur_ws(), '40000000-0000-0000-0000-0000000000b1', '30000000-0000-0000-0000-00000000008a', '20000000-0000-0000-0000-000000000001',
+          '50000000-0000-0000-0000-000000000002', cur_user(), 'x') $$, '42501'); -- matéria de outro
+select refuses($$ update reports set author_id = '00000000-0000-0000-0000-0000000000b1' $$, '42501');
+select refuses($$ update reports set body = '', ready = true $$, '23514');
+
 -- Bruno não vê nem altera o diário da Ana, mesmo sabendo os IDs.
 select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
 select rows_are($$ select 1 from lesson_plans $$, 0);
 select rows_are($$ select 1 from exams $$, 0);
 select rows_are($$ delete from exams $$, 0);
+select rows_are($$ select 1 from reports $$, 0);
+select rows_are($$ update reports set body = 'x' $$, 0);
+select rows_are($$ delete from reports $$, 0);
 select rows_are($$ select 1 from student_notes $$, 0);
 select rows_are($$ delete from student_notes $$, 0);
 select rows_are($$ delete from lesson_plans $$, 0);
@@ -172,6 +189,19 @@ select rows_are($$ delete from lesson_plans $$, 0);
 select rows_are($$ select 1 from exams $$, 1);
 select rows_are($$ update exams set topic = 'x' $$, 0);
 select rows_are($$ delete from exams $$, 0);
+-- Um rascunho não o vê; um pronto lê, mas não o muda.
+select rows_are($$ select 1 from reports $$, 0);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000a1', true);
+select rows_are($$ update reports set ready = true $$, 1);
+select rows_are($$ delete from reports $$, 0);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000b1', true);
+select rows_are($$ select 1 from reports $$, 0);
+select set_config('app.user_id', '00000000-0000-0000-0000-0000000000c0', true);
+select rows_are($$ select 1 from reports where ready $$, 1);
+select rows_are($$ update reports set body = 'x' $$, 0);
+select rows_are($$ delete from reports $$, 0);
+select rows_are($$ select 1 where student_has_reports('50000000-0000-0000-0000-000000000001') $$, 0); -- só o admin o pergunta
+select rows_are($$ select 1 where class_has_reports('30000000-0000-0000-0000-00000000007a') $$, 1);
 -- Corrige o horário: o plano, que não pode escrever, muda com ele.
 update timetable_slots set weekday = 4, starts_at = '09:00' where id = '61000000-0000-0000-0000-000000000001';
 select rows_are($$ select 1 from lesson_plans where held_on = '2027-02-11' and starts_at = '09:00' and theme = 'Decimais' $$, 1);
@@ -274,6 +304,7 @@ select rows_are($$ select 1 from history where action = 'role_changed' $$, 3);
 -- O admin sabe que há anotações, mas não as lê.
 select rows_are($$ select 1 where student_has_notes('50000000-0000-0000-0000-000000000001') $$, 1);
 select rows_are($$ select 1 from student_notes $$, 0);
+select rows_are($$ select 1 where student_has_reports('50000000-0000-0000-0000-000000000001') $$, 1);
 select refuses($$ delete from history $$, '42501');
 select refuses($$ update history set action = 'x' $$, '42501');
 select refuses($$ insert into history (workspace_id, action) values (cur_ws(), 'x') $$, '42501');
@@ -291,6 +322,7 @@ select rows_are($$ select 1 from classes $$, 0);
 select rows_are($$ select 1 from students $$, 0);
 select rows_are($$ select 1 from scores $$, 0);
 select rows_are($$ update lessons set topic = 'x' $$, 0);
+select rows_are($$ select 1 from reports $$, 0);
 select rows_are($$ select 1 from student_notes $$, 0);
 select set_config('app.workspace_id', '10000000-0000-0000-0000-000000000002', true);
 select rows_are($$ select 1 from classes $$, 1);

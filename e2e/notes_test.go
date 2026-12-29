@@ -180,7 +180,7 @@ func TestNotesExportAndDeletion(t *testing.T) {
 		t.Errorf("Júlia: %v", r)
 	}
 	m.note(julia+"/notes", "2027-06-08", "well", "Da Júlia")
-	if r := call[obj](m.admin, "GET", julia+"/records", nil, 200); len(r) != 2 || r["diary"] != false || r["notes"] != true {
+	if r := call[obj](m.admin, "GET", julia+"/records", nil, 200); len(r) != 3 || r["reports"] != false || r["diary"] != false || r["notes"] != true {
 		t.Errorf("Júlia: %v", r)
 	}
 	call[obj](m.client, "GET", julia+"/records", nil, 403)

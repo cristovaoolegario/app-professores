@@ -176,7 +176,8 @@ func TestDemoFits(t *testing.T) {
 		for i, path := range []string{"/hoje", "/semana", "/turmas", "/turmas?arquivadas", "/cobranca", "/ajustes", "/espacos/colegio/equipe",
 			class + "chamada", class + "notas", class + "notas?periodo=ano", class + "alunos", class + "alunos/7a-3", class + "aulas",
 			class + "plano?dia=2027-06-08&hora=10:20", class + "plano?dia=2027-06-08&hora=10:20&editar", class + "plano?dia=2027-06-15&hora=10:20",
-			class + "provas", class + "provas/prova-1"} {
+			class + "provas", class + "provas/prova-1",
+			class + "pareceres", class + "pareceres/7a-3", class + "pareceres/7a-1"} {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path) // outra query: abre a página de novo
 			must(t, expectUI.Locator(p.Locator("main h1:visible").First()).ToBeVisible())
 			fits(path)
@@ -204,13 +205,14 @@ func TestDemoFooterKeepsFocus(t *testing.T) {
 			class + "8b-matematica/chamada?dia=2027-06-08&hora=07:30", // feita
 			class + "8b-matematica/notas",
 			class + "7a-matematica/alunos/7a-3",
+			class + "7a-matematica/pareceres/7a-3",
 		} {
 			p.open(u + "demo/?livre=" + strconv.Itoa(i) + "#" + path)
 			must(t, expectUI.Locator(p.Locator("main footer")).ToBeVisible())
 			result, err := p.Evaluate(`() => {
 				const footer = document.querySelector("main footer");
 				const fixed = getComputedStyle(footer).position === "sticky";
-				const fields = [...document.querySelectorAll(".student, td.score input, .notes .link")].filter((f) => f.checkVisibility());
+				const fields = [...document.querySelectorAll(".student, td.score input, .notes .link, .known button, .known summary")].filter((f) => f.checkVisibility());
 				const covered = fields.filter((f) => {
 					f.focus();
 					return f.getBoundingClientRect().bottom > (fixed ? footer.getBoundingClientRect().top : innerHeight) + 1;
@@ -314,6 +316,25 @@ func TestDemoRules(t *testing.T) {
 }
 
 // Na demonstração também se escreve uma prova e se põe nas notas.
+// O parecer de um aluno, do rascunho ao pronto, sem sair da página.
+func TestDemoReport(t *testing.T) {
+	t.Parallel()
+	p := newTab(t, phone, nil)
+	p.open(siteURL(t) + "demo/?livre#/espacos/colegio/materias/7a-matematica/pareceres")
+	region := p.role("region", "Pareceres")
+	p.sees(region, "3 de 14 prontos")
+	p.click("link", "Continuar o parecer de Caio Ferraz")
+	must(t, p.Locator(".known li button").First().Click())
+	p.sees(p.Locator(".known li").First(), "No texto")
+	p.click("button", "Está pronto")
+	p.sees(p.Locator(".report-text:visible"), "Está com média")
+	p.click("link", "Voltar para os pareceres")
+	p.sees(region, "4 de 14 prontos")
+	p.click("button", "Baixar em Word")
+	p.click("link", "Baixar: Todos seguidos")
+	p.sees(p.Locator(".demo-notice"), "Isto só funciona no app verdadeiro.")
+}
+
 func TestDemoExam(t *testing.T) {
 	t.Parallel()
 	p := newTab(t, phone, nil)

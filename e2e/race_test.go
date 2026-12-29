@@ -323,3 +323,19 @@ func TestRaceExam(t *testing.T) {
 		t.Errorf("colunas novas: %d", n-before)
 	}
 }
+
+// O mesmo parecer em dois aparelhos: não nascem dois, e ninguém grava por cima sem ver.
+func TestRaceReport(t *testing.T) {
+	m := newMarina(t)
+	path := m.reportOf("Caio Ferraz")
+	other := gradebook{client: m.client}.other()
+	in := func(body string, base any) obj { return obj{"body": body, "ready": false, "base": base} }
+	wantStatus(t, together(t, "reports", m.status("PUT", path, in("Um", nil)), other.status("PUT", path, in("Dois", nil))), 200, 412)
+	base := m.reports()[0].Report.Rev
+	wantStatus(t, together(t, "reports", m.status("PUT", path, in("Três", base)), other.status("PUT", path, in("Quatro", base))), 200, 412)
+	base = m.reports()[0].Report.Rev
+	wantStatus(t, together(t, "reports", m.status("PUT", path, in("Igual", base)), other.status("PUT", path, in("Igual", base))), 200, 200)
+	if n := countRows(t, "select count(*) from reports where course_id = $1", m.mathsID); n != 1 {
+		t.Errorf("ficaram %d pareceres", n)
+	}
+}

@@ -36,7 +36,7 @@ export async function editTerms({ workspace, year, onSaved }) {
     body: [field("Como o ano se divide", count), h("p", { class: "muted" }, "Confira as datas no calendário da escola."), rows],
     action: "Salvar",
     messages: {
-      409: "Já há avaliações num período que ia desaparecer.",
+      409: "Já há avaliações ou pareceres num período que ia desaparecer.",
       422: "Confira as datas: cada período começa depois de o anterior acabar.",
     },
     send: async () => {

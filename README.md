@@ -1,6 +1,6 @@
 # App para professores e escolas (nome provisório)
 
-Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas e Ajustes.
+Fase 1: modelo de dados, regras de notas e frequência, API com login, e as primeiras telas: entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas, pareceres e Ajustes.
 
 ## Estrutura
 
@@ -11,6 +11,7 @@ Fase 1: modelo de dados, regras de notas e frequência, API com login, e as prim
 - `internal/api` — rotas HTTP, sessão e limite de tentativas
 - `internal/web` — as telas: HTML, CSS e módulos JavaScript servidos pelo próprio binário, sem Node nem passo de build; a letra Figtree vai junto, com a licença OFL
 - `internal/exam` — questões, versão B e arquivos do Word das provas
+- `internal/report` — os pareceres em Word; `internal/docx` escreve os documentos dos dois
 - `internal/mail` — envio por SMTP
 - `internal/backup` — cópias cifradas do banco e reposição
 - `cmd/api` — `serve`, `migrate`, `create-school`, `backup-key`, `backup` e `restore`
@@ -151,10 +152,13 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | `…/exams/{id}` | GET, DELETE |
 | `…/exams/{id}/grades` | PUT: cria a coluna da prova nas notas (`term_id`, `weight`); repetir não cria outra |
 | `…/exams/{id}/prova.docx`, `versao-b.docx`, `gabarito.docx` | GET: os arquivos do Word |
+| `…/courses/{id}/reports/{período}` | GET: os alunos da turma com a média, as faltas e as anotações de quem pergunta nesse período, e o parecer de cada um, se o pode ler |
+| `…/courses/{id}/reports/{período}/{aluno}` | PUT: o texto e se está pronto (`ready`); leva `base` como nos planos |
+| `…/courses/{id}/reports/{período}/folhas.docx`, `seguidos.docx` | GET: os pareceres prontos em Word; com `?numeros=sim`, também a média e as faltas |
 | `…/courses/{id}/notes` | GET: quantas anotações quem pede tem de cada aluno da turma, sem os textos |
 | `…/students/{id}/notes` | GET: as anotações de quem pede sobre o aluno; para todos os outros vem vazia |
 | `…/students/{id}/notes/{id}` | PUT, DELETE; o ID é de quem envia, e o PUT leva `base` como nos planos |
-| `…/students/{id}/records` | GET (admin): se o aluno tem notas ou faltas, e se há anotações sobre ele, antes de o apagar |
+| `…/students/{id}/records` | GET (admin): se o aluno tem notas ou faltas, e se há anotações ou pareceres sobre ele, antes de o apagar |
 | `…/courses/{id}/summary` | GET: médias, quanto precisa e faltas; `forecast` conta também os períodos em curso |
 | `…/courses/{id}/scores` | GET: as notas lançadas |
 | `…/lessons/{id}/attendance` | GET, PUT (a chamada inteira), DELETE (desfaz: volta a estar por fazer) |
@@ -169,7 +173,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | testes | gofmt, vet, testes com `-race`, cobertura | cobertura de `internal/rules` abaixo de 90% |
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16; instala o pacote de `deploy` de raiz | qualquer teste |
-| e2e | com a API compilada com `-race`: login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas e Ajustes no navegador, em celular e computador; pedidos simultâneos | qualquer teste, ou acesso simultâneo à mesma memória |
+| e2e | com a API compilada com `-race`: login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas, pareceres e Ajustes no navegador, em celular e computador; pedidos simultâneos | qualquer teste, ou acesso simultâneo à mesma memória |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
@@ -237,9 +241,16 @@ Enquanto for público: nada de dados reais, chaves ou ficheiros `.env` em nenhum
 - Uma anotação sobre um aluno é de quem a escreve: nem a coordenação nem o admin a leem, também dentro do banco. Só quem dá aulas ao aluno anota.
 - As anotações não ficam no aparelho nem na fila: sem internet não abrem nem se escrevem.
 - Apagar um aluno apaga as anotações sobre ele. Quem apaga é avisado de que existem, sem ver o texto. Quem sai de uma escola deixa de ver as suas; voltam se a pessoa voltar.
+- Um parecer é de um aluno, numa matéria e num período. Em rascunho só o lê quem o escreve; pronto, também a coordenação. Mudar um pronto volta a pô-lo em rascunho.
+- A coordenação vê a lista e lê os prontos na mesma tela, sem os poder mudar. As anotações nunca lhe aparecem: só o que o professor pôs no texto.
+- Se a matéria muda de professor, os prontos passam e os rascunhos não: quem chega escreve os seus. No Word, cada parecer é assinado por quem o escreveu. Ao excluir a conta, os rascunhos apagam-se e os prontos ficam com a escola.
+- A média e as faltas de um parecer são só do período, e não as do ano. No Word entram as do momento em que se baixa; as que estão no texto não mudam sozinhas.
+- As aulas particulares não mostram a aba dos pareceres.
+- Os pareceres não ficam no aparelho nem na fila: sem internet não abrem nem se escrevem.
+- Um período com pareceres não se apaga, e o ano da turma deixa de poder mudar.
 - Aluno que sai da turma (`left_on`) fica na lista e no resumo, com as notas e faltas que tinha.
 - Só o admin tira membros; qualquer um pode sair, menos o último admin. O diário de quem sai fica, e a coordenação entrega a matéria a outro professor.
-- O ano de uma turma só muda enquanto ela não tem avaliações, e a nota máxima de uma prova não desce abaixo de uma nota lançada.
+- O ano de uma turma só muda enquanto ela não tem avaliações nem pareceres, e a nota máxima de uma prova não desce abaixo de uma nota lançada.
 - Uma turma arquivada sai das listas e da semana, mas continua a poder ser lida e corrigida.
 - Hoje mostra as aulas de quem entrou, em todos os espaços, pela hora do aparelho. Chamadas por fazer: as desta semana e as da anterior.
 - A tela da chamada só regista a aula quando se termina. As horas-aula de uma aula nova são a duração no horário a dividir por 50 minutos, arredondada (mínimo 1).

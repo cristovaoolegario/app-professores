@@ -4,7 +4,7 @@ O que está feito, o que falta e por que ordem. É a única lista: o que não es
 
 **Como se mantém:** cada PR que acaba, começa ou adia alguma coisa muda este ficheiro no mesmo PR. **O que fica de fora de uma tela ou de um PR anota-se sempre aqui, na secção da área, antes de pedir a revisão.** O que se decide numa conversa entra também aqui. O repositório é público: nada de dados reais, chaves, preços ou nomes de clientes.
 
-Atualizado em 28/12/2026.
+Atualizado em 29/12/2026.
 
 ## Agora
 
@@ -17,15 +17,14 @@ Atualizado em 28/12/2026.
 ## Ordem proposta
 
 1. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
-2. **Pareceres à mão**, a tempo do fim do primeiro bimestre.
-3. **Conector de IA** para provas, planos e pareceres.
-4. Correção pela câmera e Raio-X da prova.
-5. Visão da coordenação e conselho de classe.
-6. O que está em [Mais tarde](#mais-tarde).
+2. **Conector de IA** para provas, planos e pareceres.
+3. Correção pela câmera e Raio-X da prova.
+4. Visão da coordenação e conselho de classe.
+5. O que está em [Mais tarde](#mais-tarde).
 
 Pôr no ar corre em paralelo. A revisão jurídica depende de outra pessoa, por isso começa primeiro.
 
-As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2, IA, provas, planos e pareceres; 3, particulares, cobrança e coordenação; 4, assistente, abas, secretaria e direção; 5, cartão-resposta. A fase 1 está completa. Mudou a ordem do resto: a cobrança, os planos e as provas à mão vieram antes da IA, e o protótipo do cartão antes do fim.
+As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2, IA, provas, planos e pareceres; 3, particulares, cobrança e coordenação; 4, assistente, abas, secretaria e direção; 5, cartão-resposta. A fase 1 está completa. Mudou a ordem do resto: a cobrança, os planos, as provas e os pareceres à mão vieram antes da IA, e o protótipo do cartão antes do fim.
 
 ## O que falta
 
@@ -101,20 +100,19 @@ Tudo o resto funciona sem ela.
 
 ### Pareceres e conselho
 
-Telas desenhadas para celular e PC, à espera de aprovação; nada programado.
-
-- [ ] Lista de alunos com anotações, média e faltas do bimestre, e quantos faltam
-- [ ] Escrever o parecer com esses dados à vista, tocando no que entra
-- [ ] Rascunho e pronto; copiar o texto; baixar em Word os que estão prontos
-
-Ficou de fora do desenho:
+Escrever os pareceres à mão está [feito](#feito). Ficou de fora:
 
 - [ ] Escrever pareceres sem internet
-- [ ] Guardar sozinho enquanto se escreve (no desenho, só ao tocar em **Salvar rascunho**)
+- [ ] Guardar sozinho enquanto se escreve (hoje só ao tocar em **Salvar rascunho**)
 - [ ] Pareceres nas aulas particulares
 - [ ] Frases prontas do próprio professor, para usar em vários alunos
 - [ ] Ver os pareceres na página do aluno, e lembrar em Hoje os que faltam no fim do bimestre
-- [ ] A tela em que a coordenação lê os pareceres prontos
+- [ ] Uma tela própria para a coordenação ler os pareceres, de todas as matérias de uma turma (hoje lê os prontos matéria a matéria, na aba do professor)
+- [ ] Avisar a coordenação quando um parecer pronto volta a rascunho, e guardar as versões anteriores
+- [ ] Um professor levar, em Ajustes, os pareceres que escreveu numa escola em que só dá aulas (hoje saem com quem administra, só os prontos; o professor baixa-os em Word, turma a turma)
+- [ ] Avisar quando a média ou as faltas que estão no texto já não são as de agora
+- [ ] Ver a folha antes de a baixar também no celular (hoje só no PC)
+- [ ] Abrir os arquivos no LibreOffice e no Google Docs
 - [ ] Baixar em PDF, e modelo próprio de cada escola
 - [ ] Conselho de classe: notas e pareceres de todas as matérias de um aluno (o conteúdo da tela está por definir)
 
@@ -187,6 +185,7 @@ Depois:
 | Regras por escola | Períodos, média mínima, recuperação, limite de faltas | [#13](https://github.com/cristovaoolegario/app-professores/pull/13) |
 | Planos de aula | Tema e roteiro em minutos, ver durante a aula, copiar para outra | [#31](https://github.com/cristovaoolegario/app-professores/pull/31) |
 | Provas | Cinco tipos de questão, versão B, gabarito com erros comuns, baixar em Word, copiar de outra e pôr nas notas | [#35](https://github.com/cristovaoolegario/app-professores/pull/35) |
+| Pareceres | Um por aluno, matéria e bimestre; tocar no que já se registou para o pôr no texto; rascunho e pronto; copiar e baixar em Word | [#37](https://github.com/cristovaoolegario/app-professores/pull/37) |
 | Anotações sobre os alunos | Depois da chamada ou na página do aluno; só o autor as vê | [#32](https://github.com/cristovaoolegario/app-professores/pull/32) |
 | Aulas particulares | Valor por aula, total do mês e pago; mensagem de cobrança com Pix e aviso de atraso | [#16](https://github.com/cristovaoolegario/app-professores/pull/16), [#34](https://github.com/cristovaoolegario/app-professores/pull/34) |
 | Sem internet | Chamada, notas, avaliações e conteúdo da aula, que seguem depois | [#17](https://github.com/cristovaoolegario/app-professores/pull/17), [#24](https://github.com/cristovaoolegario/app-professores/pull/24), [#27](https://github.com/cristovaoolegario/app-professores/pull/27) |
@@ -203,6 +202,6 @@ Depois:
 - Sem dados reais até a revisão jurídica estar feita.
 - Alunos e pais não têm conta. A escola é dona das turmas dela; o professor, das aulas particulares.
 - Nas escolas, a coordenação cadastra turmas e alunos; só o admin apaga, convida e muda papéis.
-- As anotações sobre um aluno são só de quem as escreve, e nunca ficam no aparelho.
+- As anotações sobre um aluno são só de quem as escreve, e nunca ficam no aparelho. Um parecer é só de quem o escreve até estar pronto; depois, a coordenação também o lê.
 
 As escolhas mais pequenas, feitas no código, estão no [README](../README.md#escolhas-feitas-no-código-podem-mudar).

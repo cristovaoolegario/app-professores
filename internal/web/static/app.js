@@ -10,6 +10,8 @@ import { prepare, watch } from "./envio.js";
 import * as equipe from "./equipe.js";
 import * as hoje from "./hoje.js";
 import * as notas from "./notas.js";
+import * as parecer from "./parecer.js";
+import * as pareceres from "./pareceres.js";
 import * as plano from "./plano.js";
 import * as prova from "./prova.js";
 import * as provas from "./provas.js";
@@ -31,6 +33,8 @@ const screens = [
   [/\/aulas$/, { title: "Aulas", show: aulas.show }],
   [/\/provas$/, { title: "Provas", show: provas.show }],
   [/\/provas\/[^/]+$/, { title: "Prova", show: prova.open }],
+  [/\/pareceres$/, { title: "Pareceres", show: pareceres.open }],
+  [/\/pareceres\/[^/]+$/, { title: "Parecer", show: parecer.open }],
   [/\/plano$/, { title: "Plano de aula", show: plano.show }],
 ];
 
