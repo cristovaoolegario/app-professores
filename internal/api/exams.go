@@ -174,6 +174,10 @@ func downloadExam(r *request) (any, error) {
 	default:
 		return nil, errNotFound
 	}
-	name = strings.TrimSpace(notInName.ReplaceAllString(name+" - "+e.Topic+" - "+e.ClassName, " ")) + ".docx"
-	return file{name, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", data}, err
+	return wordFile(name+" - "+e.Topic+" - "+e.ClassName, data), err
+}
+
+func wordFile(name string, data []byte) file {
+	name = strings.TrimSpace(notInName.ReplaceAllString(name, " ")) + ".docx"
+	return file{name, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", data}
 }

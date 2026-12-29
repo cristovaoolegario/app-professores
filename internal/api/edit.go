@@ -89,7 +89,7 @@ func deleteInvite(r *request) (any, error) { return r.adminRemove(r.q.DeleteInvi
 func deleteSlot(r *request) (any, error)   { return r.remove(r.q.DeleteSlot) }
 
 // studentRecords diz ao admin o que se perde ao apagar um aluno. Das anotações dos
-// professores, só que existem.
+// professores, só que existem; dos pareceres, também.
 func studentRecords(r *request) (any, error) {
 	if err := r.admin(); err != nil {
 		return nil, err
@@ -102,13 +102,17 @@ func studentRecords(r *request) (any, error) {
 }
 
 type records struct {
-	Diary bool `json:"diary"` // notas ou faltas
-	Notes bool `json:"notes"` // anotações de professores
+	Diary   bool `json:"diary"`   // notas ou faltas
+	Notes   bool `json:"notes"`   // anotações de professores
+	Reports bool `json:"reports"` // pareceres, também em rascunho
 }
 
 func (r *request) records(student pgtype.UUID) (out records, err error) {
 	if out.Diary, err = r.q.StudentHasDiary(r.Context(), student); err == nil {
 		out.Notes, err = r.q.StudentHasNotes(r.Context(), student)
+	}
+	if err == nil {
+		out.Reports, err = r.q.StudentHasReports(r.Context(), student)
 	}
 	return out, err
 }
@@ -128,8 +132,8 @@ func deleteStudent(r *request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if has.Diary || has.Notes {
-			return nil, apiError{http.StatusConflict, "o aluno já tem notas, faltas ou anotações"}
+		if has.Diary || has.Notes || has.Reports {
+			return nil, apiError{http.StatusConflict, "o aluno já tem notas, faltas, anotações ou pareceres"}
 		}
 	}
 	return r.remove(r.q.DeleteStudent)
@@ -146,7 +150,7 @@ func deleteTerm(r *request) (any, error) {
 func termInUse(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23503" {
-		return apiError{http.StatusConflict, "há avaliações neste período"}
+		return apiError{http.StatusConflict, "há avaliações ou pareceres neste período"}
 	}
 	return err
 }
@@ -190,13 +194,16 @@ func patchClass(r *request) (any, error) {
 		return nil, err
 	}
 	if in.SchoolYear != nil {
-		// As avaliações apontam para períodos do ano da turma.
+		// As avaliações e os pareceres apontam para períodos do ano da turma.
 		used, err := r.q.ClassHasAssessments(r.Context(), id)
+		if err == nil && !used {
+			used, err = r.q.ClassHasReports(r.Context(), id)
+		}
 		if err != nil {
 			return nil, err
 		}
 		if used {
-			return nil, apiError{http.StatusConflict, "a turma já tem avaliações; o ano não pode mudar"}
+			return nil, apiError{http.StatusConflict, "a turma já tem avaliações ou pareceres; o ano não pode mudar"}
 		}
 	}
 	return r.q.UpdateClass(r.Context(), store.UpdateClassParams{

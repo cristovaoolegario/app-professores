@@ -317,6 +317,37 @@ func (q *Queries) ExportPrices(ctx context.Context) ([][]string, error) {
 	return items, nil
 }
 
+const exportReports = `-- name: ExportReports :many
+select array[k.name, k.school_year::text, c.subject, t.number::text, s.name,
+             case when r.ready then 'Pronto' else 'Rascunho' end, r.body]::text[] as line
+  from reports r
+  join terms t on t.workspace_id = r.workspace_id and t.id = r.term_id
+  join courses c on c.workspace_id = r.workspace_id and c.id = r.course_id
+  join classes k on k.workspace_id = r.workspace_id and k.id = r.class_id
+  join students s on s.workspace_id = r.workspace_id and s.id = r.student_id
+ where r.workspace_id = cur_ws() and r.body <> '' order by k.school_year, k.name, k.id, c.subject, c.id, t.number, s.name, s.id
+`
+
+func (q *Queries) ExportReports(ctx context.Context) ([][]string, error) {
+	rows, err := q.db.Query(ctx, exportReports)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := [][]string{}
+	for rows.Next() {
+		var line []string
+		if err := rows.Scan(&line); err != nil {
+			return nil, err
+		}
+		items = append(items, line)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportScores = `-- name: ExportScores :many
 select array[k.name, k.school_year::text, c.subject, t.number::text, a.title,
              case a.kind when 'recovery' then 'Recuperação' else 'Avaliação' end,

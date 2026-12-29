@@ -63,8 +63,9 @@ function move({ space, group, workspace, student, targets, onSaved }) {
 }
 
 // lossText avisa do que se perde ao apagar um aluno. Das anotações, só diz que existem.
-const lossText = ({ diary, notes }) => `${[diary && "Este aluno já tem notas ou faltas.",
-  notes && "Há anotações de professores sobre este aluno, que só quem as escreveu vê."].filter(Boolean).join(" ")} Se só saiu da turma, preencha a data. Apagar tira tudo dele, em todas as turmas, e não dá para desfazer.`;
+const lossText = ({ diary, notes, reports }) => `${[diary && "Este aluno já tem notas ou faltas.",
+  notes && "Há anotações de professores sobre este aluno, que só quem as escreveu vê.",
+  reports && "Há pareceres sobre este aluno."].filter(Boolean).join(" ")} Se só saiu da turma, preencha a data. Apagar tira tudo dele, em todas as turmas, e não dá para desfazer.`;
 
 function edit(context) {
   const { space, group, workspace, student: s, onSaved, onDeleted } = context;
@@ -97,7 +98,7 @@ function edit(context) {
         if (e.status !== 409) throw e;
         const records = await api("GET", `${space}/students/${s.id}/records`);
         sure = true; // só o segundo toque apaga o que ele já tem
-        event.target.textContent = records.diary ? records.notes ? "Apagar com tudo" : "Apagar com as notas e as faltas" : "Apagar com as anotações";
+        event.target.textContent = records.reports || (records.diary && records.notes) ? "Apagar com tudo" : records.diary ? "Apagar com as notas e as faltas" : "Apagar com as anotações";
         throw new Error(lossText(records));
       }
       onDeleted();

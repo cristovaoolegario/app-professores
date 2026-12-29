@@ -9,16 +9,24 @@ export function courseHead({ screen, name, subject, school, students, title = sc
     const here = place.path === path ? place.path + place.search : path;
     return h("a", { href: here, "aria-current": label === screen && "page" }, label);
   };
-  const from = ["Alunos", "Aulas", "Provas"].includes(screen) ? "Turmas" : "Hoje";
+  const from = ["Alunos", "Aulas", "Provas", "Pareceres"].includes(screen) ? "Turmas" : "Hoje";
   const { href, label: backLabel } = back ?? { href: `/${from.toLowerCase()}`, label: `Voltar para ${from}` };
+  const nav = h("nav", { "aria-label": "Turma" }, tab("Chamada", `${base}/chamada`), tab("Notas", `${base}/notas`), tab("Alunos", `${base}/alunos`), tab("Aulas", `${base}/aulas`),
+    tab("Provas", `${base}/provas`), school !== privateLesson && tab("Pareceres", `${base}/pareceres`));
+  // No celular não cabem todos: a aba desta tela fica à vista.
+  requestAnimationFrame(() => {
+    const here = nav.querySelector("[aria-current]");
+    if (here) nav.scrollLeft = here.offsetLeft + here.offsetWidth - nav.offsetLeft - nav.clientWidth + 48;
+  });
   return h("header", { class: tabs ? "course tabs" : "course" },
     h("a", { class: "back", href, "aria-label": backLabel }, icon("previous")),
     h("h1", {}, h("span", { class: "phone-only" }, `${title}: `), name),
     h("p", {}, h("strong", {}, `${subject}, ${school}`), h("br"), students === 1 ? "1 aluno" : `${students} alunos`),
-    h("nav", { "aria-label": "Turma" }, tab("Chamada", `${base}/chamada`), tab("Notas", `${base}/notas`), tab("Alunos", `${base}/alunos`), tab("Aulas", `${base}/aulas`), tab("Provas", `${base}/provas`)));
+    nav);
 }
 
-export const schoolName = (own, workspace) => own ?? (workspace.kind === "personal" ? "Aula particular" : workspace.name);
+const privateLesson = "Aula particular";
+export const schoolName = (own, workspace) => own ?? (workspace.kind === "personal" ? privateLesson : workspace.name);
 
 // findCourse devolve a matéria e a turma dela, mesmo arquivada, ou nada.
 export async function findCourse(space, id) {

@@ -73,11 +73,19 @@ func TestExport(t *testing.T) {
 
 	call[obj](c, "PUT", d.course+"/exams/"+randomID(), fractionExam(), 200)
 
+	term := id(call[[]obj](c, "GET", ws+"/terms", nil, 200)[0])
+	for i, body := range []string{"Pronto a entregar.", "Ainda a meio;"} {
+		call[obj](c, "PUT", d.course+"/reports/"+term+"/"+id(d.students[i]), obj{"body": body, "ready": i == 0}, 200)
+	}
+
 	files := c.export()
 	const dir = "Escola- A-B/"
 	has(t, files, "conta.csv", c.me().Name+"|"+c.email)
 	has(t, files, dir+"regras.csv", "Média para passar|7,50", "Limite de faltas (%)|25")
 	has(t, files, dir+"calendario.csv", "Sem aula: Recesso|05/07/2025|20/07/2025")
+	if got := strings.Join(files[dir+"pareceres.csv"], "\n"); !strings.Contains(got, "|Aluno Um|Pronto|Pronto a entregar.") || !strings.Contains(got, "|Rascunho|Ainda a meio;") {
+		t.Errorf("pareceres: %q", got)
+	}
 	if n := len(files[dir+"alunos.csv"]); n != 3 {
 		t.Errorf("alunos: %q", files[dir+"alunos.csv"])
 	}

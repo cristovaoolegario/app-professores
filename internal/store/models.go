@@ -441,6 +441,19 @@ type Payment struct {
 	PaidOn      pgtype.Date `json:"paid_on"`
 }
 
+type Report struct {
+	ID          pgtype.UUID `json:"id"`
+	WorkspaceID pgtype.UUID `json:"workspace_id"`
+	CourseID    pgtype.UUID `json:"course_id"`
+	ClassID     pgtype.UUID `json:"class_id"`
+	TermID      pgtype.UUID `json:"term_id"`
+	StudentID   pgtype.UUID `json:"student_id"`
+	AuthorID    pgtype.UUID `json:"author_id"`
+	Body        string      `json:"body"`
+	Ready       bool        `json:"ready"`
+	Rev         pgtype.UUID `json:"rev"`
+}
+
 type Score struct {
 	WorkspaceID  pgtype.UUID        `json:"workspace_id"`
 	AssessmentID pgtype.UUID        `json:"assessment_id"`
