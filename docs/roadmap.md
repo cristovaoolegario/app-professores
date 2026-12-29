@@ -98,12 +98,24 @@ O cartão tem tamanho fixo, pensado para 30 questões. Numa prova de sete ou oit
 - [ZipGrade](https://www.zipgrade.com/forms/): folhas à parte, de 20, 50 ou 100 questões, e um assistente para folhas próprias.
 - [Profez](https://profez.com.br/correcao-automatica-de-provas): cartão à parte, com um código que identifica o aluno.
 
-Propostas, por decidir; nada programado:
+O dono gostou das abordagens do Gradepen e do Auto Multiple Choice, e quer que o professor escolha. Desenhado em 29/12/2026 para celular e PC, à espera de aprovação; nada programado. Em cada prova, "Como quer corrigir?":
 
-- [ ] Cartão à medida: a altura segue o número de questões
-- [ ] Cartão na primeira página da prova, depois do cabeçalho; o cartão à parte fica para provas compridas
-- [ ] O aluno marca o número da chamada, para a mesma prova se poder fotocopiar para a turma toda
-- [ ] Linha "só para o professor", com os pontos de cada questão aberta, lida na mesma foto
+- [ ] **Quadro na primeira página**, já escolhido até 20 questões: a altura segue o número de questões; uma foto por aluno; também em Word, porque o quadro vai inteiro como imagem
+- [ ] **Marcas em cada questão**: o aluno marca ao lado da resposta; uma foto por página; só para imprimir, porque em Word uma mudança no texto tirava as marcas do lugar. Precisa de um leitor novo, por página: fica para depois do quadro
+- [ ] **Cartão à parte**, em pé ou deitado, para provas compridas
+- [ ] **À mão**, sem marcas, como hoje
+- [ ] Pontos das questões abertas no papel, numa linha "só para o professor" lida na mesma foto, ou postos no app
+- [ ] No quadro e nas marcas, o aluno marca o número da chamada, para a prova se poder fotocopiar para a turma toda
+
+Ficou de fora do desenho:
+
+- [ ] Avisar de números da chamada repetidos, em falta ou por marcar, e escolher o aluno à mão
+- [ ] Versão A ou B no quadro e nas marcas: cada versão leva o seu código, falta desenhar a impressão das duas
+- [ ] Provas com mais de uma página de marcas: juntar as fotos do mesmo aluno, e página em falta
+- [ ] Várias questões abertas na linha do professor, e pontos que não vão de meio em meio
+- [ ] Turmas com número da chamada acima de 99, e alunos sem número
+- [ ] Particulares: um só aluno, sem número da chamada
+- [ ] As telas de fotografar e de conferir mostram o cartão à parte; falta vê-las com o quadro e com as marcas
 
 ### Raio-X da prova
 
