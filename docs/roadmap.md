@@ -124,6 +124,20 @@ Ficou de fora do desenho:
 - [ ] Particulares: um só aluno, sem número da chamada
 - [ ] As telas de fotografar e de conferir mostram o cartão à parte; falta vê-las com o quadro e com as marcas
 
+#### O PDF da prova, por decidir
+
+Investigado em 02/01/2027. O leitor precisa dos milímetros de cada círculo; todos os caminhos os dão. Uma impressão reduzida para caber na página também se lê, porque tudo se mede a partir dos quatro cantos.
+
+| Caminho | A favor | Contra |
+| --- | --- | --- |
+| Navegador, como no ensaio | Já funciona: PDF vetorial de 50 a 100 KB em menos de meio segundo; sem servidor e sem dependências | Sai pela janela de imprimir, em "Salvar como PDF"; falta ver no Safari; fração com traço e raiz têm de se desenhar à mão |
+| [Typst](https://github.com/typst/typst), no servidor | Um só programa (16 MB, licença Apache 2.0); fórmulas; o texto do professor entra como dados, e não como código; [diz a posição](https://typst.app/docs/reference/introspection/location/) de cada elemento | Mais um programa no servidor para atualizar; só com internet; por experimentar |
+| LaTeX, no servidor ([Tectonic](https://github.com/tectonic-typesetting/tectonic), 9 MB mais os pacotes) | As melhores fórmulas; é o que usa o Auto Multiple Choice | O texto do professor passa por uma linguagem de programação, por isso tem de se limpar e isolar; pacotes à parte; só com internet; por experimentar |
+| Biblioteca em Go ([gopdf](https://github.com/signintech/gopdf)) | Botão de baixar, sem programas à parte; licença MIT | Fórmulas à mão; a outra biblioteca conhecida, go-pdf/fpdf, está arquivada |
+
+- [ ] Experimentar a mesma prova em Typst e em LaTeX, e decidir com as folhas lado a lado
+- [ ] Ligar o PDF escolhido às provas do app
+
 ### Raio-X da prova
 
 - [ ] Média da turma, e quantos ficaram acima e abaixo dela
