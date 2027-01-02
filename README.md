@@ -84,7 +84,7 @@ A chave privada guarda-se fora do servidor, em dois lugares: quem entrar no serv
 
 A demonstração são as telas de `internal/web`, com três módulos trocados pelos de `site/demo`: `lugar.js` (endereços depois do `#`), `api.js` (responde no lugar do servidor) e `guardado.js`. Uma rota nova da API que uma tela use tem de entrar também em `site/demo/api.js`. As regras de notas e faltas estão repetidas em `regras.js`, e um E2E compara-as com `internal/rules`. Os dados são inventados, o relógio está parado numa terça de junho, e a CSP não deixa a página falar com ninguém.
 
-Em `/cartao/` está o ensaio do cartão-resposta (`site/cartao`), sem ligação a partir da página: `cartao.js` diz onde está cada coisa no papel, em pé e deitado, `leitor.js` lê uma foto, `ensaio.js` sabe o que se pediu em cada cartão e `simular.js` faz fotos de faz de conta para os testes. A medição grande, dos dois formatos, cerca de dois minutos: `CARD_DIR=PASTA go test -count=1 -v -tags e2e -run TestCardMeasure ./e2e`, com `CARD_SEED` para outras fotos.
+Em `/cartao/` está o ensaio do cartão-resposta (`site/cartao`), sem ligação a partir da página: `cartao.js` diz onde está cada coisa no papel, em pé e deitado, `leitor.js` lê uma foto, `ensaio.js` sabe o que se pediu em cada cartão e `simular.js` faz fotos de faz de conta para os testes. As fotos leem-se com `go test -count=1 -v -tags e2e ./e2e/leitor`, cerca de minuto e meio e sem base de dados; `LEITOR_AMOSTRA=4` usa outras.
 
 ## Testar
 
@@ -174,6 +174,7 @@ Entrar é por formulário (`/entrar`, `/auth/link`, `/auth/session`, `/auth/logo
 | lint | golangci-lint e `sqlc diff` | qualquer aviso; código gerado desatualizado |
 | banco | esquema, isolamento, e cópia de segurança com reposição, num Postgres 16; instala o pacote de `deploy` de raiz | qualquer teste |
 | e2e | com a API compilada com `-race`: login, convites, chamada, notas e isolamento pela API; entrar, Hoje, Semana, Turmas, alunos, chamada, notas, provas, pareceres e Ajustes no navegador, em celular e computador; pedidos simultâneos | qualquer teste, ou acesso simultâneo à mesma memória |
+| leitor | 320 fotografias simuladas dos cartões-resposta; só quando muda `site/cartao`, `e2e/leitor` ou as dependências | uma resposta errada dada como certa, ou fotos por ler e dúvidas acima do limite |
 | segredos | gitleaks e TruffleHog no histórico todo | gitleaks: qualquer achado; TruffleHog: segredo válido ou não verificável |
 | codigo | gosec, govulncheck, Semgrep | gosec: alta; Semgrep: ERROR; govulncheck: falha em função que o código chama |
 | dependencias | Trivy (dependências, configuração, segredos) | alta ou crítica |
