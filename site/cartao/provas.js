@@ -29,7 +29,7 @@ export const exams = [
 ];
 
 export const students = 40;
-export const modes = ["box", "marks"];
+export const modes = ["box", "marks", "hand"];
 const first = 1000; // os números abaixo são dos cartões
 
 const made = new Map();

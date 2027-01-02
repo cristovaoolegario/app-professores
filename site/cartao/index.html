@@ -16,10 +16,11 @@
 <main>
 <section aria-labelledby="um">
   <h2 id="um">1. Imprimir e preencher</h2>
-  <div class="row"><label for="modo">Como quer corrigir</label><select id="modo"><option value="box" selected>Quadro na primeira página</option><option value="marks">Marcas em cada questão</option><option value="card">Cartão à parte</option></select></div>
-  <p data-modo="exam">Sai uma lista do que marcar e, a seguir, uma prova por aluno, todas iguais. Imprima a 100%. Preencha os círculos como a lista pede, com o número da chamada em todas as folhas que o tiverem.</p>
+  <div class="row"><label for="modo">Como quer corrigir</label><select id="modo"><option value="box" selected>Quadro na primeira página</option><option value="marks">Marcas em cada questão</option><option value="card">Cartão à parte</option><option value="hand">À mão</option></select></div>
+  <p data-modo="box marks">Sai uma lista do que marcar e, a seguir, uma prova por aluno, todas iguais. Imprima a 100%. Preencha os círculos como a lista pede, com o número da chamada em todas as folhas que o tiverem.</p>
+  <p data-modo="hand">Sai uma prova por aluno, sem círculos nem código. Corrige-se no papel e a nota põe-se em Notas; não há nada para fotografar.</p>
   <p data-modo="card">Sai uma lista do que marcar e, a seguir, os cartões, dois por folha. Corte as folhas ao meio. Preencha cada cartão como a lista pede. Pode deixar o nome em branco.</p>
-  <div class="row"><div class="row"><label for="quantos">Quantos alunos</label><select id="quantos"><option>10</option><option selected>20</option><option>40</option></select></div><div class="row" data-modo="exam"><label for="prova">Prova</label><select id="prova"></select></div><div class="row" data-modo="card"><label for="formato">Formato</label><select id="formato"><option value="both" selected>Metade em pé, metade deitados</option><option value="tall">Em pé</option><option value="wide">Deitado</option></select></div>
+  <div class="row"><div class="row"><label for="quantos">Quantos alunos</label><select id="quantos"><option>10</option><option selected>20</option><option>40</option></select></div><div class="row" data-modo="box marks hand"><label for="prova">Prova</label><select id="prova"></select></div><div class="row" data-modo="card"><label for="formato">Formato</label><select id="formato"><option value="both" selected>Metade em pé, metade deitados</option><option value="tall">Em pé</option><option value="wide">Deitado</option></select></div>
 <button id="imprimir" class="primary" type="button">Imprimir</button></div>
 </section>
 <section aria-labelledby="dois">

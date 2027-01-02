@@ -84,7 +84,7 @@ A chave privada guarda-se fora do servidor, em dois lugares: quem entrar no serv
 
 A demonstração são as telas de `internal/web`, com três módulos trocados pelos de `site/demo`: `lugar.js` (endereços depois do `#`), `api.js` (responde no lugar do servidor) e `guardado.js`. Uma rota nova da API que uma tela use tem de entrar também em `site/demo/api.js`. As regras de notas e faltas estão repetidas em `regras.js`, e um E2E compara-as com `internal/rules`. Os dados são inventados, o relógio está parado numa terça de junho, e a CSP não deixa a página falar com ninguém.
 
-Em `/cartao/` está o ensaio da correção por fotos (`site/cartao`), sem ligação a partir da página. `cartao.js` diz onde está cada coisa no cartão à parte, `quadro.js` no quadro da primeira página, e `folha.js` põe a prova em A4, com o quadro ou com marcas em cada questão. `leitor.js` lê uma foto de qualquer deles. `ensaio.js` e `provas.js` sabem o que se pediu em cada folha, e `simular.js` faz fotos de faz de conta para os testes. As fotos leem-se com `go test -count=1 -v -tags e2e ./e2e/leitor`, cerca de três minutos e sem base de dados; `LEITOR_AMOSTRA=4` usa outras.
+Em `/cartao/` está o ensaio da correção por fotos (`site/cartao`), sem ligação a partir da página. `cartao.js` diz onde está cada coisa no cartão à parte, `quadro.js` no quadro da primeira página, e `folha.js` põe a prova em A4, com o quadro, com marcas em cada questão ou limpa, para corrigir à mão. `leitor.js` lê uma foto de qualquer deles. `ensaio.js` e `provas.js` sabem o que se pediu em cada folha, e `simular.js` faz fotos de faz de conta para os testes. As fotos leem-se com `go test -count=1 -v -tags e2e ./e2e/leitor`, cerca de três minutos e sem base de dados; `LEITOR_AMOSTRA=4` usa outras.
 
 ## Testar
 

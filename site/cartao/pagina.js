@@ -36,21 +36,21 @@ function printCards() {
 
 const labels = { dezena: "Número da chamada, 1ª linha", unidade: "Número da chamada, 2ª linha" };
 
-// printExam imprime uma lista do que marcar e uma cópia da prova por aluno. As cópias são
-// todas iguais, como numa fotocópia.
+// printExam imprime uma lista do que marcar, se houver círculos, e uma cópia da prova por
+// aluno. As cópias são todas iguais, como numa fotocópia.
 function printExam() {
   const exam = Number($("prova").value);
   const pages = provas.sheets(exam, $("modo").value);
   const students = Array.from({ length: Number($("quantos").value) }, (_, i) => i + 1);
   const marked = pages.filter((p) => p.groups);
-  $("papel").replaceChildren(h("h2", {}, `O que marcar: ${provas.exams[exam].name}`), h("p", {}, "Um aluno por cópia. Nas provas a caneta, onde diz “apagar”, risque a marca errada em vez de a apagar. Os pontos da linha cinzenta marca-os o professor."),
+  const list = !marked.length ? [] : [h("h2", {}, `O que marcar: ${provas.exams[exam].name}`), h("p", {}, "Um aluno por cópia. Nas provas a caneta, onde diz “apagar”, risque a marca errada em vez de a apagar. Os pontos da linha cinzenta marca-os o professor."),
     ...students.map((n) => h("div", { className: "task" }, h("h3", {}, `Aluno ${String(n).padStart(2, "0")}: ${provas.truth(marked[0].number, n).way}`),
       h("p", {}, marked.flatMap((p, page) => provas.truth(p.number, n).list.flatMap((q, i) => {
         if (page && p.groups[i].kind === "call") return []; // é o mesmo em todas as páginas
         const points = p.groups[i].kind === "points";
         return [h("b", {}, `${labels[q.label] ?? (points ? `Pontos da ${q.label}` : q.label)}: `), `${asked({ marks: q.chosen, erased: q.erased })}. `];
-      }))))),
-    ...students.flatMap(() => pages.map((p) => h("div", { className: "sheet" }, drawing(p.svg)))));
+      })))))];
+  $("papel").replaceChildren(...list, ...students.flatMap(() => pages.map((p) => h("div", { className: "sheet" }, drawing(p.svg)))));
 }
 
 $("imprimir").addEventListener("click", () => {
@@ -59,7 +59,10 @@ $("imprimir").addEventListener("click", () => {
   print();
 });
 
-const choose = () => document.querySelectorAll("[data-modo]").forEach((el) => { el.hidden = (el.dataset.modo === "card") !== ($("modo").value === "card"); });
+const choose = () => {
+  const mode = $("modo").value;
+  document.querySelectorAll("[data-modo]").forEach((el) => { el.hidden = !el.dataset.modo.split(" ").includes(mode); });
+};
 $("modo").addEventListener("change", choose);
 provas.exams.forEach((e, i) => $("prova").append(h("option", { value: String(i) }, e.name)));
 choose();

@@ -106,8 +106,9 @@ O dono gostou das abordagens do Gradepen e do Auto Multiple Choice, e quer que o
 - [x] **Quadro na primeira página**, na página de ensaio: a altura segue o número de questões, até 20 respostas; uma foto por aluno, de perto ou com a folha toda; número da chamada e pontos das abertas lidos na mesma foto
 - [ ] O quadro como imagem dentro do Word
 - [x] **Marcas em cada questão**, na página de ensaio: o aluno marca ao lado da resposta; uma foto por página; só para imprimir, porque em Word uma mudança no texto tirava as marcas do lugar. Cada folha leva o seu código e o número da chamada, e avisa-se da página que falta
-- [ ] **Cartão à parte**, em pé ou deitado, para provas compridas
-- [ ] **À mão**, sem marcas, como hoje
+- [x] **Cartão à parte**, em pé ou deitado, na página de ensaio, para provas compridas
+- [x] **À mão**, na página de ensaio: a prova sem círculos nem código, com Nome, Nº e Nota
+- [ ] À mão, pôr os pontos de cada questão no app e deixá-lo somar (hoje põe-se a nota final em Notas)
 - [x] Pontos das questões abertas no papel, numa linha "só para o professor" lida na mesma foto, ou postos no app
 - [x] No quadro e nas marcas, o aluno marca o número da chamada, para a prova se poder fotocopiar para a turma toda
 
