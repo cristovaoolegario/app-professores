@@ -3,7 +3,7 @@ import { dice, ways } from "./ensaio.js";
 import { layOut } from "./folha.js";
 
 const choice = (text, ...options) => ({ kind: "choice", points: 100, text, options: options.map((o) => ({ text: o })) });
-const about = { school: "Colégio Exemplo", about: "Matemática, 7º A, 02/06/2026" };
+const heading = { school: "Colégio Exemplo", about: "Matemática, 7º A, 02/06/2026" };
 
 const fractions = [
   choice("Qual destas frações é equivalente a 2/3?", "3/4", "4/6", "2/6", "6/8", "5/6"),
@@ -15,13 +15,13 @@ const fractions = [
 ];
 
 export const exams = [
-  { name: "Prova bimestral, 8 questões", ...about, title: "Prova bimestral: frações", paperPoints: true, questions: [
+  { name: "Prova bimestral, 8 questões", ...heading, title: "Prova bimestral: frações", paperPoints: true, questions: [
     ...fractions,
     { kind: "tf", points: 200, text: "Diga se cada frase é verdadeira (V) ou falsa (F).", options: ["1/2 é igual a 4/8", "2/5 é igual a 4/15", "3/9 é igual a 1/3", "3/4 é menor do que 1/2"].map((text) => ({ text })) },
     { kind: "open", points: 200, text: "Ana comeu 2/8 de uma pizza e Bruno comeu 1/4 de outra igual. Quem comeu mais? Explique.", lines: 3 },
   ] },
-  { name: "Teste rápido, 5 questões", ...about, title: "Teste rápido", paperPoints: false, questions: fractions.slice(0, 5) },
-  { name: "Simulado, 20 questões e duas abertas", ...about, title: "Simulado", paperPoints: true, questions: [
+  { name: "Teste rápido, 5 questões", ...heading, title: "Teste rápido", paperPoints: false, questions: fractions.slice(0, 5) },
+  { name: "Simulado, 20 questões e duas abertas", ...heading, title: "Simulado", paperPoints: true, questions: [
     ...Array.from({ length: 20 }, (_, i) => choice(`Quanto é ${i + 12} × ${(i % 7) + 3}?`, ...[0, -3, 4, 10, -10].slice(0, 4 + (i % 2)).map((d, _, list) => list[(list.indexOf(d) + i) % list.length]).map((d) => String((i + 12) * ((i % 7) + 3) + d)))),
     { kind: "open", points: 300, text: "Escreva um problema que se resolva com a conta 24 × 15, e resolva-o.", lines: 5 },
     { kind: "open", points: 100, text: "Explique como fez a conta.", lines: 3 },
@@ -29,18 +29,23 @@ export const exams = [
 ];
 
 export const students = 40;
+export const modes = ["box", "marks"];
 const first = 1000; // os números abaixo são dos cartões
 
 const made = new Map();
-// sheets são as páginas de uma prova do ensaio. A primeira leva o quadro.
-export function sheets(exam) {
-  if (!made.has(exam)) made.set(exam, layOut(exams[exam], first + exam * 10));
-  return made.get(exam);
+// sheets são as páginas de uma prova do ensaio, para uma maneira de a corrigir.
+export function sheets(exam, mode) {
+  const number = first + exam * 100 + modes.indexOf(mode) * 10;
+  if (!made.has(number)) made.set(number, layOut(exams[exam], number, mode));
+  return made.get(number);
 }
 
-// examOf diz de que prova é um número, e find onde está tudo na folha.
-export const examOf = (number) => Math.floor((number - first) / 10);
-export const find = (number) => (exams[examOf(number)] ? sheets(examOf(number)).find((p) => p.number === number) : null) ?? null;
+// about diz de que prova é um número e como se corrige, e find onde está tudo na folha.
+export const about = (number) => ({ exam: Math.floor((number - first) / 100), mode: modes[Math.floor((number % 100) / 10)], page: number % 10 });
+export function find(number) {
+  const { exam, mode } = about(number);
+  return exams[exam] && mode ? sheets(exam, mode).find((p) => p.number === number) ?? null : null;
+}
 
 // truth diz o que o aluno com este número da chamada marca numa folha, um por grupo de círculos.
 export function truth(number, student) {
@@ -74,4 +79,21 @@ export function truth(number, student) {
 export function studentOf({ groups, answers }) {
   const calls = answers.filter((_, i) => groups[i].kind === "call");
   return calls.every((a) => a.state === "one") ? Number(calls.map((a) => a.marks).join("")) : null;
+}
+
+// missing diz que páginas faltam a cada aluno de quem se leu alguma, quando a prova tem marcas em várias.
+export function missing(cards) {
+  const seen = new Map();
+  for (const card of cards) {
+    const { exam, mode, page } = about(card.number);
+    const student = mode === "marks" && exams[exam] ? studentOf(card) : null;
+    if (!student) continue;
+    const key = `${exam} ${student}`;
+    if (!seen.has(key)) seen.set(key, { exam, student, pages: new Set() });
+    seen.get(key).pages.add(page);
+  }
+  return [...seen.values()].flatMap(({ exam, student, pages }) => {
+    const out = sheets(exam, "marks").flatMap((_, i) => (pages.has(i) ? [] : [i + 1]));
+    return out.length ? [{ exam: exams[exam].name, student, pages: out }] : [];
+  });
 }

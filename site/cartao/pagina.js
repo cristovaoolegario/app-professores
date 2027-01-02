@@ -40,12 +40,13 @@ const labels = { dezena: "Número da chamada, 1ª linha", unidade: "Número da c
 // todas iguais, como numa fotocópia.
 function printExam() {
   const exam = Number($("prova").value);
-  const pages = provas.sheets(exam);
+  const pages = provas.sheets(exam, $("modo").value);
   const students = Array.from({ length: Number($("quantos").value) }, (_, i) => i + 1);
   const marked = pages.filter((p) => p.groups);
   $("papel").replaceChildren(h("h2", {}, `O que marcar: ${provas.exams[exam].name}`), h("p", {}, "Um aluno por cópia. Nas provas a caneta, onde diz “apagar”, risque a marca errada em vez de a apagar. Os pontos da linha cinzenta marca-os o professor."),
     ...students.map((n) => h("div", { className: "task" }, h("h3", {}, `Aluno ${String(n).padStart(2, "0")}: ${provas.truth(marked[0].number, n).way}`),
-      h("p", {}, marked.flatMap((p) => provas.truth(p.number, n).list.flatMap((q, i) => {
+      h("p", {}, marked.flatMap((p, page) => provas.truth(p.number, n).list.flatMap((q, i) => {
+        if (page && p.groups[i].kind === "call") return []; // é o mesmo em todas as páginas
         const points = p.groups[i].kind === "points";
         return [h("b", {}, `${labels[q.label] ?? (points ? `Pontos da ${q.label}` : q.label)}: `), `${asked({ marks: q.chosen, erased: q.erased })}. `];
       }))))),
@@ -69,8 +70,9 @@ const find = (number, form) => findCard(number, form) ?? provas.find(number);
 function judge(card) {
   if (card.form.place) return { card, name: `Cartão ${card.number}, ${card.form.name.toLowerCase()}`, kind: `Cartão ${card.form.name.toLowerCase()}`, way: truth(card.number).way, result: compare(card) };
   const student = provas.studentOf(card);
-  const exam = provas.exams[provas.examOf(card.number)].name;
-  const kind = "Quadro na prova";
+  const { exam: which, mode, page } = provas.about(card.number);
+  const exam = provas.exams[which].name + (mode === "marks" ? `, página ${page + 1}` : "");
+  const kind = { box: "Quadro na prova", marks: "Marcas em cada questão" }[mode];
   if (!student || student > provas.students) return { card, name: `${exam}, número da chamada por confirmar`, kind, way: "Sem número da chamada", result: { right: 0, doubt: 1, fixed: 0, wrong: [] } };
   const { way, list } = provas.truth(card.number, student);
   return { card, name: `${exam}, aluno ${String(student).padStart(2, "0")}`, kind, way, result: check(list, card.answers) };
@@ -115,6 +117,7 @@ function summary() {
     const n = g.right + g.doubt + g.fixed + g.wrong;
     return h("tr", {}, h("th", { scope: "row" }, g.way), h("td", {}, String(g.cards)), h("td", {}, percent(g.right, n)), h("td", {}, percent(g.doubt, n)), h("td", {}, String(g.fixed)), h("td", { className: g.wrong ? "wrong" : "" }, String(g.wrong)));
   };
+  const gone = provas.missing(all.map((r) => r.card)).map((m) => h("p", { className: "wrong" }, `${m.exam}, aluno ${String(m.student).padStart(2, "0")}: falta a página ${m.pages.join(" e a ")}.`));
   const copy = h("button", { type: "button", onclick: async () => {
     await navigator.clipboard.writeText(JSON.stringify({ photos: seen.length, unread: none, groups, wrong: seen.flatMap((s) => s.cards.flatMap(({ name, result }) => result.wrong.map((w) => ({ photo: s.name, sheet: name, ...w })))) }, null, 1));
     copy.textContent = "Copiado";
@@ -122,7 +125,7 @@ function summary() {
   $("resumo").hidden = false;
   $("resumo").replaceChildren(h("h3", {}, `${plural(seen.length, "foto", "fotos")}, ${none} por ler`),
     h("table", {}, h("thead", {}, h("tr", {}, ["Como se marcou, e onde", "Folhas", "Certas", "Dúvidas", "Apagadas", "Erros"].map((t) => h("th", { scope: "col" }, t)))), h("tbody", {}, groups.map(row))),
-    h("p", { className: "grey" }, "Dúvida: o leitor não tem a certeza e pergunta. Erro: teve a certeza e enganou-se. Apagada: havia uma marca apagada ou riscada, e perguntou."), copy);
+    h("p", { className: "grey" }, "Dúvida: o leitor não tem a certeza e pergunta. Erro: teve a certeza e enganou-se. Apagada: havia uma marca apagada ou riscada, e perguntou."), ...gone, copy);
 }
 
 const said = { "": "em branco" };

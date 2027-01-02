@@ -78,9 +78,10 @@ export async function shoot(sheet, marks, { seed, hard, tall, picture: [width, h
   const near = (v) => (random() - 0.5) * 2 * v;
   const card = await fill(sheet, marks, random);
   const [least, more] = zooms[Number(hard)];
-  const zoom = least + random() * more;
+  let zoom = least + random() * more;
   const angle = near(hard ? 0.2 : 0.06) + (random() < 0.25 ? Math.PI : 0);
-  const [tiltX, tiltY] = [near(hard ? 0.00035 : 0.00015), near(hard ? 0.00035 : 0.00015)];
+  const most = (hard ? 0.56 : 0.24) / Math.max(width, height); // a mesma inclinação, seja qual for o tamanho da foto
+  const [tiltX, tiltY] = [near(most), near(most)];
   const curl = hard ? near(2.2) : near(0.5); // milímetros que o papel levanta a meio
   const along = tall && random() < 0.5; // o papel em pé tanto dobra ao comprido como ao largo
   const table = 60 + random() * 150;
@@ -89,6 +90,14 @@ export async function shoot(sheet, marks, { seed, hard, tall, picture: [width, h
   const shadow = hard && random() < 0.6 ? { at: near(500), slope: near(0.8), dark: 0.4 + random() * 0.25 } : null;
   const noise = hard ? 9 : 4;
   const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+  // Quem fotografa recua até ver os quatro cantos.
+  const outside = ([x, y]) => {
+    const [a, b] = [(x - cx) * zoom, (y - cy) * zoom];
+    const [u, v] = [cos * a - sin * b, sin * a + cos * b];
+    const w = 1 / (1 - tiltX * u - tiltY * v);
+    return Math.abs(u * w) > width / 2 || Math.abs(v * w) > height / 2;
+  };
+  while (sheet.corners?.some(([x, y]) => [-7, 7].some((d) => outside([x + d, y - 7]) || outside([x + d, y + 7])))) zoom *= 0.98;
   let out = new Float32Array(width * height);
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {

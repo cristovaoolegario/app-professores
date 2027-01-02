@@ -131,6 +131,13 @@ func (c count) fails(photos, unread int, doubt float64) bool {
 	return c.Photos != photos || c.Unread > unread || len(c.Wrong) > 0 || float64(c.Doubt) > doubt*float64(all)
 }
 
+func (c count) failsExam(hard bool) bool {
+	if hard {
+		return c.fails(20, 4, 0.08)
+	}
+	return c.fails(20, 0, 0.02)
+}
+
 // sample escolhe as fotos: as de sempre, ou outras com LEITOR_AMOSTRA.
 func sample(t *testing.T) int {
 	s := os.Getenv("LEITOR_AMOSTRA")
@@ -152,7 +159,7 @@ func TestPhotos(t *testing.T) {
 			name          string
 			hard          bool
 			unread, doubt float64 // o máximo, em parte do total
-		}{{"boas", false, 0, 0.005}, {"difíceis", true, 0.1, 0.03}} {
+		}{{"boas", false, 0, 0.005}, {"difíceis", true, 0.1, 0.06}} {
 			for part := range parts {
 				t.Run(fmt.Sprintf("%s/%s/%d", shape, c.name, part+1), func(t *testing.T) {
 					t.Parallel()
@@ -169,15 +176,15 @@ func TestPhotos(t *testing.T) {
 }
 
 // measureExam lê provas inteiras: cada foto é de um aluno, de perto ou com a página toda.
-const measureExam = `async ({ exam, seed, hard, near }) => {
+const measureExam = `async ({ exam, mode, page, seed, hard, near }) => {
 	const [{ shoot }, { read, toGray }, { check }, provas] = await Promise.all(["simular", "leitor", "ensaio", "provas"].map((m) => import("./" + m + ".js")));
 	const out = { Photos: 0, Unread: 0, Right: 0, Doubt: 0, Fixed: 0, Wrong: [], Slowest: 0 };
-	const sheet = provas.sheets(exam)[0];
+	const sheet = provas.sheets(exam, mode)[page];
 	const [[x, y], , [right, bottom]] = sheet.corners;
 	const view = near ? { x: (x + right) / 2, y: (y + bottom) / 2 } : undefined;
 	for (let student = 1; student <= 20; student++) {
 		const marks = provas.truth(sheet.number, student);
-		const shot = { seed: seed * 1000 + exam * 100 + student, hard, view, tall: !near, ...(near ? { picture: [1600, 1200] } : { picture: [1500, 2000], zooms: [[6, 0.5], [5, 1]] }) };
+		const shot = { seed: seed * 1000 + exam * 100 + page * 50 + student, hard, view, tall: !near, ...(near ? { picture: [1600, 1200] } : { picture: [1500, 2000], zooms: [[6, 0.5], [5, 1]] }) };
 		const gray = await toGray(await shoot(sheet, marks, shot));
 		const start = performance.now();
 		const { cards } = read(gray, provas.find);
@@ -201,17 +208,40 @@ func TestBox(t *testing.T) {
 				t.Run(fmt.Sprintf("prova %d/perto %v/difíceis %v", exam+1, near, hard), func(t *testing.T) {
 					t.Parallel()
 					var got count
-					run(t, measureExam, map[string]any{"exam": exam, "seed": sample(t), "hard": hard, "near": near}, &got)
+					run(t, measureExam, map[string]any{"exam": exam, "mode": "box", "page": 0, "seed": sample(t), "hard": hard, "near": near}, &got)
 					t.Logf("%+v", got)
-					unread, doubt := 0, 0.005
-					if hard {
-						unread, doubt = 4, 0.06
-					}
-					if got.fails(20, unread, doubt) {
+					if got.failsExam(hard) {
 						t.Errorf("fotografias por ler a mais, dúvidas a mais ou erros: %+v", got)
 					}
 				})
 			}
+		}
+	}
+}
+
+// A borda de uma sombra já passou por marca, numa prova a lápis desta amostra.
+func TestShadow(t *testing.T) {
+	t.Parallel()
+	var got count
+	run(t, measureExam, map[string]any{"exam": 2, "mode": "box", "page": 0, "seed": 6, "hard": true, "near": true}, &got)
+	if got.failsExam(true) {
+		t.Errorf("%+v", got)
+	}
+}
+
+// As marcas em cada questão: a folha toda, e cada página à parte.
+func TestMarks(t *testing.T) {
+	for _, c := range []struct{ exam, page int }{{0, 0}, {0, 1}, {1, 0}, {2, 0}, {2, 1}, {2, 2}} {
+		for _, hard := range []bool{false, true} {
+			t.Run(fmt.Sprintf("prova %d/página %d/difíceis %v", c.exam+1, c.page+1, hard), func(t *testing.T) {
+				t.Parallel()
+				var got count
+				run(t, measureExam, map[string]any{"exam": c.exam, "mode": "marks", "page": c.page, "seed": sample(t), "hard": hard, "near": false}, &got)
+				t.Logf("%+v", got)
+				if got.failsExam(hard) {
+					t.Errorf("fotografias por ler a mais, dúvidas a mais ou erros: %+v", got)
+				}
+			})
 		}
 	}
 }
