@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	pw "github.com/mxschmitt/playwright-go"
@@ -18,17 +19,21 @@ func TestCardPage(t *testing.T) {
 	card := func(shape string) string {
 		return "(await import('./simular.js')).photo(3, 1, false, '" + shape + "')"
 	}
+	exam := func(mode string) string {
+		return `(async () => {
+			const [{ shoot }, provas] = await Promise.all(["./simular.js", "./provas.js"].map((m) => import(m)));
+			const sheet = provas.sheets(0, "` + mode + `")[0];
+			return shoot(sheet, provas.truth(sheet.number, 7), { seed: 7, hard: false, tall: true, picture: [1500, 2000], zooms: [[6, 0.5]] });
+		})()`
+	}
 	for _, c := range []struct {
 		screen
 		photo, read string
 	}{
 		{phone, card("tall"), "Cartão 3, em pé: "},
 		{desktop, card("wide"), "Cartão 3, deitado: "},
-		{desktop, `(async () => {
-			const [{ shoot }, provas] = await Promise.all(["./simular.js", "./provas.js"].map((m) => import(m)));
-			const sheet = provas.sheets(0)[0];
-			return shoot(sheet, provas.truth(sheet.number, 7), { seed: 7, hard: false, tall: true, picture: [1500, 2000], zooms: [[6, 0.5]] });
-		})()`, "Prova bimestral, 8 questões, aluno 07: "},
+		{desktop, exam("box"), "Prova bimestral, 8 questões, aluno 07: "},
+		{desktop, exam("marks"), "Prova bimestral, 8 questões, página 1, aluno 07: "},
 	} {
 		s := c.screen
 		t.Run(s.name+"/"+c.read, func(t *testing.T) {
@@ -50,6 +55,9 @@ func TestCardPage(t *testing.T) {
 			p.sees(p.Locator("#lidas"), "0 erros")
 			p.sees(p.Locator("#lidas"), "só encontrei 0 dos 4 quadrados")
 			p.sees(p.Locator("#resumo"), "2 fotos, 1 por ler")
+			if strings.Contains(c.read, "página 1") {
+				p.sees(p.Locator("#resumo"), "aluno 07: falta a página 2.")
+			}
 			if s.name == phone.name {
 				must(t, p.SetViewportSize(320, 700))
 			}
@@ -79,6 +87,7 @@ func TestCardPrint(t *testing.T) {
 	}{
 		{"cartoes", "card", map[string]int{".task": 20, ".leaf": 10, ".tall svg": 10, ".wide svg": 10}, 10},
 		{"quadro", "box", map[string]int{".task": 20, ".sheet": 40}, 40},
+		{"marcas", "marks", map[string]int{".task": 20, ".sheet": 40}, 40},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

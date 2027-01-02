@@ -32,16 +32,18 @@ As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2
 
 O maior risco técnico do plano. Há um protótipo, à parte das telas: [`site/cartao`](../site/cartao), em `/cartao/` no site. Imprime cartões de ensaio, lê as fotos no próprio aparelho e conta certas, dúvidas e erros. Um erro é o leitor ter a certeza e enganar-se; é o número que tem de ficar em zero.
 
-Medido até agora só com fotos **simuladas** em computador, de cada formato 240 fáceis e 240 difíceis (tortas, com sombra, desfoque e papel curvo), 30 questões cada:
+Medido até agora só com fotos **simuladas** em computador: três amostras de cada, metade fáceis e metade difíceis (tortas, com sombra, desfoque e papel curvo). Nas fáceis leu-se tudo, com uma dúvida em mais de 20 mil respostas. Nas difíceis:
 
-| Fotos | Cartões por ler | Dúvidas | Erros |
-| --- | --- | --- | --- |
-| Em pé, fáceis | 0 | 0 | 0 |
-| Em pé, difíceis | 9 (3,8%) | 1,8% | 0 |
-| Deitado, fáceis | 0 | 0 | 0 |
-| Deitado, difíceis | 6 (2,5%) | 1,3% | 0 |
+| Fotos difíceis | Fotografias | Por ler | Dúvidas | Erros |
+| --- | --- | --- | --- | --- |
+| Cartão em pé | 240 | 9 (3,8%) | 3,5% | 0 |
+| Cartão deitado | 240 | 9 (3,8%) | 2,9% | 0 |
+| Quadro na primeira página | 360 | 3 (0,8%) | 3,8% | 0 |
+| Marcas em cada questão | 360 | 1 (0,3%) | 3,1% | 0 |
 
-Os dois têm os mesmos pontos por milímetro na foto. Que o cartão em pé encha melhor a foto do celular, e se leia melhor por isso, é o que falta ver com papel.
+Uma dessas amostras tinha apanhado um erro: a borda de uma sombra passou por marca. O leitor agora pergunta nesses casos, e por isso tem mais dúvidas do que tinha. A foto ficou como teste.
+
+Os dois cartões têm os mesmos pontos por milímetro na foto. Que o cartão em pé encha melhor a foto do celular, e se leia melhor por isso, é o que falta ver com papel.
 
 As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que perguntar é o que se quer. O leitor foi afinado com fotos deste mesmo simulador, por isso estes números dizem que a conta está certa, e não que lê papel a sério.
 
@@ -103,31 +105,23 @@ O dono gostou das abordagens do Gradepen e do Auto Multiple Choice, e quer que o
 
 - [x] **Quadro na primeira página**, na página de ensaio: a altura segue o número de questões, até 20 respostas; uma foto por aluno, de perto ou com a folha toda; número da chamada e pontos das abertas lidos na mesma foto
 - [ ] O quadro como imagem dentro do Word
-- [ ] **Marcas em cada questão**: o aluno marca ao lado da resposta; uma foto por página; só para imprimir, porque em Word uma mudança no texto tirava as marcas do lugar. Precisa de um leitor novo, por página: fica para depois do quadro
+- [x] **Marcas em cada questão**, na página de ensaio: o aluno marca ao lado da resposta; uma foto por página; só para imprimir, porque em Word uma mudança no texto tirava as marcas do lugar. Cada folha leva o seu código e o número da chamada, e avisa-se da página que falta
 - [ ] **Cartão à parte**, em pé ou deitado, para provas compridas
 - [ ] **À mão**, sem marcas, como hoje
-- [ ] Pontos das questões abertas no papel, numa linha "só para o professor" lida na mesma foto, ou postos no app
-- [ ] No quadro e nas marcas, o aluno marca o número da chamada, para a prova se poder fotocopiar para a turma toda
+- [x] Pontos das questões abertas no papel, numa linha "só para o professor" lida na mesma foto, ou postos no app
+- [x] No quadro e nas marcas, o aluno marca o número da chamada, para a prova se poder fotocopiar para a turma toda
 
 Ficou de fora do desenho:
 
 - [ ] Avisar de números da chamada repetidos, em falta ou por marcar, e escolher o aluno à mão
 - [ ] Versão A ou B no quadro e nas marcas: cada versão leva o seu código, falta desenhar a impressão das duas
-- [ ] Provas com mais de uma página de marcas: juntar as fotos do mesmo aluno, e página em falta
+- [ ] Juntar numa só nota as páginas do mesmo aluno (o ensaio só avisa da que falta)
+- [ ] Menos dúvidas perto de sombras: calcular o branco do papel sem ser por blocos
 - [ ] Pontos das abertas que não cabem em sete círculos de meio em meio, ou de um em um (um valor de 1,25 ou de 3,5, por exemplo): hoje não saem no papel
 - [ ] Mais de três abertas no quadro: hoje a prova não aceita o quadro; podia dar os pontos no app
 - [ ] Turmas com número da chamada acima de 99, e alunos sem número
 - [ ] Particulares: um só aluno, sem número da chamada
 - [ ] As telas de fotografar e de conferir mostram o cartão à parte; falta vê-las com o quadro e com as marcas
-
-Medido com o quadro, em fotografias **simuladas**: três provas (8, 5 e 22 questões), 20 alunos cada, de perto e com a folha toda.
-
-| Fotos (120 cada) | Por ler | Dúvidas | Erros |
-| --- | --- | --- | --- |
-| Quadro, fáceis | 0 | 0 | 0 |
-| Quadro, difíceis | 4 (3,3%) | 2,9% | 0 |
-
-As que ficaram por ler são todas do quadro mais baixo, o do teste de cinco questões.
 
 ### Raio-X da prova
 
