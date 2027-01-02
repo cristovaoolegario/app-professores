@@ -28,7 +28,7 @@ export const widthOf = (words, letter = size) => [...words.normalize("NFD").repl
 // wrap quebra um texto em linhas que cabem em width.
 export function wrap(words, width, letter = size) {
   const out = [""];
-  for (const word of words.split(/\s+/)) {
+  for (const word of words.split(/[ \n\t]+/)) { // os espaços fixos não partem a linha
     const longer = out.at(-1) ? `${out.at(-1)} ${word}` : word;
     if (widthOf(longer, letter) <= width || !out.at(-1)) out[out.length - 1] = longer;
     else out.push(word);
@@ -62,8 +62,9 @@ function options(q, y, group) {
 }
 
 // question devolve o desenho de uma questão a começar em y, onde acaba e os círculos que
-// tem. marks são os grupos de círculos a pôr nela; sem eles, sai uma questão simples.
-function question(q, n, y, marks) {
+// tem. marks são os grupos de círculos a pôr nela; sem eles, sai uma questão simples. Com
+// blanks, cada frase de verdadeiro ou falso leva um espaço para a letra.
+function question(q, n, y, marks, blanks) {
   const head = wrap(q.text, edge.right - body - 20);
   const groups = [];
   let svg = text(edge.left, y, size, `${n}.`, 'font-weight="700"') + write(head, body, y) + text(edge.right, y, 3.2, worth(q.points), 'text-anchor="end" fill="#444"');
@@ -78,7 +79,7 @@ function question(q, n, y, marks) {
       const group = marks[i] && { ...marks[i], options: marks[i].letters.map((letter, j) => ({ letter, x: body + 3 + j * 7.4, y: y - 1.3 })) };
       if (group) groups.push(group);
       const x = body + (group ? 16 : 0);
-      const lines = wrap(`${"abcdefgh"[i]}) ${o.text}`, edge.right - x);
+      const lines = wrap(`${blanks ? "(\u00a0\u00a0\u00a0\u00a0) " : ""}${"abcdefgh"[i]}) ${o.text}`, edge.right - x);
       svg += (group ? group.options.map(ring).join("") : "") + write(lines, x, y);
       y += lines.length * line + (group ? 2.6 : 1);
     });
@@ -112,6 +113,15 @@ const ways = {
       return answers && { parts: [head(exam, 20, edge.right), answers.svg], y: 46 + answers.height + 9, number, corners: answers.corners, groups: answers.groups };
     },
   },
+  // Para corrigir à mão: sem círculos nem código.
+  hand: {
+    bottom: 284,
+    start(exam, number, page) {
+      if (page) return { parts: [], y: 20 };
+      const more = text(132, 40, 3.8, "Nº") + rule(138, 152, 40.6) + text(158, 40, 3.8, "Nota") + rule(167, edge.right, 40.6);
+      return { parts: [head(exam, 20, 126), more], y: 54 };
+    },
+  },
   // As folhas podem separar-se: cada uma leva o seu código e o número da chamada.
   marks: {
     bottom: 275,
@@ -131,15 +141,16 @@ export function layOut(exam, number, mode) {
   const { bottom, start } = ways[mode];
   const pages = [start(exam, number, 0)];
   if (!pages[0]) return null;
+  const blanks = mode === "hand";
   const marks = mode === "marks" ? answersOf(exam.questions, exam.paperPoints) : [];
   let { y } = pages[0];
   let empty = true;
   exam.questions.forEach((q, i) => {
     const own = marks.filter((g) => g.question === i);
-    let block = question(q, i + 1, y, own);
+    let block = question(q, i + 1, y, own, blanks);
     if (block.y - 4 > bottom && !empty) { // uma questão não se parte ao meio
       pages.push(start(exam, number, pages.length));
-      block = question(q, i + 1, pages.at(-1).y, own);
+      block = question(q, i + 1, pages.at(-1).y, own, blanks);
     }
     pages.at(-1).parts.push(block.svg);
     pages.at(-1).groups?.push(...block.groups);

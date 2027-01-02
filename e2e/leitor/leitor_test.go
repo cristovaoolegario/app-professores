@@ -246,6 +246,25 @@ func TestMarks(t *testing.T) {
 	}
 }
 
+// Uma prova para corrigir à mão não se pode tomar por uma folha de respostas.
+func TestHand(t *testing.T) {
+	t.Parallel()
+	var got struct{ Photos, Read int }
+	run(t, `async () => {
+		const [{ shoot }, { read, toGray }, provas] = await Promise.all(["simular", "leitor", "provas"].map((m) => import("./" + m + ".js")));
+		const out = { Photos: 0, Read: 0 };
+		for (const exam of provas.exams.keys()) for (const page of provas.sheets(exam, "hand")) for (const hard of [false, true]) {
+			const photo = await shoot({ ...page, groups: [] }, { way: "", list: [] }, { seed: 300 + out.Photos, hard, tall: true, picture: [1500, 2000], zooms: [[6, 0.5], [5, 1]] });
+			out.Photos++;
+			out.Read += read(await toGray(photo), provas.find).cards.length;
+		}
+		return JSON.stringify(out);
+	}`, nil, &got)
+	if got.Photos < 6 || got.Read != 0 {
+		t.Errorf("%+v", got)
+	}
+}
+
 // Dois cartões na mesma foto leem-se de uma vez, mesmo um em pé e outro deitado.
 func TestPair(t *testing.T) {
 	t.Parallel()

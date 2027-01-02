@@ -88,6 +88,7 @@ func TestCardPrint(t *testing.T) {
 		{"cartoes", "card", map[string]int{".task": 20, ".leaf": 10, ".tall svg": 10, ".wide svg": 10}, 10},
 		{"quadro", "box", map[string]int{".task": 20, ".sheet": 40}, 40},
 		{"marcas", "marks", map[string]int{".task": 20, ".sheet": 40}, 40},
+		{"mao", "hand", map[string]int{".task": 0, ".sheet": 20}, 20},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -108,8 +109,8 @@ func TestCardPrint(t *testing.T) {
 			if dir := os.Getenv("CARD_DIR"); dir != "" {
 				must(t, os.WriteFile(filepath.Join(dir, c.name+".pdf"), pdf, 0o600))
 			}
-			// A lista ocupa de uma a cinco páginas. Mais do que isso é uma folha a transbordar.
-			if got := len(pdfPage.FindAll(pdf, -1)); got <= c.pages || got > c.pages+5 {
+			// A lista, se houver, ocupa até cinco páginas. Mais do que isso é uma folha a transbordar.
+			if got := len(pdfPage.FindAll(pdf, -1)); got < c.pages || got > c.pages+5 {
 				t.Errorf("saíram %d páginas", got)
 			}
 		})
