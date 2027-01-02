@@ -5,23 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'">
-<title>Ensaio do cartão-resposta</title>
+<title>Ensaio da correção por fotos</title>
 <meta name="theme-color" content="#1b3fb5">
 <link rel="icon" href="../demo/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="cartao.css">
 <script type="module" src="pagina.js"></script>
 </head>
 <body>
-<header><h1>Ensaio do cartão-resposta</h1><p>Serve para medir se a câmera do celular lê bem os cartões. As fotos são lidas neste aparelho e não vão para lado nenhum.</p></header>
+<header><h1>Ensaio da correção por fotos</h1><p>Serve para medir se a câmera do celular lê bem as respostas. As fotos são lidas neste aparelho e não vão para lado nenhum.</p></header>
 <main>
 <section aria-labelledby="um">
   <h2 id="um">1. Imprimir e preencher</h2>
-  <p>Sai uma lista do que marcar e, a seguir, os cartões, dois por folha. Corte as folhas ao meio. Preencha cada cartão como a lista pede. Pode deixar o nome em branco.</p>
-  <div class="row"><div class="row"><label for="quantos">Quantos cartões</label><select id="quantos"><option>10</option><option selected>20</option><option>40</option></select></div><div class="row"><label for="formato">Formato</label><select id="formato"><option value="both" selected>Metade em pé, metade deitados</option><option value="tall">Em pé</option><option value="wide">Deitado</option></select></div><button id="imprimir" class="primary" type="button">Imprimir</button></div>
+  <div class="row"><label for="modo">Como quer corrigir</label><select id="modo"><option value="box" selected>Quadro na primeira página</option><option value="card">Cartão à parte</option></select></div>
+  <p data-modo="exam">Sai uma lista do que marcar e, a seguir, uma prova por aluno, todas iguais. Imprima a 100%. Preencha o quadro da primeira página como a lista pede, com o número da chamada.</p>
+  <p data-modo="card">Sai uma lista do que marcar e, a seguir, os cartões, dois por folha. Corte as folhas ao meio. Preencha cada cartão como a lista pede. Pode deixar o nome em branco.</p>
+  <div class="row"><div class="row"><label for="quantos">Quantos alunos</label><select id="quantos"><option>10</option><option selected>20</option><option>40</option></select></div><div class="row" data-modo="exam"><label for="prova">Prova</label><select id="prova"></select></div><div class="row" data-modo="card"><label for="formato">Formato</label><select id="formato"><option value="both" selected>Metade em pé, metade deitados</option><option value="tall">Em pé</option><option value="wide">Deitado</option></select></div>
+<button id="imprimir" class="primary" type="button">Imprimir</button></div>
 </section>
 <section aria-labelledby="dois">
   <h2 id="dois">2. Fotografar</h2>
-  <p>Segure o celular como o cartão: em pé para os em pé, deitado para os deitados. Ponha o cartão numa mesa, com os quatro quadrados dos cantos à vista. Tire fotos como tiraria na sala de aula: com a luz que houver, e algumas tortas ou com sombra.</p>
+  <p>Uma foto por aluno, com a prova ou o cartão numa mesa e os quatro quadrados dos cantos à vista. Nas provas, chegue perto do quadro; nos cartões, segure o celular como o cartão, em pé ou deitado. Tire fotos como tiraria na sala de aula: com a luz que houver, e algumas tortas ou com sombra.</p>
 </section>
 <section aria-labelledby="tres">
   <h2 id="tres">3. Ler e medir</h2>

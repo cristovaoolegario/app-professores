@@ -20,8 +20,15 @@ import (
 
 var (
 	siteURL string
-	browser pw.Browser
+	// Cada navegador, com o seu processo, serve um teste de cada vez: com um só para
+	// todos, o playwright-go bloqueia às vezes no Windows.
+	engines = make(chan *engine, 4)
 )
+
+type engine struct {
+	pw.Browser
+	stop func() error
+}
 
 func TestMain(m *testing.M) {
 	code, err := setup(m)
@@ -48,16 +55,16 @@ func setup(m *testing.M) (int, error) {
 	if err := pw.Install(&pw.RunOptions{Browsers: []string{"chromium"}}); err != nil {
 		return 0, err
 	}
-	driver, err := pw.Run()
-	if err != nil {
-		return 0, err
+	for range cap(engines) {
+		engines <- nil
 	}
-	defer func() { _ = driver.Stop() }()
-	if browser, err = driver.Chromium.Launch(); err != nil {
-		return 0, err
+	code := m.Run()
+	for range cap(engines) {
+		if e := <-engines; e != nil {
+			_ = e.stop()
+		}
 	}
-	defer func() { _ = browser.Close() }()
-	return m.Run(), nil
+	return code, nil
 }
 
 func must(t *testing.T, err error) {
@@ -70,7 +77,16 @@ func must(t *testing.T, err error) {
 // run corre uma função na página do ensaio e guarda em out o JSON que ela devolve.
 func run(t *testing.T, script string, arg, out any) {
 	t.Helper()
-	page, err := browser.NewPage()
+	e := <-engines
+	defer func() { engines <- e }()
+	if e == nil {
+		driver, err := pw.Run()
+		must(t, err)
+		b, err := driver.Chromium.Launch()
+		must(t, err)
+		e = &engine{b, driver.Stop}
+	}
+	page, err := e.NewPage()
 	must(t, err)
 	defer func() { _ = page.Close() }()
 	_, err = page.Goto(siteURL + "/cartao/")
@@ -86,12 +102,12 @@ func run(t *testing.T, script string, arg, out any) {
 
 // measure lê fotografias simuladas e conta o que o leitor acertou.
 const measure = `async ({ from, to, seed, hard, shape }) => {
-	const [{ photo }, { read, toGray }, { formOf, compare }, { forms }] = await Promise.all(["simular", "leitor", "ensaio", "cartao"].map((m) => import("./" + m + ".js")));
+	const [{ photo }, { read, toGray }, { find, compare }, { forms }] = await Promise.all(["simular", "leitor", "ensaio", "cartao"].map((m) => import("./" + m + ".js")));
 	const out = { Photos: 0, Unread: 0, Right: 0, Doubt: 0, Fixed: 0, Wrong: [], Slowest: 0 };
 	for (let n = from; n <= to; n++) {
 		const gray = await toGray(await photo(n, seed, hard, shape));
 		const start = performance.now();
-		const { cards } = read(gray, formOf);
+		const { cards } = read(gray, find);
 		out.Slowest = Math.max(out.Slowest, Math.round(performance.now() - start));
 		out.Photos++;
 		if (cards.length !== 1 || cards[0].number !== n || cards[0].form !== forms[shape]) { out.Unread++; continue; }
@@ -109,16 +125,27 @@ type count struct {
 	Wrong                                        []string
 }
 
+// fails diz se algo passou do limite. doubt é uma parte de todas as respostas.
+func (c count) fails(photos, unread int, doubt float64) bool {
+	all := c.Right + c.Doubt + c.Fixed + len(c.Wrong)
+	return c.Photos != photos || c.Unread > unread || len(c.Wrong) > 0 || float64(c.Doubt) > doubt*float64(all)
+}
+
+// sample escolhe as fotos: as de sempre, ou outras com LEITOR_AMOSTRA.
+func sample(t *testing.T) int {
+	s := os.Getenv("LEITOR_AMOSTRA")
+	if s == "" {
+		return 2
+	}
+	n, err := strconv.Atoi(s)
+	must(t, err)
+	return n
+}
+
 // O leitor pode não ler uma foto má e pode ter dúvidas. O que não pode é dizer com
 // certeza o que não está no papel: um só erro chumba.
-// LEITOR_AMOSTRA escolhe outras fotos.
 func TestPhotos(t *testing.T) {
-	seed := 2
-	if s := os.Getenv("LEITOR_AMOSTRA"); s != "" {
-		var err error
-		seed, err = strconv.Atoi(s)
-		must(t, err)
-	}
+	seed := sample(t)
 	const cards, parts = 40, 2
 	for _, shape := range []string{"tall", "wide"} {
 		for _, c := range []struct {
@@ -132,9 +159,56 @@ func TestPhotos(t *testing.T) {
 					var got count
 					run(t, measure, map[string]any{"from": 1, "to": cards, "seed": seed + part, "hard": c.hard, "shape": shape}, &got)
 					t.Logf("%+v", got)
-					marks := got.Right + got.Doubt + got.Fixed + len(got.Wrong)
-					if got.Photos != cards || len(got.Wrong) > 0 || float64(got.Unread) > c.unread*cards || float64(got.Doubt) > c.doubt*float64(marks) {
-						t.Errorf("fotografias a mais por ler, dúvidas a mais ou erros: %+v", got)
+					if got.fails(cards, int(c.unread*cards), c.doubt) {
+						t.Errorf("fotografias por ler a mais, dúvidas a mais ou erros: %+v", got)
+					}
+				})
+			}
+		}
+	}
+}
+
+// measureExam lê provas inteiras: cada foto é de um aluno, de perto ou com a página toda.
+const measureExam = `async ({ exam, seed, hard, near }) => {
+	const [{ shoot }, { read, toGray }, { check }, provas] = await Promise.all(["simular", "leitor", "ensaio", "provas"].map((m) => import("./" + m + ".js")));
+	const out = { Photos: 0, Unread: 0, Right: 0, Doubt: 0, Fixed: 0, Wrong: [], Slowest: 0 };
+	const sheet = provas.sheets(exam)[0];
+	const [[x, y], , [right, bottom]] = sheet.corners;
+	const view = near ? { x: (x + right) / 2, y: (y + bottom) / 2 } : undefined;
+	for (let student = 1; student <= 20; student++) {
+		const marks = provas.truth(sheet.number, student);
+		const shot = { seed: seed * 1000 + exam * 100 + student, hard, view, tall: !near, ...(near ? { picture: [1600, 1200] } : { picture: [1500, 2000], zooms: [[6, 0.5], [5, 1]] }) };
+		const gray = await toGray(await shoot(sheet, marks, shot));
+		const start = performance.now();
+		const { cards } = read(gray, provas.find);
+		out.Slowest = Math.max(out.Slowest, Math.round(performance.now() - start));
+		out.Photos++;
+		if (cards.length !== 1 || cards[0].number !== sheet.number) { out.Unread++; continue; }
+		const { right, doubt, fixed, wrong } = check(marks.list, cards[0].answers);
+		out.Right += right;
+		out.Doubt += doubt;
+		out.Fixed += fixed;
+		for (const w of wrong) out.Wrong.push(` + "`aluno ${student}, ${w.question}: era ${w.asked || \"em branco\"}, leu ${w.read || \"em branco\"}`" + `);
+	}
+	return JSON.stringify(out);
+}`
+
+// O quadro na primeira página, com três provas de tamanhos diferentes.
+func TestBox(t *testing.T) {
+	for exam := range 3 {
+		for _, near := range []bool{true, false} {
+			for _, hard := range []bool{false, true} {
+				t.Run(fmt.Sprintf("prova %d/perto %v/difíceis %v", exam+1, near, hard), func(t *testing.T) {
+					t.Parallel()
+					var got count
+					run(t, measureExam, map[string]any{"exam": exam, "seed": sample(t), "hard": hard, "near": near}, &got)
+					t.Logf("%+v", got)
+					unread, doubt := 0, 0.005
+					if hard {
+						unread, doubt = 4, 0.06
+					}
+					if got.fails(20, unread, doubt) {
+						t.Errorf("fotografias por ler a mais, dúvidas a mais ou erros: %+v", got)
 					}
 				})
 			}
@@ -147,10 +221,10 @@ func TestPair(t *testing.T) {
 	t.Parallel()
 	var got []string
 	run(t, `async () => {
-		const [{ photo }, { read, toGray }, { formOf, compare }] = await Promise.all(["simular", "leitor", "ensaio"].map((m) => import("./" + m + ".js")));
+		const [{ photo }, { read, toGray }, { find, compare }] = await Promise.all(["simular", "leitor", "ensaio"].map((m) => import("./" + m + ".js")));
 		const canvas = Object.assign(document.createElement("canvas"), { width: 1600, height: 2800 });
 		for (const [n, shape, y] of [[2, "wide", 0], [11, "tall", 1200]]) canvas.getContext("2d").drawImage(await createImageBitmap(await photo(n, 1, false, shape)), 0, y);
-		const { cards } = read(await toGray(await new Promise((r) => canvas.toBlob(r, "image/jpeg"))), formOf);
+		const { cards } = read(await toGray(await new Promise((r) => canvas.toBlob(r, "image/jpeg"))), find);
 		return JSON.stringify(cards.map((c) => c.number + " " + c.form.name + ", erros: " + compare(c).wrong.length).sort());
 	}`, nil, &got)
 	if want := `["11 Em pé, erros: 0" "2 Deitado, erros: 0"]`; fmt.Sprintf("%q", got) != want {
