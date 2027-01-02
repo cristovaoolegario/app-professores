@@ -1,11 +1,12 @@
-// Lê os cartões de uma fotografia em tons de cinzento, sem mandar nada para fora.
+// Lê os cartões e os quadros de uma fotografia em tons de cinzento, sem mandar nada para fora.
 //
 // 1. Procura as quatro marcas dos cantos: um quadrado preto dentro de outro.
 // 2. Com elas, sabe onde cai cada milímetro do cartão na foto, mesmo torta.
-// 3. O código confirma o cartão, e diz que lado é para cima e se é dos em pé ou dos deitados.
+// 3. O código diz que folha é e que lado é para cima.
 // 4. Acerta cada linha pelos círculos impressos, porque o papel faz curva.
 // 5. Mede a tinta em cada círculo. O que fica a meio é dúvida, nunca palpite.
 import { decode, forms, marker, radius } from "./cartao.js";
+import { frame } from "./quadro.js";
 
 export const limits = { low: 0.05, high: 0.12, lowShare: 0.15, highShare: 0.4, alike: 0.65 };
 
@@ -97,6 +98,7 @@ function findMarkers(image) {
   for (const [l, b] of found) {
     const [w, h] = [b.right - b.left + 1, b.bottom - b.top + 1];
     if (w < 12 || h < 12 || w > 2.2 * h || h > 2.2 * w) continue;
+    if (b.area < w * h * 0.22) continue; // a moldura é grossa; a de um círculo com a letra dentro, não
     const [cx, cy] = [(b.left + b.right) / 2, (b.top + b.bottom) / 2];
     const inner = label[Math.round(cy) * image.width + Math.round(cx)];
     if (!inner || inner === l) continue;
@@ -202,25 +204,32 @@ function readAnswers(ink, black, questions) {
     }
   }
   // A letra impressa também escurece: desconta-se o que mostram os círculos mais limpos.
-  const all = questions.flatMap((q) => q.options);
-  const usualClean = at(all.map((x) => x.dark), 0.2);
-  for (const o of all) {
-    const same = all.filter((x) => x.letter === o.letter);
-    // Se quase todos marcaram a mesma letra, ela não pode passar por limpa.
-    const clean = Math.min(at(same.map((x) => x.dark), 0.2), usualClean + 0.05);
-    o.ink = Math.max(0, (o.dark - clean) / Math.max(0.2, black - clean));
+  // As linhas do professor comparam-se à parte: têm outro fundo.
+  const teachers = (q) => q.kind === "points";
+  for (const teacher of [false, true]) {
+    const all = questions.filter((q) => teachers(q) === teacher).flatMap((q) => q.options);
+    const usualClean = at(all.map((x) => x.dark), 0.2);
+    for (const o of all) {
+      const same = all.filter((x) => x.letter === o.letter);
+      // Se quase todos marcaram a mesma letra, ela não pode passar por limpa.
+      const clean = Math.min(at(same.map((x) => x.dark), 0.2), usualClean + 0.05);
+      o.ink = Math.max(0, (o.dark - clean) / Math.max(0.2, black - clean));
+    }
   }
-  // Cada aluno carrega à sua maneira: os limites seguem a força das marcas dele.
-  const strong = questions.map((q) => Math.max(...q.options.map((o) => o.ink))).filter((v) => v > limits.high);
-  const usual = strong.length > 2 ? at(strong, 0.5) : 0;
-  const high = Math.max(limits.high, usual * limits.highShare);
-  const low = Math.max(limits.low, usual * limits.lowShare);
+  // Cada pessoa carrega à sua maneira: os limites seguem a força das marcas do aluno, e à parte as do professor.
+  const bounds = (teacher) => {
+    const strong = questions.filter((q) => teachers(q) === teacher).map((q) => Math.max(...q.options.map((o) => o.ink))).filter((v) => v > limits.high);
+    const usual = strong.length > 2 ? at(strong, 0.5) : 0;
+    return [Math.max(limits.low, usual * limits.lowShare), Math.max(limits.high, usual * limits.highShare)];
+  };
+  const [student, teacher] = [bounds(false), bounds(true)];
   return questions.map((q) => {
+    const [low, high] = teachers(q) ? teacher : student;
     const most = Math.max(...q.options.map((o) => o.ink));
-    const marks = q.options.filter((o) => o.ink >= high).map((o) => o.letter).join("");
+    const chosen = q.options.filter((o) => o.ink >= high).map((o) => o.letter);
     // Duas marcas de força muito diferente: uma pode ser sombra ou meio apagada.
     const unsure = q.options.some((o) => o.ink >= low && o.ink < Math.max(high, most * limits.alike)) || q.score < 0.06;
-    return { state: unsure ? "doubt" : marks.length > 1 ? "many" : marks ? "one" : "blank", marks, options: q.options.map(({ letter, x, y, ink: i }) => ({ letter, x, y, ink: i })) };
+    return { state: unsure ? "doubt" : chosen.length > 1 ? "many" : chosen.length ? "one" : "blank", chosen, marks: chosen.join(""), options: q.options.map(({ letter, x, y, ink: i }) => ({ letter, x, y, ink: i })) };
   });
 }
 
@@ -228,11 +237,11 @@ function* fours(list) {
   for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) for (let c = b + 1; c < list.length; c++) for (let d = c + 1; d < list.length; d++) yield [list[a], list[b], list[c], list[d]];
 }
 
-const ways = Object.values(forms).flatMap((form) => [0, 1, 2, 3].map((turn) => [turn, form]));
+const ways = [...Object.values(forms), frame].flatMap((form) => [0, 1, 2, 3].map((turn) => [turn, form]));
 
-// read lê todos os cartões da foto. formOf dá as letras de cada questão de um
-// cartão a partir do número dele, ou null se não o conhecer.
-export function read(gray, formOf) {
+// read lê todas as folhas da foto. find recebe o número que vem no código e o formato, e
+// diz onde estão os cantos e os grupos de círculos dessa folha, ou null se não a conhecer.
+export function read(gray, find) {
   const image = lighten(gray);
   const markers = findMarkers(image);
   const cards = [];
@@ -248,19 +257,18 @@ export function read(gray, formOf) {
       return (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
     });
     if (bends.some((v) => v <= 0)) continue;
-    // Os lados do cartão têm entre 12 e 19 marcas de comprido. A folga é para as fotos tortas.
+    // Os lados têm de 4 marcas de comprido, no quadro mais baixo, a 19. A folga é para as fotos tortas.
     const usual = sizes.reduce((s, v) => s + v, 0) / 4;
     const sides = round.map((p, i) => Math.hypot(round[(i + 1) % 4].x - p.x, round[(i + 1) % 4].y - p.y) / usual);
-    if (Math.min(...sides) < 7 || Math.max(...sides) > 30) continue;
+    if (Math.min(...sides) < 3 || Math.max(...sides) > 30) continue;
     for (const [turn, form] of ways) {
       const order = round.map((_, i) => round[(i + turn) % 4]);
-      const map = project(form.corners, order);
-      const ink = inkAt(image, map);
-      const code = readCode(ink, form.codeCells);
-      const letters = code && formOf(code.number);
-      if (!letters) continue;
-      const answers = readAnswers(ink, code.black, form.place(letters));
-      cards.push({ number: code.number, form, corners: order.map(({ x, y }) => [x, y]), scale: Math.min(...sizes) / marker,
+      const code = readCode(inkAt(image, project(form.corners, order)), form.codeCells);
+      const sheet = code && find(code.number, form);
+      if (!sheet) continue;
+      const map = project(sheet.corners, order); // a altura do quadro só se sabe depois do código
+      const answers = readAnswers(inkAt(image, map), code.black, sheet.groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) })));
+      cards.push({ number: code.number, form, groups: sheet.groups, corners: order.map(({ x, y }) => [x, y]), scale: Math.min(...sizes) / marker,
         answers: answers.map((a) => ({ ...a, options: a.options.map((o) => ({ ...o, at: map(o.x, o.y) })) })) });
       four.forEach((m) => used.add(m));
       break;

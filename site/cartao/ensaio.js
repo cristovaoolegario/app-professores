@@ -33,19 +33,21 @@ export function truth(number) {
   return { way: ways[(number - 1) % ways.length], list };
 }
 
-export const formOf = (number) => (number >= 1 && number <= total ? questions : null);
+// find diz ao leitor onde está tudo num cartão do ensaio.
+export const find = (number, form) => (form.place && number >= 1 && number <= total ? { corners: form.corners, groups: form.place(questions) } : null);
 
-// compare conta o que o leitor disse contra o que estava pedido. Um erro é dizer
+// check conta o que o leitor disse contra o que estava pedido. Um erro é dizer
 // com certeza uma coisa que não é; uma dúvida fica para o professor. Nas questões em
 // que se mandou apagar ou riscar, perguntar é o que se espera: contam à parte.
-export function compare(card) {
-  const { list } = truth(card.number);
+export function check(list, answers) {
   const out = { right: 0, doubt: 0, fixed: 0, wrong: [] };
-  card.answers.forEach((a, i) => {
+  answers.forEach((a, i) => {
     const many = list[i].erased && a.state === "many" && a.marks.includes(list[i].marks);
     if (a.state === "doubt" || many) out[list[i].erased ? "fixed" : "doubt"]++;
     else if (a.marks === list[i].marks) out.right++;
-    else out.wrong.push({ question: i + 1, asked: list[i].marks, read: a.marks });
+    else out.wrong.push({ question: list[i].label ?? i + 1, asked: list[i].marks, read: a.marks });
   });
   return out;
 }
+
+export const compare = (card) => check(truth(card.number).list, card.answers);
