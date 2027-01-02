@@ -1,12 +1,13 @@
 // Fotografias de faz de conta: um cartão preenchido, torto, com sombra, curva,
 // desfoque e ruído. Servem para apanhar erros do leitor; não provam que ele lê fotos a sério.
-import { draw, place, size } from "./cartao.js";
+import { draw, forms } from "./cartao.js";
 import { dice, questions, truth, ways } from "./ensaio.js";
 
 const dots = 9; // pontos por milímetro no cartão desenhado
 
-async function sheet(number, random) {
-  const url = URL.createObjectURL(new Blob([draw({ number, questions, title: "Ensaio de leitura" })], { type: "image/svg+xml" }));
+async function sheet(form, number, random) {
+  const { size, place } = form;
+  const url = URL.createObjectURL(new Blob([draw({ form, number, questions, title: "Ensaio de leitura" })], { type: "image/svg+xml" }));
   const picture = new Image();
   picture.src = url;
   await picture.decode();
@@ -56,17 +57,21 @@ async function sheet(number, random) {
   return c.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-// photo devolve um JPEG. hard junta tudo o que corre mal numa sala de aula.
-export async function photo(number, seed, hard) {
+// photo devolve um JPEG. hard junta tudo o que corre mal numa sala de aula. O cartão
+// em pé fotografa-se com o celular em pé, com os mesmos pontos por milímetro.
+export async function photo(number, seed, hard, shape = "wide") {
+  const form = forms[shape];
+  const { size } = form;
   const random = dice(seed * 1000 + number);
   for (let i = 0; i < 5; i++) random();
   const near = (v) => (random() - 0.5) * 2 * v;
-  const card = await sheet(number, random);
-  const [width, height] = [1600, 1200];
+  const card = await sheet(form, number, random);
+  const [width, height] = shape === "tall" ? [1200, 1600] : [1600, 1200];
   const zoom = hard ? 5 + random() * 1.6 : 6.4 + random() * 0.9; // pontos por milímetro na foto
   const angle = near(hard ? 0.2 : 0.06) + (random() < 0.25 ? Math.PI : 0);
   const [tiltX, tiltY] = [near(hard ? 0.00035 : 0.00015), near(hard ? 0.00035 : 0.00015)];
   const curl = hard ? near(2.2) : near(0.5); // milímetros que o papel levanta a meio
+  const along = shape === "tall" && random() < 0.5; // o cartão em pé tanto dobra ao comprido como ao largo
   const table = 60 + random() * 150;
   const light = 150 + random() * 90;
   const [lightX, lightY] = [near(0.35), near(0.35)];
@@ -78,9 +83,10 @@ export async function photo(number, seed, hard) {
     for (let x = 0; x < width; x++) {
       const [u, v] = [x - width / 2, y - height / 2];
       const w = 1 + (tiltX * u + tiltY * v);
-      const px = (cos * u + sin * v) / zoom / w + size.width / 2;
+      let px = (cos * u + sin * v) / zoom / w + size.width / 2;
       let py = (-sin * u + cos * v) / zoom / w + size.height / 2;
-      py += curl * Math.sin((Math.PI * px) / size.width);
+      if (along) px += curl * Math.sin((Math.PI * py) / size.height);
+      else py += curl * Math.sin((Math.PI * px) / size.width);
       const [ix, iy] = [Math.round(px * dots), Math.round(py * dots)];
       let value = table + 14 * Math.sin(x / 9 + y / 70);
       if (ix >= 0 && iy >= 0 && ix < card.width && iy < card.height) {

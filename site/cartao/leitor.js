@@ -2,10 +2,10 @@
 //
 // 1. Procura as quatro marcas dos cantos: um quadrado preto dentro de outro.
 // 2. Com elas, sabe onde cai cada milímetro do cartão na foto, mesmo torta.
-// 3. O código confirma o cartão, e diz que lado é para cima.
+// 3. O código confirma o cartão, e diz que lado é para cima e se é dos em pé ou dos deitados.
 // 4. Acerta cada linha pelos círculos impressos, porque o papel faz curva.
 // 5. Mede a tinta em cada círculo. O que fica a meio é dúvida, nunca palpite.
-import { codeCells, corners, decode, marker, place, radius } from "./cartao.js";
+import { decode, forms, marker, radius } from "./cartao.js";
 
 export const limits = { low: 0.05, high: 0.12, lowShare: 0.15, highShare: 0.4, alike: 0.65 };
 
@@ -138,12 +138,16 @@ const inkAt = ({ data, width, height }, map) => (x, y) => {
   return 1 - ((data[i] * (1 - fx) + data[i + 1] * fx) * (1 - fy) + (data[i + width] * (1 - fx) + data[i + width + 1] * fx) * fy);
 };
 
-function readCode(ink) {
-  for (const dy of [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1]) {
+// O papel em curva desvia o código para cima ou para baixo, e no cartão em pé também para os lados.
+const slips = [0, 0.7, -0.7, 1.4, -1.4, 2.1, -2.1];
+const codeSlips = [...slips.map((dy) => [0, dy]), ...slips.slice(1, 5).flatMap((dx) => slips.slice(0, 5).map((dy) => [dx, dy]))];
+
+function readCode(ink, codeCells) {
+  for (const [dx, dy] of codeSlips) {
     const dark = codeCells.map((c) => {
       let sum = 0;
-      for (const u of [0.3, 0.5, 0.7]) for (const v of [0.3, 0.5, 0.7]) sum += ink(c.x + u * c.width, c.y + dy + v * c.height);
-      const x = c.x + c.width / 2; // o papel por cima e por baixo: pode haver uma sombra a meio do código
+      for (const u of [0.3, 0.5, 0.7]) for (const v of [0.3, 0.5, 0.7]) sum += ink(c.x + dx + u * c.width, c.y + dy + v * c.height);
+      const x = c.x + dx + c.width / 2; // o papel por cima e por baixo: pode haver uma sombra a meio do código
       const paper = Math.min(0.8, (ink(x, c.y + dy - 1.3) + ink(x, c.y + dy + c.height + 1.3)) / 2);
       return (sum / 9 - paper) / (1 - paper);
     });
@@ -181,8 +185,7 @@ function settle(ink, options, [px, py], reach) {
   return best;
 }
 
-function readAnswers(ink, black, letters) {
-  const questions = place(letters);
+function readAnswers(ink, black, questions) {
   let last = [0, 0];
   for (const q of questions) {
     if (!q.row) last = [0, 0];
@@ -225,6 +228,8 @@ function* fours(list) {
   for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) for (let c = b + 1; c < list.length; c++) for (let d = c + 1; d < list.length; d++) yield [list[a], list[b], list[c], list[d]];
 }
 
+const ways = Object.values(forms).flatMap((form) => [0, 1, 2, 3].map((turn) => [turn, form]));
+
 // read lê todos os cartões da foto. formOf dá as letras de cada questão de um
 // cartão a partir do número dele, ou null se não o conhecer.
 export function read(gray, formOf) {
@@ -243,15 +248,19 @@ export function read(gray, formOf) {
       return (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
     });
     if (bends.some((v) => v <= 0)) continue;
-    for (let turn = 0; turn < 4; turn++) {
+    // Os lados do cartão têm entre 12 e 19 marcas de comprido. A folga é para as fotos tortas.
+    const usual = sizes.reduce((s, v) => s + v, 0) / 4;
+    const sides = round.map((p, i) => Math.hypot(round[(i + 1) % 4].x - p.x, round[(i + 1) % 4].y - p.y) / usual);
+    if (Math.min(...sides) < 7 || Math.max(...sides) > 30) continue;
+    for (const [turn, form] of ways) {
       const order = round.map((_, i) => round[(i + turn) % 4]);
-      const map = project(corners, order);
+      const map = project(form.corners, order);
       const ink = inkAt(image, map);
-      const code = readCode(ink);
+      const code = readCode(ink, form.codeCells);
       const letters = code && formOf(code.number);
       if (!letters) continue;
-      const answers = readAnswers(ink, code.black, letters);
-      cards.push({ number: code.number, corners: order.map(({ x, y }) => [x, y]), scale: Math.min(...sizes) / marker,
+      const answers = readAnswers(ink, code.black, form.place(letters));
+      cards.push({ number: code.number, form, corners: order.map(({ x, y }) => [x, y]), scale: Math.min(...sizes) / marker,
         answers: answers.map((a) => ({ ...a, options: a.options.map((o) => ({ ...o, at: map(o.x, o.y) })) })) });
       four.forEach((m) => used.add(m));
       break;

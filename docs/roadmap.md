@@ -10,13 +10,13 @@ Atualizado em 29/12/2026.
 
 | | |
 | --- | --- |
-| A seguir | Medir o cartão-resposta com fotos de papel, e decidir se se passa às telas |
+| A seguir | Aprovar as telas da correção por fotos, e medir o cartão-resposta com fotos de papel antes de as programar |
 | Meta | Um professor usar a chamada e as notas durante um bimestre inteiro; piloto a combinar até 31/01/2027 |
 | O que trava o piloto | [Pôr no ar](#pôr-no-ar), e não uma funcionalidade |
 
 ## Ordem proposta
 
-1. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se passa às telas se a leitura for fiável.
+1. **Protótipo da leitura do cartão-resposta**, com fotos tiradas em papel e com luz de sala de aula. Só se programam as telas se a leitura for fiável.
 2. **Conector de IA** para provas, planos e pareceres.
 3. Correção pela câmera e Raio-X da prova.
 4. Visão da coordenação e conselho de classe.
@@ -32,17 +32,23 @@ As fases do plano original eram: 1, turmas, chamada, notas e uso sem internet; 2
 
 O maior risco técnico do plano. Há um protótipo, à parte das telas: [`site/cartao`](../site/cartao), em `/cartao/` no site. Imprime cartões de ensaio, lê as fotos no próprio aparelho e conta certas, dúvidas e erros. Um erro é o leitor ter a certeza e enganar-se; é o número que tem de ficar em zero.
 
-Medido até agora só com fotos **simuladas** em computador, 240 fáceis e 240 difíceis (tortas, com sombra, desfoque e papel curvo), 30 questões cada:
+Medido até agora só com fotos **simuladas** em computador, de cada formato 240 fáceis e 240 difíceis (tortas, com sombra, desfoque e papel curvo), 30 questões cada:
 
 | Fotos | Cartões por ler | Dúvidas | Erros |
 | --- | --- | --- | --- |
-| Fáceis | 0 | 0 | 0 |
-| Difíceis | 12 (5%) | 1,8% | 0 |
+| Em pé, fáceis | 0 | 0 | 0 |
+| Em pé, difíceis | 9 (3,8%) | 1,8% | 0 |
+| Deitado, fáceis | 0 | 0 | 0 |
+| Deitado, difíceis | 6 (2,5%) | 1,3% | 0 |
+
+Os dois têm os mesmos pontos por milímetro na foto. Que o cartão em pé encha melhor a foto do celular, e se leia melhor por isso, é o que falta ver com papel.
 
 As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que perguntar é o que se quer. O leitor foi afinado com fotos deste mesmo simulador, por isso estes números dizem que a conta está certa, e não que lê papel a sério.
 
 - [x] Cartão, leitor e medição
-- [ ] **Medir com papel e celular**: imprimir 20 cartões, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se passa às telas
+- [x] Cartão em pé, com o código em duas linhas; o leitor reconhece sozinho o formato
+- [ ] **Decidir o desenho do cartão** antes de imprimir o ensaio: ver [O cartão numa prova de escola](#o-cartão-numa-prova-de-escola)
+- [ ] **Medir com papel e celular**: imprimir 20 cartões, 10 em pé e 10 deitados, preenchê-los, fotografá-los com luz de sala de aula e ver o resultado. Sem isto não se programam as telas
 - [ ] Afinar o leitor com essas fotos, e guardar algumas, sem nomes, como teste
 - [ ] Experimentar em celulares fracos e no Safari do iPhone (só se testou no Chromium)
 - [ ] Impressoras fracas, papel amassado ou reciclado e fotocópias dos cartões
@@ -59,7 +65,57 @@ As dúvidas não contam as marcas apagadas ou riscadas de propósito, em que per
 - [ ] Decidir se as fotos se guardam, e por quanto tempo. Para ler não é preciso: a foto não sai do aparelho
 - [ ] Depois das telas, tirar o ensaio do site
 
+Telas desenhadas para celular e PC, à espera de aprovação; nada programado. O teste com papel continua por fazer, e o que ele mostrar pode mudar as telas.
+
+O que o desenho propõe, por aprovar:
+
+- Um cartão por aluno, dois por folha, só com as questões de marcar; as versões A e B alternam pela lista, ou vai a A para todos.
+- Cartão em pé (128 × 180 mm, com "Em pé" já escolhido) ou deitado (180 × 128 mm), à escolha ao imprimir. Se o teste em papel mostrar que um lê pior, fica só o outro.
+- Dúvida, foto que não se lê e questão aberta sem pontos seguram só a nota desse aluno; as outras podem ser lançadas.
+- Quando o aluno já tem nota na planilha, fica a que lá está, a não ser que o professor escolha trocar.
+- As fotos ficam só no aparelho onde foram tiradas e apagam-se ao lançar as notas. As respostas lidas guardam-se, por isso dá para acabar no PC, mas sem ver a foto.
+
+Ficou de fora do desenho:
+
+- [ ] Digitar as respostas de um cartão que não se lê (no desenho, a nota põe-se à mão em Notas)
+- [ ] Pontos de questões de completar e de associar: tratam-se como a aberta, falta desenhar com várias de uma vez
+- [ ] Aviso de cartões por corrigir em Hoje, e o botão Corrigir na lista de provas
+- [ ] Imprimir o cartão de um só aluno, ou cartões sem nome para quem entrou depois
+- [ ] Duas fotos do mesmo aluno, e cartão de outra prova ou de outra turma
+- [ ] Trocar o aluno ou a versão quando o cartão foi entregue à pessoa errada
+- [ ] Fotografar sem internet e enviar as respostas depois
+- [ ] Apagar as fotos quando o professor nunca chega a lançar as notas
+- [ ] Mostrar ao aluno ou à família o cartão corrigido
+
 O código do cartão leva só um número, sem nome nem turma. Só serve para questões de marcar: corrigir respostas abertas, escritas à mão, não está previsto; seria uma decisão nova.
+
+#### O cartão numa prova de escola
+
+O cartão tem tamanho fixo, pensado para 30 questões. Numa prova de sete ou oito fica quase vazio e parece uma folha de vestibular. Comparado em 29/12/2026 com outros:
+
+- [Gradepen](https://www.gradepen.com): o gabarito vai na própria prova, na primeira página, logo depois do cabeçalho; recomenda até 20 questões.
+- [Auto Multiple Choice](https://amc-documentation-fa0416.gitlab.io/doc/latex), de código aberto: as marcas ficam junto de cada questão, ou todas no fim; nas abertas, o professor marca os pontos no papel e a leitura soma-os.
+- [ZipGrade](https://www.zipgrade.com/forms/): folhas à parte, de 20, 50 ou 100 questões, e um assistente para folhas próprias.
+- [Profez](https://profez.com.br/correcao-automatica-de-provas): cartão à parte, com um código que identifica o aluno.
+
+O dono gostou das abordagens do Gradepen e do Auto Multiple Choice, e quer que o professor escolha. Desenhado em 29/12/2026 para celular e PC, à espera de aprovação; nada programado. Em cada prova, "Como quer corrigir?":
+
+- [ ] **Quadro na primeira página**, já escolhido até 20 questões: a altura segue o número de questões; uma foto por aluno; também em Word, porque o quadro vai inteiro como imagem
+- [ ] **Marcas em cada questão**: o aluno marca ao lado da resposta; uma foto por página; só para imprimir, porque em Word uma mudança no texto tirava as marcas do lugar. Precisa de um leitor novo, por página: fica para depois do quadro
+- [ ] **Cartão à parte**, em pé ou deitado, para provas compridas
+- [ ] **À mão**, sem marcas, como hoje
+- [ ] Pontos das questões abertas no papel, numa linha "só para o professor" lida na mesma foto, ou postos no app
+- [ ] No quadro e nas marcas, o aluno marca o número da chamada, para a prova se poder fotocopiar para a turma toda
+
+Ficou de fora do desenho:
+
+- [ ] Avisar de números da chamada repetidos, em falta ou por marcar, e escolher o aluno à mão
+- [ ] Versão A ou B no quadro e nas marcas: cada versão leva o seu código, falta desenhar a impressão das duas
+- [ ] Provas com mais de uma página de marcas: juntar as fotos do mesmo aluno, e página em falta
+- [ ] Várias questões abertas na linha do professor, e pontos que não vão de meio em meio
+- [ ] Turmas com número da chamada acima de 99, e alunos sem número
+- [ ] Particulares: um só aluno, sem número da chamada
+- [ ] As telas de fotografar e de conferir mostram o cartão à parte; falta vê-las com o quadro e com as marcas
 
 ### Raio-X da prova
 
